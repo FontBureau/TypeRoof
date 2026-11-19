@@ -110,7 +110,56 @@ routing gets full Metamodel power:
   - `StateComparison` automatically tells the Compositor which subtrees need
     re-resolution when a routing binding changes.
 
-### 2. Stay in TypeScript/JavaScript; keep Rust/WASM as a future wire-contract path
+### 2. Typed `CascadingMap` + extensible `PropertyKey<T>` tokens (replacing untyped string maps)
+
+`type-stage` already replaced copy-merged Maps with `CascadingMap`
+(`lib/js/components/cascading-map.mjs` — read-only labeled layers like
+`["local", ...]`, `["parent", ...]`, `["defaults", ...]`), but keys are still
+untyped strings (`Map<string, unknown>`).
+
+Rather than a single closed TypeScript `interface` (which breaks down across
+autonomous distributions), the Compositor upgrades `CascadingMap` with
+**typed `PropertyKey<T>` tokens** plus `SubScope<T>` containers:
+
+```ts
+export interface PropertyKey<T> {
+    readonly id: string;            // canonical namespaced id, e.g. "typeroof/fontSize"
+    readonly defaultValue?: T;
+    readonly inherit: boolean;
+    readonly discrete: boolean;
+    readonly __type?: T;            // phantom TS type only
+}
+
+const FONT_SIZE = defineProperty<number>("typeroof/fontSize", { inherit: true, discrete: false });
+const COLOR     = defineProperty<SubScope<ColorValue>>("typeroof/color", { inherit: true, discrete: false });
+
+const size = scope.get(FONT_SIZE);  // inferred: number | undefined
+const col  = scope.get(COLOR);      // inferred: SubScope<ColorValue> | undefined
+```
+
+Why this pattern fits TypeRoof:
+- **Open & distribution-friendly:** any distribution or actor library can
+  declare its own `PropertyKey<MyType>` tokens and store/read them in the same
+  `CascadingMap` with full compile-time typing — no central interface to edit.
+- **Kills PPS string-splitting:** the token *is* both the lookup key and the
+  static metadata handle (default, inherit, discrete, UI hints), eliminating
+  `getFromRegistry`'s fragile split on `/`.
+- **Clean serialization bridge to Metamodel:** `PropertyKey<T>` tokens are
+  *runtime* descriptors registered under their stable string `id` (e.g.
+  `"typeroof/fontSize"`). They never get serialized directly as JS objects:
+  - **Source values** live in normal Metamodel fields (`NumberModel`,
+    `ColorModel`, `OrderedMapModel`, `DynamicStructModel`) and serialize via
+    Metamodel's existing JSON serialization as always.
+  - **Routing config (`CompositorConfig`)** references properties and purposes
+    by their stable string `id` (validated via `ForeignKey` / registry against
+    the registered `PropertyKey` table), so `CompositorConfig` serializes as
+    plain Metamodel strings/enums/lists and round-trips cleanly across sessions
+    and distributions.
+  - **Resolved `CascadingMap` / `SubScope<T>` values** are *derived runtime
+    output* of the Compositor — recomputed from Metamodel state, never
+    serialized into the document.
+
+### 3. Stay in TypeScript/JavaScript; keep Rust/WASM as a future wire-contract path
 
 - Build the unified Compositor in strict TypeScript first (per `roadmap.md`'s
   hot/cold partition: only the small `t`-reachable subgraph runs per frame;
@@ -121,7 +170,7 @@ routing gets full Metamodel power:
   **Schema IR** from Metamodel definitions plus a compact `StateComparison`
   patch protocol without a big-bang rewrite.
 
-### 3. Keep Metamodel naming aligned with the codebase
+### 4. Keep Metamodel naming aligned with the codebase
 
 Keep **`TypeRoof's Metamodel` (TRM)**, `draft`, and `metamorphose` /
 `metamorphoseGen` rather than introducing phantom renames (`Typecaster` /
@@ -169,8 +218,10 @@ Build `lib/js/compositor` as a **zero-DOM, strict-TypeScript, unit-tested leaf
 module** (depending only on `lib/js/metamodel`), paired with a pure-Node
 benchmark and SHA-256 parity harness:
 
-1. **Typed property definitions & sub-scopes:** replace ad-hoc flattened string
-   keys with typed property keys and inherit-as-unit containers (`ColorValue`,
+1. **Typed `CascadingMap`, `PropertyKey<T>` tokens & `SubScope<T>` containers:**
+   upgrade `lib/js/components/cascading-map.mjs` to accept typed
+   `PropertyKey<T>` tokens (backed by canonical string `id`s) and
+   inherit-as-unit `SubScope<T>` containers (`ColorValue`,
    `AxisLocationsValue`, `Leading`, `Margins`) with explicit opt-in partial
    override.
 2. **Unified runion graph:** single dependency graph unifying `SyntheticValue`,
