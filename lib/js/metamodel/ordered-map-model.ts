@@ -1,5 +1,6 @@
 import {
     _BaseModel,
+    _BaseSimpleModel,
     _BaseContainerModel,
     OLD_STATE,
     _IS_DRAFT_MARKER,
@@ -298,15 +299,26 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
                 this[_PRIMARY_SERIALIZED_VALUE];
             this[_PRIMARY_SERIALIZED_VALUE] = null;
             const childItems: [string, _BaseModel][] = [];
+            const isSyncSimple =
+                (ctor.Model as unknown as { _isSyncSimpleModel?: boolean })
+                    ._isSyncSimpleModel === true;
             for (const [key, serializedValue] of serializedValues as [
                 string,
                 unknown,
             ][]) {
-                const childItem = yield* ctor.Model.createPrimalStateGen(
-                    this.dependencies,
-                    serializedValue,
-                    serializeOptions,
-                );
+                const childItem = isSyncSimple
+                    ? (
+                          ctor.Model as unknown as typeof _BaseSimpleModel
+                      ).createPrimalState(
+                          null,
+                          serializedValue as TSerializedInput,
+                          serializeOptions,
+                      )
+                    : yield* ctor.Model.createPrimalStateGen(
+                          this.dependencies,
+                          serializedValue,
+                          serializeOptions,
+                      );
                 childItems.push([key, childItem]);
             }
             this.push(...childItems);
@@ -338,6 +350,9 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
         const oldValues = oldState !== null ? oldState._value : null;
         const deps = this.dependencies;
         const hasDeps = ctor.dependencies.size > 0;
+        const isSyncSimple =
+            (ctor.Model as unknown as { _isSyncSimpleModel?: boolean })
+                ._isSyncSimpleModel === true;
         for (let index = 0; index < len; index++) {
             const ownEntry = values[index];
             const kvItem: KVEntry =
@@ -354,7 +369,9 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
                         `wrong type at ${key} in ${index} ("${item}" typeof ${typeof item}).`,
                 );
             const immutable = item.isDraft
-                ? yield* item.metamorphoseGen(deps)
+                ? isSyncSimple
+                    ? item.metamorphose()
+                    : yield* item.metamorphoseGen(deps)
                 : hasDeps && !objectEntriesAreEqual(deps, item.dependencies)
                   ? yield* item.getDraft().metamorphoseGen(deps)
                   : item;

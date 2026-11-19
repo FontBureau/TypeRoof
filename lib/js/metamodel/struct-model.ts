@@ -1,5 +1,6 @@
 import {
     _BaseModel,
+    _BaseSimpleModel,
     _BaseContainerModel,
     FreezableSet,
     FreezableMap,
@@ -91,7 +92,8 @@ const KeyValueModel = _AbstractGenericModel.createClass("KeyValueModel", {
 });
 
 const WITH_SELF_REFERENCE = Symbol("WITH_SELF_REFERENCE"),
-    DEBUG = false;
+    DEBUG = false,
+    EMPTY_DEPENDENCIES: Readonly<Record<string, unknown>> = Object.freeze({});
 
 // Local proxy tracking structure
 interface LocalProxies {
@@ -125,6 +127,7 @@ export class _AbstractStructModel extends _BaseContainerModel {
     static _hasLinks: boolean;
     static _hasInternalizedDependencies: boolean;
     static _hasFallBackValues: boolean;
+    static _isPlainFieldStruct: boolean;
 
     declare _value: FreezableMap<string, _BaseModel>;
     declare _dependencies: Readonly<Record<string, unknown>> | null;
@@ -267,6 +270,7 @@ export class _AbstractStructModel extends _BaseContainerModel {
                     static _hasLinks = false;
                     static _hasInternalizedDependencies = false;
                     static _hasFallBackValues = false;
+                    static _isPlainFieldStruct = false;
                 },
             },
             NewClass = result[className]!;
@@ -434,6 +438,22 @@ export class _AbstractStructModel extends _BaseContainerModel {
         NewClass._hasInternalizedDependencies =
             internalizedDependencies.size > 0;
         NewClass._hasFallBackValues = fallBackValues.size > 0;
+        let allFieldsDepFree = true;
+        for (const Model of fields.values()) {
+            if (Model.dependencies.size > 0) {
+                allFieldsDepFree = false;
+                break;
+            }
+        }
+        NewClass._isPlainFieldStruct =
+            foreignKeys.size === 0 &&
+            links.size === 0 &&
+            coherenceFunctions.size === 0 &&
+            internalizedDependencies.size === 0 &&
+            fallBackValues.size === 0 &&
+            dependencies.size === 0 &&
+            staticDependencies.size === 0 &&
+            allFieldsDepFree;
 
         for (const staticClassProperty of Object.values(
             NewClass as unknown as Record<string, unknown>,
@@ -674,7 +694,9 @@ export class _AbstractStructModel extends _BaseContainerModel {
                 descriptor,
             );
             immutable = item!.isDraft
-                ? yield* item!.metamorphoseGen(childDependencies)
+                ? item instanceof _BaseSimpleModel
+                    ? item.metamorphose()
+                    : yield* item!.metamorphoseGen(childDependencies)
                 : // It's immutable. If we would have locked item already
                   // we wouldn't be here. Drafts are always from this._value
                   // but immutables can potentially come from both sources.
@@ -719,36 +741,61 @@ export class _AbstractStructModel extends _BaseContainerModel {
         serializedValues: unknown,
         options: SerializationOptions & { strict?: boolean },
     ): Map<string, unknown> {
-        const keepKeys = options?.structStoreKeys,
+        const ctor = this.constructor as typeof _AbstractStructModel,
+            keepKeys = options?.structStoreKeys,
             structAsDict = options?.structAsDict,
-            valuesMap = new Map();
+            valuesMap = new Map<string, unknown>();
         // Populate valuesMap and make sure it only contains keys that are
         // owned (hasOwn) by Model.
         if (keepKeys) {
-            const serializedValues_ = structAsDict
-                ? Object.entries(serializedValues as Record<string, unknown>)
-                : (serializedValues as [string, unknown][]);
-            for (const [key, serializedValue] of serializedValues_) {
-                if (!this.hasOwn(key)) {
-                    // NOTE: this could be a hint of something going wrong,
-                    // e.g. a version miss-match. Could be logged or otherwise
-                    // reported. In a strict sense, this should be an error.
-                    if (options.strict)
-                        throw new Error(
-                            `VALUE ERROR serializedValue has key "${key}" ` +
-                                `but that is not owned by this struct. Own keys: ${this.ownKeys().join(", ")}.`,
-                        );
-                    continue;
+            if (structAsDict) {
+                const dict = serializedValues as Record<string, unknown>;
+                for (const key in dict) {
+                    if (!Object.hasOwn(dict, key)) continue;
+                    if (!ctor._ownKeySet.has(key)) {
+                        if (options.strict)
+                            throw new Error(
+                                `VALUE ERROR serializedValue has key "${key}" ` +
+                                    `but that is not owned by this struct. Own keys: ${ctor._ownKeys.join(", ")}.`,
+                            );
+                        continue;
+                    }
+                    const serializedValue = dict[key];
+                    if (
+                        serializedValue !== null &&
+                        serializedValue !== undefined
+                    )
+                        valuesMap.set(key, serializedValue);
                 }
-                if (serializedValue !== null && serializedValue !== undefined)
-                    valuesMap.set(key, serializedValue);
+            } else {
+                const entries = serializedValues as [string, unknown][];
+                for (let i = 0; i < entries.length; i++) {
+                    const entry = entries[i]!;
+                    const key = entry[0];
+                    if (!ctor._ownKeySet.has(key)) {
+                        if (options.strict)
+                            throw new Error(
+                                `VALUE ERROR serializedValue has key "${key}" ` +
+                                    `but that is not owned by this struct. Own keys: ${ctor._ownKeys.join(", ")}.`,
+                            );
+                        continue;
+                    }
+                    const serializedValue = entry[1];
+                    if (
+                        serializedValue !== null &&
+                        serializedValue !== undefined
+                    )
+                        valuesMap.set(key, serializedValue);
+                }
             }
         } else {
             // Derive the keys from the positions of the values.
-            for (const [i, key] of this.ownKeys().entries()) {
-                const serializedValue = (serializedValues as unknown[])[i];
+            const ownKeys = ctor._ownKeys;
+            const arr = serializedValues as unknown[];
+            for (let i = 0; i < ownKeys.length; i++) {
+                const serializedValue = arr[i];
                 if (serializedValue !== null && serializedValue !== undefined)
-                    valuesMap.set(key, serializedValue);
+                    valuesMap.set(ownKeys[i]!, serializedValue);
             }
         }
         // NOTE: assumption at this point valuesMap has only keys that are
@@ -808,6 +855,100 @@ export class _AbstractStructModel extends _BaseContainerModel {
         // These are the names and values of the dependencies of the class.
         // We need to compare these to see if a change of the object is required.
         this._dependencies = Object.freeze(dependenciesData);
+
+        const oldState = this[OLD_STATE] as _AbstractStructModel | null;
+
+        // Fast path for plain field-only structs with no dependencies,
+        // foreign keys, links, coherence functions, or fallbacks.
+        // Avoids allocating localScope / locked / changedDependencyNames
+        // Sets & Maps and skips proxy creation in initOrder.
+        if (ctor._isPlainFieldStruct) {
+            if (oldState !== null && this._value.size === 0)
+                return oldState as unknown as this;
+
+            const ownKeys = ctor._ownKeys;
+            const fields = ctor.fields;
+            const resolved =
+                oldState !== null
+                    ? new Array<_BaseModel | undefined>(ownKeys.length)
+                    : null;
+            let changed = oldState === null;
+            for (let i = 0; i < ownKeys.length; i++) {
+                const name = ownKeys[i]!;
+                const Model = fields.get(name)!;
+                let item = this._value.get(name);
+                if (item === undefined) {
+                    if (oldState !== null) continue;
+                    const isSyncSimple =
+                        (Model as unknown as { _isSyncSimpleModel?: boolean })
+                            ._isSyncSimpleModel === true;
+                    if (
+                        serializedValuesMap !== null &&
+                        serializedValuesMap.has(name)
+                    ) {
+                        const rawVal = serializedValuesMap.get(name);
+                        serializedValuesMap.delete(name);
+                        item = isSyncSimple
+                            ? (
+                                  Model as unknown as typeof _BaseSimpleModel
+                              ).createPrimalState(
+                                  null,
+                                  rawVal as TSerializedInput,
+                                  serializeOptions,
+                              )
+                            : yield* Model.createPrimalStateGen(
+                                  EMPTY_DEPENDENCIES,
+                                  rawVal,
+                                  serializeOptions,
+                              );
+                    } else {
+                        item = isSyncSimple
+                            ? (
+                                  Model as unknown as typeof _BaseSimpleModel
+                              ).createPrimalState(null)
+                            : yield* Model.createPrimalStateGen(
+                                  EMPTY_DEPENDENCIES,
+                              );
+                    }
+                    this._value.set(name, item);
+                    continue;
+                }
+                const immutable = item.isDraft
+                    ? item instanceof _BaseSimpleModel
+                        ? item.metamorphose()
+                        : yield* item.metamorphoseGen(EMPTY_DEPENDENCIES)
+                    : item;
+                if (immutable.constructor !== Model) {
+                    throw new Error(
+                        `TYPE ERROR can't metamorphose ${this}` +
+                            `wrong types: "${name}" ${immutable} is not a ${Model.name} (but a ${immutable.constructor.name}).`,
+                    );
+                }
+                if (oldState === null) {
+                    this._value.set(name, immutable);
+                } else {
+                    resolved![i] = immutable;
+                    if (!changed && oldState._value.get(name) !== immutable)
+                        changed = true;
+                }
+            }
+            if (serializedValuesMap !== null && serializedValuesMap.size)
+                throw new Error(
+                    `VALUE ERROR a serialized value was given, but not all ` +
+                        `keys were used, unused keys: ${Array.from(serializedValuesMap.keys()).join(",")}`,
+                );
+            if (!changed) return oldState as unknown as this;
+            if (oldState !== null) {
+                for (let i = 0; i < ownKeys.length; i++) {
+                    const name = ownKeys[i]!;
+                    this._value.set(
+                        name,
+                        resolved![i] ?? oldState._value.get(name)!,
+                    );
+                }
+            }
+            return this;
+        }
 
         const changedDependencyNames = this._getChangedDependencies();
 
@@ -895,22 +1036,36 @@ export class _AbstractStructModel extends _BaseContainerModel {
                         }
                     }
                     let immutable: _BaseModel;
+                    const isSyncSimple =
+                        (Model as unknown as { _isSyncSimpleModel?: boolean })
+                            ._isSyncSimpleModel === true;
                     if (
                         serializedValuesMap !== null &&
                         serializedValuesMap.has(name)
                     ) {
                         const rawVal = serializedValuesMap.get(name);
                         serializedValuesMap.delete(name);
-                        immutable = yield* Model.createPrimalStateGen(
-                            childDependencies,
-                            rawVal,
-                            serializeOptions,
-                        );
+                        immutable = isSyncSimple
+                            ? (
+                                  Model as unknown as typeof _BaseSimpleModel
+                              ).createPrimalState(
+                                  null,
+                                  rawVal as TSerializedInput,
+                                  serializeOptions,
+                              )
+                            : yield* Model.createPrimalStateGen(
+                                  childDependencies,
+                                  rawVal,
+                                  serializeOptions,
+                              );
                     } else {
-                        immutable =
-                            yield* Model.createPrimalStateGen(
-                                childDependencies,
-                            );
+                        immutable = isSyncSimple
+                            ? (
+                                  Model as unknown as typeof _BaseSimpleModel
+                              ).createPrimalState(null)
+                            : yield* Model.createPrimalStateGen(
+                                  childDependencies,
+                              );
                     }
                     // This way the get method can still give out a potential
                     // write proxy to the coherenceFunction, but we have an
@@ -1018,20 +1173,37 @@ export class _AbstractStructModel extends _BaseContainerModel {
                     // A coherence function specialized for the primal
                     // state case may have to bootstrap this.
                     let immutable: _BaseModel;
+                    const isSyncKeyModel =
+                        (
+                            KeyValueModel as unknown as {
+                                _isSyncSimpleModel?: boolean;
+                            }
+                        )._isSyncSimpleModel === true;
                     if (
                         serializedValuesMap !== null &&
                         serializedValuesMap.has(name)
                     ) {
                         const rawVal = serializedValuesMap.get(name);
                         serializedValuesMap.delete(name);
-                        immutable = yield* KeyValueModel.createPrimalStateGen(
-                            null,
-                            rawVal,
-                            serializeOptions,
-                        );
+                        immutable = isSyncKeyModel
+                            ? (
+                                  KeyValueModel as unknown as typeof _BaseSimpleModel
+                              ).createPrimalState(
+                                  null,
+                                  rawVal as TSerializedInput,
+                                  serializeOptions,
+                              )
+                            : yield* KeyValueModel.createPrimalStateGen(
+                                  null,
+                                  rawVal,
+                                  serializeOptions,
+                              );
                     } else {
-                        immutable =
-                            yield* KeyValueModel.createPrimalStateGen(null);
+                        immutable = isSyncKeyModel
+                            ? (
+                                  KeyValueModel as unknown as typeof _BaseSimpleModel
+                              ).createPrimalState(null)
+                            : yield* KeyValueModel.createPrimalStateGen(null);
                     }
                     // This way the get method can give out potential write
                     // proxies and the coherence functions can change

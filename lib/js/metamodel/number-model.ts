@@ -270,7 +270,7 @@ export class _AbstractNumberModel extends _BaseSimpleModel {
         }
     }
 
-    *metamorphoseGen(): Generator<ResourceRequirement, this, unknown> {
+    metamorphose(): this {
         if (!this.isDraft)
             throw new Error(
                 `LIFECYCLE ERROR ${this} must be in draft mode to metamorphose.`,
@@ -297,6 +297,10 @@ export class _AbstractNumberModel extends _BaseSimpleModel {
         this[_IS_DRAFT_MARKER] = false;
         Object.freeze(this);
         return this;
+    }
+
+    *metamorphoseGen(): Generator<ResourceRequirement, this, unknown> {
+        return this.metamorphose();
     }
 
     get value(): number {

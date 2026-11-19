@@ -1,5 +1,6 @@
 import {
     _BaseModel,
+    _BaseSimpleModel,
     _BaseContainerModel,
     OLD_STATE,
     _IS_DRAFT_MARKER,
@@ -179,16 +180,30 @@ export class _AbstractListModel extends _BaseContainerModel {
 
         if (this[_PRIMARY_SERIALIZED_VALUE] !== null) {
             const [serializedValues, serializeOptions] =
-                    this[_PRIMARY_SERIALIZED_VALUE],
-                childItems: _BaseModel[] = [];
+                this[_PRIMARY_SERIALIZED_VALUE];
             this[_PRIMARY_SERIALIZED_VALUE] = null;
-            for (const serializedValue of serializedValues as unknown[]) {
-                const childItem = yield* ctor.Model.createPrimalStateGen(
-                    this.dependencies,
-                    serializedValue,
-                    serializeOptions,
-                );
-                childItems.push(childItem);
+            const src = serializedValues as unknown[];
+            const srcLen = src.length;
+            const childItems = new Array<_BaseModel>(srcLen);
+            const isSyncSimple =
+                (ctor.Model as unknown as { _isSyncSimpleModel?: boolean })
+                    ._isSyncSimpleModel === true;
+            const deps = this.dependencies;
+            for (let i = 0; i < srcLen; i++) {
+                const serializedValue = src[i];
+                childItems[i] = isSyncSimple
+                    ? (
+                          ctor.Model as unknown as typeof _BaseSimpleModel
+                      ).createPrimalState(
+                          null,
+                          serializedValue as TSerializedInput,
+                          serializeOptions,
+                      )
+                    : yield* ctor.Model.createPrimalStateGen(
+                          deps,
+                          serializedValue,
+                          serializeOptions,
+                      );
             }
             this.push(...childItems);
         }
@@ -217,6 +232,9 @@ export class _AbstractListModel extends _BaseContainerModel {
         const oldValues = oldState !== null ? oldState._value : null;
         const deps = this.dependencies;
         const hasDeps = ctor.dependencies.size > 0;
+        const isSyncSimple =
+            (ctor.Model as unknown as { _isSyncSimpleModel?: boolean })
+                ._isSyncSimpleModel === true;
         for (let index = 0; index < len; index++) {
             let item = values[index];
             if (item === undefined && oldValues !== null) {
@@ -230,7 +248,9 @@ export class _AbstractListModel extends _BaseContainerModel {
                         `wrong type in ${index} ("${item}" typeof ${typeof item}).`,
                 );
             const immutable = item.isDraft
-                ? yield* item.metamorphoseGen(deps)
+                ? isSyncSimple
+                    ? item.metamorphose()
+                    : yield* item.metamorphoseGen(deps)
                 : hasDeps && !objectEntriesAreEqual(deps, item.dependencies)
                   ? yield* item.getDraft().metamorphoseGen(deps)
                   : item;
