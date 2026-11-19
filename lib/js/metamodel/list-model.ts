@@ -47,6 +47,7 @@ export class _AbstractListModel extends _BaseContainerModel {
     declare _value: _BaseModel[];
     declare _dependencies: Readonly<DependenciesMap> | null;
     declare [_OLD_TO_NEW_SLOT]: OldToNewSlot;
+    declare _proxyToSlot: Map<unknown, [number, unknown]> | null;
     declare [_PRIMARY_SERIALIZED_VALUE]:
         | [TSerializedInput, SerializationOptions]
         | null;
@@ -103,19 +104,23 @@ export class _AbstractListModel extends _BaseContainerModel {
             );
         super(oldState as _BaseModel | null);
 
+        const oldStateTyped = this[
+            OLD_STATE
+        ] as unknown as _AbstractListModel | null;
+        const oldLen = oldStateTyped !== null ? oldStateTyped._value.length : 0;
+
         // Start with an empty this._value for quick not-changed comparison.
-        this._value = new Array(
-            this[OLD_STATE] !== null
-                ? (this[OLD_STATE] as unknown as _AbstractListModel).length
-                : 0,
-        );
+        this._value = new Array(oldLen);
         this._dependencies = null;
         // Keep track of proxies and OLD_STATE original indexes in a
         // shadow of this._value that is kept in sync with value!
         // Entries may get replaced by set or moved/removed by splice.
-        this[_OLD_TO_NEW_SLOT] = [...this._value.keys()].map(
-            (index): [number, unknown] => [index, null /*proxy*/],
-        );
+        const slots: OldToNewSlot = new Array(oldLen);
+        for (let i = 0; i < oldLen; i++) {
+            slots[i] = [i, null /*proxy*/];
+        }
+        this[_OLD_TO_NEW_SLOT] = slots;
+        this._proxyToSlot = null;
         this[_PRIMARY_SERIALIZED_VALUE] =
             dependencies !== null && serializedValue !== null
                 ? [serializedValue, serializeOptions]
@@ -193,21 +198,29 @@ export class _AbstractListModel extends _BaseContainerModel {
             oldState !== null &&
             objectEntriesAreEqual(oldState.dependencies, this.dependencies);
 
-        // shortcut
-        if (
-            dependenciesAreEqual &&
-            this.size === oldState!.size &&
-            // is only empty slots i.e. no changes
-            Object.values(this._value).length === 0
-        )
-            return oldState as unknown as this;
+        const values = this._value;
+        const len = values.length;
 
-        for (const index of this._value.keys()) {
-            let item: _BaseModel | false =
-                Object.hasOwn(this._value, index) && this._value[index]!;
-            if (!item && oldState !== null) {
-                const [oldIndex /*proxy*/] = this[_OLD_TO_NEW_SLOT][index]!;
-                item = oldState.get(String(oldIndex)) as _BaseModel;
+        // shortcut
+        if (dependenciesAreEqual && len === oldState!.size) {
+            let hasOwnEntry = false;
+            for (let i = 0; i < len; i++) {
+                if (values[i] !== undefined) {
+                    hasOwnEntry = true;
+                    break;
+                }
+            }
+            if (!hasOwnEntry) return oldState as unknown as this;
+        }
+
+        const slots = this[_OLD_TO_NEW_SLOT];
+        const oldValues = oldState !== null ? oldState._value : null;
+        const deps = this.dependencies;
+        const hasDeps = ctor.dependencies.size > 0;
+        for (let index = 0; index < len; index++) {
+            let item = values[index];
+            if (item === undefined && oldValues !== null) {
+                item = oldValues[slots[index]![0]];
             }
 
             if (!(item instanceof ctor.Model))
@@ -217,31 +230,34 @@ export class _AbstractListModel extends _BaseContainerModel {
                         `wrong type in ${index} ("${item}" typeof ${typeof item}).`,
                 );
             const immutable = item.isDraft
-                ? yield* item.metamorphoseGen(this.dependencies)
-                : // Not sure if we should check with objectEntriesAreEqual
-                  // or just let entry check itself if it has to move forward.
-                  !objectEntriesAreEqual(this.dependencies, item.dependencies)
-                  ? yield* item.getDraft().metamorphoseGen(this.dependencies)
+                ? yield* item.metamorphoseGen(deps)
+                : hasDeps && !objectEntriesAreEqual(deps, item.dependencies)
+                  ? yield* item.getDraft().metamorphoseGen(deps)
                   : item;
-            this._value[index] = immutable;
+            values[index] = immutable;
         }
         // last stop to detect a no-change
         if (
-            oldState !== null &&
+            oldValues !== null &&
             dependenciesAreEqual &&
-            this.size === oldState.size &&
-            this._value.every(
-                (entry: _BaseModel, index: number) =>
-                    entry === oldState!.get(String(index)),
-            )
-        )
-            return oldState as unknown as this;
+            len === oldValues.length
+        ) {
+            let allSame = true;
+            for (let index = 0; index < len; index++) {
+                if (values[index] !== oldValues[index]) {
+                    allSame = false;
+                    break;
+                }
+            }
+            if (allSame) return oldState as unknown as this;
+        }
         return this;
     }
 
     #_lockAndFreeze() {
         this[OLD_STATE] = null;
         this[_OLD_TO_NEW_SLOT] = null!;
+        this._proxyToSlot = null;
         this[_IS_DRAFT_MARKER] = false;
         Object.freeze(this._value);
         Object.freeze(this);
@@ -297,11 +313,47 @@ export class _AbstractListModel extends _BaseContainerModel {
     }
 
     ownKeys(): string[] {
-        return [...this._value.keys()].map((i) => i.toString(10));
+        const len = this._value.length;
+        const keys = new Array<string>(len);
+        for (let i = 0; i < len; i++) keys[i] = String(i);
+        return keys;
     }
 
     *[Symbol.iterator](): Generator<[string, _BaseModel], void, unknown> {
-        for (const key of this.ownKeys()) yield [key, this.get(key)];
+        const len = this._value.length;
+        if (!this.isDraft && !_PotentialWriteProxy.isProxy(this)) {
+            for (let i = 0; i < len; i++) yield [String(i), this._value[i]!];
+            return;
+        }
+        for (let i = 0; i < len; i++) {
+            const key = String(i);
+            yield [key, this.get(key)];
+        }
+    }
+
+    _findSlotIndexByProxy(proxy: unknown): number {
+        if (this._proxyToSlot === null) return -1;
+        const slot = this._proxyToSlot.get(proxy);
+        if (slot === undefined) return -1;
+        const slots = this[_OLD_TO_NEW_SLOT];
+        const origIdx = slot[0];
+        if (origIdx >= 0 && origIdx < slots.length && slots[origIdx] === slot)
+            return origIdx;
+        return slots.indexOf(slot);
+    }
+
+    _findSlotIndexByOldIndex(oldIndex: number): number {
+        const slots = this[_OLD_TO_NEW_SLOT];
+        if (
+            oldIndex >= 0 &&
+            oldIndex < slots.length &&
+            slots[oldIndex]![0] === oldIndex
+        )
+            return oldIndex;
+        for (let i = 0; i < slots.length; i++) {
+            if (slots[i]![0] === oldIndex) return i;
+        }
+        return -1;
     }
 
     /**
@@ -310,26 +362,20 @@ export class _AbstractListModel extends _BaseContainerModel {
      */
     [_HAS_DRAFT_FOR_PROXY](proxy: unknown): boolean {
         if (!this.isDraft) return false;
-        const index = this[_OLD_TO_NEW_SLOT].findIndex(
-            ([, ownProxy]: [number, unknown]) => ownProxy === proxy,
-        );
+        const index = this._findSlotIndexByProxy(proxy);
         if (index === -1) return false;
-        const item = Object.hasOwn(this._value, index) && this._value[index];
-        if (!item || !item.isDraft) return false;
-        return true;
+        const item = this._value[index];
+        return item !== undefined && item.isDraft;
     }
     [_HAS_DRAFT_FOR_OLD_STATE_KEY](oldKey: string): boolean {
         if (!this.isDraft) return false;
         const oldState = this[OLD_STATE] as _AbstractListModel;
         const [oldIndex, message] = oldState.keyToIndex(oldKey);
         if (oldIndex === null) throw new Error(message as string);
-        const index = this[_OLD_TO_NEW_SLOT].findIndex(
-            ([ownOldIndex]: [number, unknown]) => ownOldIndex === oldIndex,
-        );
+        const index = this._findSlotIndexByOldIndex(oldIndex);
         if (index === -1) return false;
-        const item = Object.hasOwn(this._value, index) && this._value[index];
-        if (!item || !item.isDraft) return false;
-        return true;
+        const item = this._value[index];
+        return item !== undefined && item.isDraft;
     }
 
     [_GET_DRAFT_FOR_OLD_STATE_KEY](oldKey: string): _BaseModel | false {
@@ -343,13 +389,9 @@ export class _AbstractListModel extends _BaseContainerModel {
         const oldState = this[OLD_STATE] as _AbstractListModel;
         const [oldIndex, message] = oldState.keyToIndex(oldKey);
         if (oldIndex === null) throw new Error(message as string);
-        const index = this[_OLD_TO_NEW_SLOT].findIndex(
-            ([ownOldIndex]: [number, unknown]) => ownOldIndex === oldIndex,
-        );
+        const index = this._findSlotIndexByOldIndex(oldIndex);
         if (index === -1) return false;
-        const item: _BaseModel =
-            (Object.hasOwn(this._value, index) && this._value[index]!) ||
-            (oldState.get(String(oldIndex)) as _BaseModel);
+        const item = this._value[index] ?? oldState._value[oldIndex]!;
         if (item.isDraft) return item;
         const draft = item.getDraft();
         this._value[index] = draft;
@@ -372,15 +414,15 @@ export class _AbstractListModel extends _BaseContainerModel {
                         `${this} is immutable, not a draft in [_GET_DRAFT_FOR_PROXY].`,
                 ),
             );
-        const index = this[_OLD_TO_NEW_SLOT].findIndex(
-            ([, ownProxy]: [number, unknown]) => ownProxy === proxy,
-        );
+        const index = this._findSlotIndexByProxy(proxy);
         if (index === -1) return false;
-        const item: _BaseModel =
-            (Object.hasOwn(this._value, index) && this._value[index]!) ||
-            ((this[OLD_STATE] as unknown as _AbstractListModel).get(
-                String(this[_OLD_TO_NEW_SLOT][index]![0]),
-            ) as _BaseModel);
+        let item = this._value[index];
+        if (item === undefined) {
+            const oldIndex = this[_OLD_TO_NEW_SLOT][index]![0];
+            item = (this[OLD_STATE] as unknown as _AbstractListModel)._value[
+                oldIndex
+            ]!;
+        }
         if (item.isDraft) return item;
         const draft = item.getDraft();
         this._value[index] = draft;
@@ -446,31 +488,57 @@ export class _AbstractListModel extends _BaseContainerModel {
     get(key: string): _BaseModel;
     get<D>(key: string, defaultReturn: D): _BaseModel | D;
     get(key: string, defaultReturn: unknown = _NOTDEF) {
-        const [index, message] = this.keyToIndex(key);
-        if (index === null) {
-            if (defaultReturn !== _NOTDEF) return defaultReturn;
-            throw new Error(message);
+        let index: number;
+        if (typeof key === "string" || typeof key === "number") {
+            const parsed =
+                typeof key === "number" ? Math.trunc(key) : parseInt(key, 10);
+            if (!isNaN(parsed)) {
+                const len = this._value.length;
+                const resolved = parsed < 0 ? parsed + len : parsed;
+                if (resolved >= 0 && resolved < len) {
+                    index = resolved;
+                } else {
+                    if (defaultReturn !== _NOTDEF) return defaultReturn;
+                    const [, message] = this.keyToIndex(key);
+                    throw new Error(message!);
+                }
+            } else {
+                if (defaultReturn !== _NOTDEF) return defaultReturn;
+                const [, message] = this.keyToIndex(key);
+                throw new Error(message!);
+            }
+        } else {
+            const [resolved, message] = this.keyToIndex(key);
+            if (resolved === null) {
+                if (defaultReturn !== _NOTDEF) return defaultReturn;
+                throw new Error(message);
+            }
+            index = resolved;
         }
 
         if (!this.isDraft) return this._value[index];
 
         // Can be a draft or immutable e.g. via set(index, element)
-        let item = Object.hasOwn(this._value, index) && this._value[index];
-        if (!item) {
+        let item = this._value[index];
+        if (item === undefined) {
             // If there's no item in value[index] yet, oldIndex will exist.
-            const [oldIndex, proxy] = this[_OLD_TO_NEW_SLOT][index]!;
-            if (proxy) return proxy as _BaseModel;
-            item = (this[OLD_STATE] as unknown as _AbstractListModel).get(
-                String(oldIndex),
-            );
+            const slot = this[_OLD_TO_NEW_SLOT][index]!;
+            if (slot[1] !== null) return slot[1] as _BaseModel;
+            item = (this[OLD_STATE] as unknown as _AbstractListModel)._value[
+                slot[0]
+            ]!;
         }
 
         const proxyOrDraft = _PotentialWriteProxy.create(
             this as unknown as _BaseModel,
             item,
         ) as _BaseModel;
-        if (_PotentialWriteProxy.isProxy(proxyOrDraft))
-            this[_OLD_TO_NEW_SLOT][index]![1] = proxyOrDraft;
+        if (_PotentialWriteProxy.isProxy(proxyOrDraft)) {
+            const slot = this[_OLD_TO_NEW_SLOT][index]!;
+            slot[1] = proxyOrDraft;
+            if (this._proxyToSlot === null) this._proxyToSlot = new Map();
+            this._proxyToSlot.set(proxyOrDraft, slot);
+        }
         return proxyOrDraft;
     }
 
@@ -540,15 +608,19 @@ export class _AbstractListModel extends _BaseContainerModel {
                     .fill(null)
                     .map((): [number, unknown] => [-1, null]),
             );
+        if (this._proxyToSlot !== null) {
+            for (let i = 0; i < oldToNewRemoved.length; i++) {
+                const p = oldToNewRemoved[i]![1];
+                if (p !== null) this._proxyToSlot.delete(p);
+            }
+        }
+        const oldState = this[
+            OLD_STATE
+        ] as unknown as _AbstractListModel | null;
         for (let index = 0; index < removed.length; index++) {
-            if (!Object.hasOwn(removed, index)) {
-                const [oldIndex /*, proxy*/] = oldToNewRemoved[index] as [
-                    number,
-                    unknown,
-                ];
-                removed[index] = (
-                    this[OLD_STATE] as unknown as _AbstractListModel
-                ).get(String(oldIndex)) as _BaseModel;
+            if (removed[index] === undefined) {
+                const oldIndex = oldToNewRemoved[index]![0];
+                removed[index] = oldState!._value[oldIndex]!;
             }
         }
         return removed;

@@ -26,7 +26,6 @@ import {
     populateSet,
     populateArray,
     iterFilter,
-    iterMap,
     objectEntriesAreEqual,
     collectDependencies,
     unwrapPotentialWriteProxy,
@@ -119,6 +118,13 @@ export class _AbstractStructModel extends _BaseContainerModel {
     static childrenExternalDependencies: FreezableSet<string>;
     static dependencies: FreezableSet<string>;
     static initOrder: string[];
+    static _ownKeys: readonly string[];
+    static _allKeys: readonly string[];
+    static _ownKeySet: FreezableSet<string>;
+    static _hasForeignKeys: boolean;
+    static _hasLinks: boolean;
+    static _hasInternalizedDependencies: boolean;
+    static _hasFallBackValues: boolean;
 
     declare _value: FreezableMap<string, _BaseModel>;
     declare _dependencies: Readonly<Record<string, unknown>> | null;
@@ -142,17 +148,14 @@ export class _AbstractStructModel extends _BaseContainerModel {
     static has(key: string): boolean {
         // in all of the local name space
         // Own names, which override parent scope for children dependencies.
-        for (const map of [
-            this.coherenceFunctions,
-            this.fields,
-            this.foreignKeys,
-            this.links,
-            this.internalizedDependencies,
-            this.fallBackValues,
-        ]) {
-            if (map.has(key)) return true;
-        }
-        return false;
+        return (
+            this.coherenceFunctions.has(key) ||
+            this.fields.has(key) ||
+            this.foreignKeys.has(key) ||
+            this.links.has(key) ||
+            this.internalizedDependencies.has(key) ||
+            this.fallBackValues.has(key)
+        );
     }
     // In all of the local name space returns a:
     //      an instance of CoherenceFunction from this.coherenceFunctions
@@ -172,16 +175,21 @@ export class _AbstractStructModel extends _BaseContainerModel {
         | InternalizedDependency
         | FallBackValue {
         // Own names, which override parent scope for children dependencies.
-        for (const map of [
-            this.coherenceFunctions,
-            this.fields,
-            this.foreignKeys,
-            this.links,
-            this.internalizedDependencies,
-            this.fallBackValues,
-        ]) {
-            if (map.has(key)) return map.get(key)!;
-        }
+        let v:
+            | CoherenceFunction
+            | typeof _BaseModel
+            | ForeignKey
+            | _BaseLink
+            | InternalizedDependency
+            | FallBackValue
+            | undefined;
+        if ((v = this.coherenceFunctions.get(key)) !== undefined) return v;
+        if ((v = this.fields.get(key)) !== undefined) return v;
+        if ((v = this.foreignKeys.get(key)) !== undefined) return v;
+        if ((v = this.links.get(key)) !== undefined) return v;
+        if ((v = this.internalizedDependencies.get(key)) !== undefined)
+            return v;
+        if ((v = this.fallBackValues.get(key)) !== undefined) return v;
         throw new Error(
             `KEY ERROR "${key}" not found in local namespace of ${this.constructor.name}.`,
         );
@@ -230,6 +238,9 @@ export class _AbstractStructModel extends _BaseContainerModel {
             childrenExternalDependencies = new FreezableSet<string>(),
             dependencies = new FreezableSet<string>(),
             initOrder: string[] = [],
+            _ownKeys: string[] = [],
+            _allKeys: string[] = [],
+            _ownKeySet = new FreezableSet<string>(),
             seen = new Set(),
             // this way name will naturally become class.name.
             result = {
@@ -249,6 +260,13 @@ export class _AbstractStructModel extends _BaseContainerModel {
                     // These are the names of the dependencies of the class.
                     static dependencies = dependencies;
                     static initOrder = initOrder;
+                    static _ownKeys = _ownKeys;
+                    static _allKeys = _allKeys;
+                    static _ownKeySet = _ownKeySet;
+                    static _hasForeignKeys = false;
+                    static _hasLinks = false;
+                    static _hasInternalizedDependencies = false;
+                    static _hasFallBackValues = false;
                 },
             },
             NewClass = result[className]!;
@@ -399,6 +417,24 @@ export class _AbstractStructModel extends _BaseContainerModel {
             ),
         );
 
+        for (const k of fields.keys()) {
+            _ownKeys.push(k);
+            _ownKeySet.add(k);
+        }
+        for (const k of foreignKeys.keys()) {
+            _ownKeys.push(k);
+            _ownKeySet.add(k);
+        }
+        populateArray(_allKeys, _ownKeys);
+        for (const k of links.keys()) _allKeys.push(k);
+        for (const k of internalizedDependencies.keys()) _allKeys.push(k);
+        for (const k of fallBackValues.keys()) _allKeys.push(k);
+        NewClass._hasForeignKeys = foreignKeys.size > 0;
+        NewClass._hasLinks = links.size > 0;
+        NewClass._hasInternalizedDependencies =
+            internalizedDependencies.size > 0;
+        NewClass._hasFallBackValues = fallBackValues.size > 0;
+
         for (const staticClassProperty of Object.values(
             NewClass as unknown as Record<string, unknown>,
         ))
@@ -537,16 +573,18 @@ export class _AbstractStructModel extends _BaseContainerModel {
         localScope: Map<string, unknown>,
         childDescriptor: { dependencies: Iterable<string> },
     ): Record<string, unknown> {
-        return Object.fromEntries(
-            iterMap(childDescriptor.dependencies, (key: string) => {
-                const value = localScope.get(key);
-                if (value === undefined)
-                    throw new Error(
-                        `VALUE ERROR in ${this} dependency "${key}" for child "${childDescriptor}" is undefined.`,
-                    );
-                return [key, value];
-            }),
-        );
+        const deps = childDescriptor.dependencies;
+        if (deps instanceof Set && deps.size === 0) return {};
+        const result: Record<string, unknown> = {};
+        for (const key of deps) {
+            const value = localScope.get(key);
+            if (value === undefined)
+                throw new Error(
+                    `VALUE ERROR in ${this} dependency "${key}" for child "${childDescriptor}" is undefined.`,
+                );
+            result[key] = value;
+        }
+        return result;
     }
 
     *_lockItem(
@@ -559,36 +597,36 @@ export class _AbstractStructModel extends _BaseContainerModel {
             // Been here done that.
             return;
         locked.add(name);
-        if (!this.hasOwn(name))
+        const ctor = this.constructor as typeof _AbstractStructModel;
+        if (!ctor._ownKeySet.has(name))
             // Locking not requrired from this, this is not the owner.
             return;
 
         // if this is primal state construction and there's no
         // OLD_STATE the init order loop should have populated
         // this._value.get(name) by now!
-        const item = (
-            this._value.has(name)
-                ? this._value.get(name)
-                : this[OLD_STATE]!.get(name)
-        ) as _BaseModel;
+        let item = this._value.get(name);
+        if (item === undefined) {
+            item = (this[OLD_STATE] as _AbstractStructModel)._value.get(name);
+        }
         // `item` is a draft.
         // `descriptor` is a Model or an instance of ForeignKey.
         // ValueLink, Constraint and InternalizedDependency are
         // skipped with `this.hasOwn(name)` and require no
         // locking themselves.
-        const descriptor = (
-            this.constructor as typeof _AbstractStructModel
-        ).get(name);
+        const descriptor = ctor.fields.get(name) ?? ctor.foreignKeys.get(name)!;
         // Recursion! Thanks to initOrder this will resolve without
         // any infinite loops or missing dependencies.
 
         // For ForeignKey locking is already done in initOrder
-        yield* this._lockDependencies(
-            localScope,
-            locked,
-            changedDependencyNames,
-            descriptor.dependencies,
-        );
+        if (descriptor.dependencies.size > 0) {
+            yield* this._lockDependencies(
+                localScope,
+                locked,
+                changedDependencyNames,
+                descriptor.dependencies,
+            );
+        }
         let immutable;
         if (descriptor instanceof ForeignKey) {
             // We must execute the key constraint here,
@@ -599,7 +637,7 @@ export class _AbstractStructModel extends _BaseContainerModel {
                 // May fail with an error!
                 targetKeyMaybeGen = key.constraint(
                     target,
-                    item.value as unknown as KeyValue,
+                    item!.value as unknown as KeyValue,
                 ) as
                     | KeyValue
                     | Generator<ResourceRequirement, KeyValue, unknown>,
@@ -618,25 +656,25 @@ export class _AbstractStructModel extends _BaseContainerModel {
                           >
                         : (targetKeyMaybeGen as KeyValue);
             let draft = null;
-            if (targetKey !== item.value) {
+            if (targetKey !== item!.value) {
                 // May have to turn into a draft
-                draft = item.isDraft ? item : item.getDraft();
+                draft = item!.isDraft ? item! : item!.getDraft();
                 (draft as unknown as { value: KeyValue }).value = targetKey;
             }
             immutable =
                 draft !== null
                     ? draft.metamorphose()
-                    : item.isDraft
-                      ? item.metamorphose()
-                      : item;
+                    : item!.isDraft
+                      ? item!.metamorphose()
+                      : item!;
         } else {
             // is field/value
             const childDependencies = this.collectChildDependencies(
                 localScope,
                 descriptor,
             );
-            immutable = item.isDraft
-                ? yield* item.metamorphoseGen(childDependencies)
+            immutable = item!.isDraft
+                ? yield* item!.metamorphoseGen(childDependencies)
                 : // It's immutable. If we would have locked item already
                   // we wouldn't be here. Drafts are always from this._value
                   // but immutables can potentially come from both sources.
@@ -644,11 +682,16 @@ export class _AbstractStructModel extends _BaseContainerModel {
                   // set when creating a primal state, in the initOrder loop.
                   // We got to make sure the dependencies are the same
                   // or metamorphose the item to the next version.
-                  !objectEntriesAreEqual(childDependencies, item.dependencies)
-                  ? yield* item.getDraft().metamorphoseGen(childDependencies)
-                  : item;
+                  descriptor.dependencies.size > 0 &&
+                    !objectEntriesAreEqual(
+                        childDependencies,
+                        item!.dependencies as Record<string, unknown>,
+                    )
+                  ? yield* item!.getDraft().metamorphoseGen(childDependencies)
+                  : item!;
         }
-        if (!this[OLD_STATE] || this[OLD_STATE].get(name) !== immutable)
+        const oldState = this[OLD_STATE] as _AbstractStructModel | null;
+        if (oldState === null || oldState._value.get(name) !== immutable)
             changedDependencyNames.add(name);
         localScope.set(name, immutable);
     }
@@ -717,16 +760,12 @@ export class _AbstractStructModel extends _BaseContainerModel {
         dependencies: DependenciesMap = {},
     ): Generator<ResourceRequirement, _AbstractStructModel, unknown> {
         const primarySerialized = this[_PRIMARY_SERIALIZED_VALUE];
-        const [serializedValuesMap, serializeOptions] = primarySerialized || [
-                new Map(),
-            ],
-            getSerialized = (name: string) => {
-                if (!serializedValuesMap || !serializedValuesMap.has(name))
-                    return [];
-                const value = serializedValuesMap.get(name);
-                serializedValuesMap.delete(name);
-                return [value, serializeOptions];
-            };
+        const serializedValuesMap = primarySerialized
+            ? primarySerialized[0]
+            : null;
+        const serializeOptions = primarySerialized
+            ? primarySerialized[1]
+            : undefined;
         // Don't keep this.
         const wasSerialized = primarySerialized !== null;
         this[_PRIMARY_SERIALIZED_VALUE] = null;
@@ -745,20 +784,24 @@ export class _AbstractStructModel extends _BaseContainerModel {
         const dependenciesData = collectDependencies(
             ctor.dependencies,
             dependencies,
-            this[OLD_STATE]?.dependencies,
+            this[OLD_STATE]?.dependencies as Record<string, unknown> | null,
             ctor.staticDependencies,
         );
 
-        for (const [k, v] of Object.entries(dependenciesData)) {
-            if (_PotentialWriteProxy.isProxy(v) && this[OLD_STATE] !== null)
-                throw new Error(
-                    `VALUE ERROR ${this} dependency "${k}" is a _PotentialWriteProxy ` +
-                        `but this is not a primal draft this[OLD_STATE]:${this[OLD_STATE]}.`,
-                );
-            if (v === undefined)
-                throw new Error(
-                    `VALUE ERROR dependency "${k}" cannot be undefined.`,
-                );
+        if (ctor.dependencies.size > 0 || ctor.staticDependencies.size > 0) {
+            for (const k in dependenciesData) {
+                if (!Object.hasOwn(dependenciesData, k)) continue;
+                const v = dependenciesData[k];
+                if (_PotentialWriteProxy.isProxy(v) && this[OLD_STATE] !== null)
+                    throw new Error(
+                        `VALUE ERROR ${this} dependency "${k}" is a _PotentialWriteProxy ` +
+                            `but this is not a primal draft this[OLD_STATE]:${this[OLD_STATE]}.`,
+                    );
+                if (v === undefined)
+                    throw new Error(
+                        `VALUE ERROR dependency "${k}" cannot be undefined.`,
+                    );
+            }
         }
 
         // Required for comparison between OLD_STATE and this.
@@ -851,10 +894,24 @@ export class _AbstractStructModel extends _BaseContainerModel {
                             localScope.set(k, this.get(k));
                         }
                     }
-                    const immutable = yield* Model.createPrimalStateGen(
-                        childDependencies,
-                        ...getSerialized(name),
-                    );
+                    let immutable: _BaseModel;
+                    if (
+                        serializedValuesMap !== null &&
+                        serializedValuesMap.has(name)
+                    ) {
+                        const rawVal = serializedValuesMap.get(name);
+                        serializedValuesMap.delete(name);
+                        immutable = yield* Model.createPrimalStateGen(
+                            childDependencies,
+                            rawVal,
+                            serializeOptions,
+                        );
+                    } else {
+                        immutable =
+                            yield* Model.createPrimalStateGen(
+                                childDependencies,
+                            );
+                    }
                     // This way the get method can still give out a potential
                     // write proxy to the coherenceFunction, but we have an
                     // inherent coherent value to start with.
@@ -960,10 +1017,22 @@ export class _AbstractStructModel extends _BaseContainerModel {
                     // won't be a value for this initial key! (immutable.value === undefined)
                     // A coherence function specialized for the primal
                     // state case may have to bootstrap this.
-                    const immutable = yield* KeyValueModel.createPrimalStateGen(
-                        null,
-                        ...getSerialized(name),
-                    );
+                    let immutable: _BaseModel;
+                    if (
+                        serializedValuesMap !== null &&
+                        serializedValuesMap.has(name)
+                    ) {
+                        const rawVal = serializedValuesMap.get(name);
+                        serializedValuesMap.delete(name);
+                        immutable = yield* KeyValueModel.createPrimalStateGen(
+                            null,
+                            rawVal,
+                            serializeOptions,
+                        );
+                    } else {
+                        immutable =
+                            yield* KeyValueModel.createPrimalStateGen(null);
+                    }
                     // This way the get method can give out potential write
                     // proxies and the coherence functions can change
                     // this, even in primal state creation.
@@ -1062,7 +1131,7 @@ export class _AbstractStructModel extends _BaseContainerModel {
                 );
         }
 
-        if (serializedValuesMap.size)
+        if (serializedValuesMap !== null && serializedValuesMap.size)
             // This is just a sanity check. If here keys are left, it
             // probably means a condition above must be updated. These
             // keys generally correlate with ownKeys, so if that is changed
@@ -1074,12 +1143,13 @@ export class _AbstractStructModel extends _BaseContainerModel {
             );
 
         // Are there any not locked fields/keys now?
-        for (const name of this.ownKeys())
+        const ownKeys = ctor._ownKeys;
+        for (let i = 0; i < ownKeys.length; i++)
             yield* this._lockItem(
                 localScope,
                 locked,
                 changedDependencyNames,
-                name,
+                ownKeys[i]!,
             );
 
         // compare
@@ -1088,8 +1158,10 @@ export class _AbstractStructModel extends _BaseContainerModel {
             return this[OLD_STATE] as unknown as this;
 
         // make sure all items are in this._value
-        for (const name of this.ownKeys())
+        for (let i = 0; i < ownKeys.length; i++) {
+            const name = ownKeys[i]!;
             this._value.set(name, localScope.get(name) as _BaseModel);
+        }
 
         // Has changed!
         {
@@ -1179,12 +1251,28 @@ export class _AbstractStructModel extends _BaseContainerModel {
         // maybe use flags to decide what not to yield
         // users (data readers) may require
         // yield keys, links?
-        for (const key of this.ownKeys())
+        const ownKeys = (this.constructor as typeof _AbstractStructModel)
+            ._ownKeys;
+        if (!this.isDraft && !_PotentialWriteProxy.isProxy(this)) {
+            for (let i = 0; i < ownKeys.length; i++) {
+                const key = ownKeys[i]!;
+                yield [key, this._value.get(key)!];
+            }
+            return;
+        }
+        for (let i = 0; i < ownKeys.length; i++) {
+            const key = ownKeys[i]!;
             yield [key, this.get(key) as _BaseModel];
+        }
     }
 
     *allEntries(): Generator<[string, _BaseModel], void, unknown> {
-        for (const key of this.keys()) yield [key, this.get(key) as _BaseModel];
+        const allKeys = (this.constructor as typeof _AbstractStructModel)
+            ._allKeys;
+        for (let i = 0; i < allKeys.length; i++) {
+            const key = allKeys[i]!;
+            yield [key, this.get(key) as _BaseModel];
+        }
     }
 
     // TODO: something like this will probably be required.
@@ -1201,7 +1289,7 @@ export class _AbstractStructModel extends _BaseContainerModel {
         // to be able to further reference them.
 
         const ctor = this.constructor as typeof _AbstractStructModel;
-        return ctor.fields.size + ctor.foreignKeys.size;
+        return ctor._ownKeys.length;
     }
 
     /**
@@ -1214,7 +1302,7 @@ export class _AbstractStructModel extends _BaseContainerModel {
      */
     hasOwn(key: string): boolean {
         const ctor = this.constructor as typeof _AbstractStructModel;
-        return ctor.fields.has(key) || ctor.foreignKeys.has(key);
+        return ctor._ownKeySet.has(key);
     }
 
     /**
@@ -1225,30 +1313,29 @@ export class _AbstractStructModel extends _BaseContainerModel {
     has(key: string): boolean {
         const ctor = this.constructor as typeof _AbstractStructModel;
         return (
-            this.hasOwn(key) ||
-            ctor.links.has(key) ||
-            ctor.internalizedDependencies.has(key) ||
-            ctor.fallBackValues.has(key)
+            ctor._ownKeySet.has(key) ||
+            (ctor._hasLinks && ctor.links.has(key)) ||
+            (ctor._hasInternalizedDependencies &&
+                ctor.internalizedDependencies.has(key)) ||
+            (ctor._hasFallBackValues && ctor.fallBackValues.has(key))
         );
     }
 
     static ownKeys() {
         //  These and `hasOwn` follow the same rules!
-        return [...this.fields.keys(), ...this.foreignKeys.keys()];
+        return this._ownKeys.slice();
     }
 
     ownKeys(): string[] {
-        return (this.constructor as typeof _AbstractStructModel).ownKeys();
+        return (
+            this.constructor as typeof _AbstractStructModel
+        )._ownKeys.slice();
     }
 
     keys(): string[] {
-        const ctor = this.constructor as typeof _AbstractStructModel;
-        return [
-            ...this.ownKeys(),
-            ...ctor.links.keys(),
-            ...ctor.internalizedDependencies.keys(),
-            ...ctor.fallBackValues.keys(),
-        ];
+        return (
+            this.constructor as typeof _AbstractStructModel
+        )._allKeys.slice();
     }
 
     /**
@@ -1395,21 +1482,15 @@ export class _AbstractStructModel extends _BaseContainerModel {
         return proxyOrDraft;
     }
 
-    _getOwn(key: string): _BaseModel;
-    _getOwn(key: string, defaultReturn: unknown): _BaseModel;
-    _getOwn(key: string, defaultReturn: unknown = _NOTDEF): _BaseModel {
-        if (!this.hasOwn(key)) {
-            if (defaultReturn !== _NOTDEF) return defaultReturn as _BaseModel;
-            throw new Error(`KEY ERROR "${key}" not found in ${this}.`);
+    _getOwnUnchecked(key: string): _BaseModel {
+        let item = this._value.get(key);
+        if (item === undefined) {
+            const oldState = this[OLD_STATE] as _AbstractStructModel | null;
+            if (oldState !== null) {
+                item = oldState._value.get(key);
+            }
         }
-
-        let item: _BaseModel | false =
-            this._value.has(key) && this._value.get(key)!;
-        if (!item && this[OLD_STATE] != null) {
-            // item could be not in value but proxy could exist
-            item = this[OLD_STATE]!.get(key) as _BaseModel;
-        }
-        if (!item)
+        if (item === undefined)
             // This would just be weird!
             // In primal state, this._value is fully populated with primal
             // state elements and after this[OLD_STATE] is present.
@@ -1423,29 +1504,45 @@ export class _AbstractStructModel extends _BaseContainerModel {
 
         if (!this.isDraft) return item;
 
-        if (!item.isDraft && this[_LOCAL_PROXIES].byKey.has(key)) {
-            const proxies = this[_LOCAL_PROXIES],
-                proxy = proxies.byKey.get(key) as _BaseModel;
-            // Preserve live proxies, but not a cached read of the old child:
-            // a partial metamorphosis can freeze the updated child before
-            // a later ResourceRequirement suspends the parent.
-            if (unwrapPotentialWriteProxy(proxy, "immutable") === item)
-                return proxy;
-            proxies.byKey.delete(key);
-            proxies.byProxy.delete(proxy);
+        if (!item.isDraft) {
+            const proxies = this[_LOCAL_PROXIES];
+            const proxy = proxies.byKey.get(key) as _BaseModel | undefined;
+            if (proxy !== undefined) {
+                // Preserve live proxies, but not a cached read of the old child:
+                // a partial metamorphosis can freeze the updated child before
+                // a later ResourceRequirement suspends the parent.
+                if (unwrapPotentialWriteProxy(proxy, "immutable") === item)
+                    return proxy;
+                proxies.byKey.delete(key);
+                proxies.byProxy.delete(proxy);
+            }
         }
 
         // The function understands if item is already a draft
         // and does not proxify item in that case.
         const proxyOrDraft = _PotentialWriteProxy.create(
             this as unknown as _BaseModel,
-            item as _BaseModel,
+            item,
         ) as _BaseModel;
         if (_PotentialWriteProxy.isProxy(proxyOrDraft)) {
             this[_LOCAL_PROXIES].byKey.set(key, proxyOrDraft);
             this[_LOCAL_PROXIES].byProxy.set(proxyOrDraft, key);
         }
         return proxyOrDraft;
+    }
+
+    _getOwn(key: string): _BaseModel;
+    _getOwn(key: string, defaultReturn: unknown): _BaseModel;
+    _getOwn(key: string, defaultReturn: unknown = _NOTDEF): _BaseModel {
+        if (
+            !(this.constructor as typeof _AbstractStructModel)._ownKeySet.has(
+                key,
+            )
+        ) {
+            if (defaultReturn !== _NOTDEF) return defaultReturn as _BaseModel;
+            throw new Error(`KEY ERROR "${key}" not found in ${this}.`);
+        }
+        return this._getOwnUnchecked(key);
     }
 
     _getLink(key: string): _BaseModel | symbol {
@@ -1481,14 +1578,19 @@ export class _AbstractStructModel extends _BaseContainerModel {
     get(key: string): _BaseModel;
     get(key: string, defaultReturn: unknown): unknown;
     get(key: string, defaultReturn: unknown = _NOTDEF): unknown {
+        if (!this.isDraft) {
+            const own = this._value.get(key);
+            if (own !== undefined) return own;
+        }
         const ctor = this.constructor as typeof _AbstractStructModel;
-        if (this.hasOwn(key)) return this._getOwn(key);
-        if (ctor.internalizedDependencies.has(key))
-            return this.dependencies[
-                ctor.internalizedDependencies.get(key)!.dependencyName
-            ];
-        if (ctor.links.has(key)) return this._getLink(key);
-        if (ctor.fallBackValues.has(key)) return this._getFallBackValue(key);
+        if (ctor._ownKeySet.has(key)) return this._getOwnUnchecked(key);
+        if (ctor._hasInternalizedDependencies) {
+            const dep = ctor.internalizedDependencies.get(key);
+            if (dep !== undefined) return this.dependencies[dep.dependencyName];
+        }
+        if (ctor._hasLinks && ctor.links.has(key)) return this._getLink(key);
+        if (ctor._hasFallBackValues && ctor.fallBackValues.has(key))
+            return this._getFallBackValue(key);
         if (defaultReturn !== _NOTDEF) return defaultReturn;
         throw new Error(`KEY ERROR "${key}" not found in ${this}.`);
     }
