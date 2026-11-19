@@ -81,12 +81,6 @@ export const COMPARE_STATUSES: Readonly<
 type NewOrderData = readonly (readonly [CompareStatus, ...number[]])[];
 type CompareResultEntry = [CompareStatus, NewOrderData | null, ...string[]];
 type ComparisonEntry = [CompareStatus, NewOrderData | null, Path];
-type CompareEntryWithValue = [
-    CompareStatus,
-    NewOrderData | null,
-    Path,
-    _BaseModel | null,
-];
 
 const { EQUALS, CHANGED, NEW, DELETED, MOVED, LIST_NEW_ORDER } =
     COMPARE_STATUSES;
@@ -164,23 +158,50 @@ function _walkCompare(
         const newContainer = newState as
             | _AbstractStructModel
             | _AbstractDynamicStructModel;
-        for (const [key, oldEntry] of oldState.allEntries()) {
-            const newEntry = newContainer.get(key);
-            const oldIsNull = (oldEntry as unknown) === ForeignKey.NULL,
-                newIsNull = (newEntry as unknown) === ForeignKey.NULL;
-            pathStack.push(key);
-            if (oldIsNull && !newIsNull) {
-                emit(NEW, null, pathStack, newEntry);
-            } else if (!oldIsNull && newIsNull) {
-                emit(DELETED, null, pathStack, null);
-            } else if (oldIsNull && newIsNull) {
-                emit(EQUALS, null, pathStack, null);
-            } else if (oldEntry === newEntry) {
-                emit(EQUALS, null, pathStack, newEntry);
-            } else {
-                _walkCompare(oldEntry, newEntry, pathStack, emit);
+        const oldStruct =
+            oldState instanceof _AbstractDynamicStructModel
+                ? oldState.hasWrapped
+                    ? (oldState.wrapped as _AbstractStructModel)
+                    : null
+                : oldState;
+        const newStruct =
+            newContainer instanceof _AbstractDynamicStructModel
+                ? newContainer.hasWrapped
+                    ? (newContainer.wrapped as _AbstractStructModel)
+                    : null
+                : newContainer;
+        if (oldStruct !== null && newStruct !== null) {
+            const ctor = oldStruct.constructor as typeof _AbstractStructModel;
+            const allKeys = ctor._allKeys;
+            const ownCount = ctor._ownKeys.length;
+            const oldMap = oldStruct._value;
+            const newMap = newStruct._value;
+            for (let i = 0; i < allKeys.length; i++) {
+                const key = allKeys[i]!;
+                const oldEntry =
+                    i < ownCount
+                        ? oldMap.get(key)!
+                        : (oldStruct.get(key) as _BaseModel);
+                const newEntry =
+                    i < ownCount
+                        ? newMap.get(key)!
+                        : (newStruct.get(key) as _BaseModel);
+                const oldIsNull = (oldEntry as unknown) === ForeignKey.NULL,
+                    newIsNull = (newEntry as unknown) === ForeignKey.NULL;
+                pathStack.push(key);
+                if (oldIsNull && !newIsNull) {
+                    emit(NEW, null, pathStack, newEntry);
+                } else if (!oldIsNull && newIsNull) {
+                    emit(DELETED, null, pathStack, null);
+                } else if (oldIsNull && newIsNull) {
+                    emit(EQUALS, null, pathStack, null);
+                } else if (oldEntry === newEntry) {
+                    emit(EQUALS, null, pathStack, newEntry);
+                } else {
+                    _walkCompare(oldEntry, newEntry, pathStack, emit);
+                }
+                pathStack.pop();
             }
-            pathStack.pop();
         }
         return;
     }
@@ -228,23 +249,28 @@ function _walkCompare(
 
     if (oldState instanceof _AbstractOrderedMapModel) {
         const newMap = newState as _AbstractOrderedMapModel;
-        const oldEntries = oldState.value;
-        const newEntries = newMap.value;
+        const oldEntries = oldState._value;
+        const newEntries = newMap._value;
+        const oldKeys = oldState._keys;
+        const newKeys = newMap._keys;
         for (let i = 0; i < oldEntries.length; i++) {
             const key = oldEntries[i]![0];
-            if (!newMap.has(key)) {
+            if (!newKeys.has(key)) {
                 pathStack.push(key);
                 emit(DELETED, null, pathStack, null);
                 pathStack.pop();
             }
         }
         for (let i = 0; i < newEntries.length; i++) {
-            const [key, newEntry] = newEntries[i]!;
+            const entry = newEntries[i]!;
+            const key = entry[0];
+            const newEntry = entry[1];
             pathStack.push(key);
-            if (!oldState.has(key)) {
+            const oldIdx = oldKeys.get(key);
+            if (oldIdx === undefined) {
                 emit(NEW, null, pathStack, newEntry);
             } else {
-                const oldEntry = oldState.get(key);
+                const oldEntry = oldEntries[oldIdx]![1];
                 if (oldEntry === newEntry) {
                     emit(EQUALS, null, pathStack, newEntry);
                 } else {
@@ -287,9 +313,7 @@ export class StateComparison {
     declare readonly oldState: _BaseModel | null;
     declare readonly newState: _BaseModel;
     declare readonly compareResult: readonly ComparisonEntry[];
-    declare private _compareEntriesWithValues:
-        | readonly CompareEntryWithValue[]
-        | null;
+    declare private _compareEntryValues: readonly (_BaseModel | null)[] | null;
     declare private _compareDetailsMap: FreezableMap<
         string,
         Map<CompareStatus, unknown>
@@ -308,10 +332,10 @@ export class StateComparison {
             },
         });
 
-        this._compareEntriesWithValues = null;
+        this._compareEntryValues = null;
         if (oldState !== null) {
             const compareResult: ComparisonEntry[] = [];
-            const entriesWithValues: CompareEntryWithValue[] = [];
+            const entryValues: (_BaseModel | null)[] = [];
             _walkCompare(
                 oldState,
                 newState,
@@ -319,14 +343,14 @@ export class StateComparison {
                 (status, data, pathStack, newEntry) => {
                     const path = Path.fromCleanParts(Path.ROOT, pathStack);
                     compareResult.push([status, data, path]);
-                    entriesWithValues.push([status, data, path, newEntry]);
+                    entryValues.push(newEntry);
                 },
             );
             Object.defineProperty(this, "compareResult", {
                 value: Object.freeze(compareResult),
                 enumerable: true,
             });
-            this._compareEntriesWithValues = entriesWithValues;
+            this._compareEntryValues = entryValues;
         }
 
         this._compareDetailsMap = null;
@@ -364,17 +388,20 @@ export class StateComparison {
         // could be cached!
         if (this._compareDetailsMap !== null) return this._compareDetailsMap;
 
-        const compareDetailsMap = new FreezableMap();
-        for (const [status, data, pathInstance] of this) {
-            const path = pathInstance.toString();
-            let statusMap = compareDetailsMap.get(path) as
-                | Map<CompareStatus, unknown>
-                | undefined;
+        const compareDetailsMap = new FreezableMap<
+            string,
+            Map<CompareStatus, unknown>
+        >();
+        const compareResult = this.compareResult;
+        for (let i = 0; i < compareResult.length; i++) {
+            const entry = compareResult[i]!;
+            const path = entry[2].toString();
+            let statusMap = compareDetailsMap.get(path);
             if (statusMap === undefined) {
                 statusMap = new Map();
-                compareDetailsMap.set(path, statusMap);
+                Map.prototype.set.call(compareDetailsMap, path, statusMap);
             }
-            statusMap.set(status, data);
+            statusMap.set(entry[0], entry[1]);
         }
         Object.defineProperty(this, "_compareDetailsMap", {
             value: Object.freeze(compareDetailsMap),
@@ -385,30 +412,40 @@ export class StateComparison {
         // COMPARE_STATUSES:
         // EQUALS CHANGED NEW DELETED MOVED LIST_NEW_ORDER
         const changedMap = new FreezableMap<string, _BaseModel>();
-        if (this._compareEntriesWithValues !== null) {
+        const entryValues = this._compareEntryValues;
+        if (entryValues !== null) {
             // Fast path: reuse the newEntry references already captured
             // during _walkCompare / InitialStateComparison instead of
             // re-walking the state tree from root via getEntry().
-            const entries = this._compareEntriesWithValues;
-            for (let i = 0; i < entries.length; i++) {
-                const [status, , pathInstance, entry] = entries[i]!;
-                if (SKIP_CHANGED_MAP_STATUSES.has(status)) continue;
-                if (!EXPECTED_CHANGED_MAP_STATUSES.has(status))
+            const compareResult = this.compareResult;
+            for (let i = 0; i < compareResult.length; i++) {
+                const entryTuple = compareResult[i]!;
+                const status = entryTuple[0];
+                if (
+                    status === EQUALS ||
+                    status === DELETED ||
+                    status === LIST_NEW_ORDER
+                )
+                    continue;
+                if (status !== CHANGED && status !== NEW && status !== MOVED)
                     throw new Error(
-                        `NOT IMPLEMENTED don't know how to handle ${status} #${pathInstance.toString()}`,
+                        `NOT IMPLEMENTED don't know how to handle ${status} #${entryTuple[2].toString()}`,
                     );
-                if (status === EQUALS || status === DELETED) continue;
-                const path = pathInstance.toString();
+                const path = entryTuple[2].toString();
                 if (changedMap.has(path)) continue;
-                changedMap.set(
+                const captured = entryValues[i];
+                Map.prototype.set.call(
+                    changedMap,
                     path,
-                    entry !== null ? entry : getEntry(this.newState, path),
+                    captured !== null && captured !== undefined
+                        ? captured
+                        : getEntry(this.newState, path),
                 );
             }
             return changedMap;
         }
         // Fallback if a subclass overrides compareResult without populating
-        // _compareEntriesWithValues.
+        // _compareEntryValues.
         for (const [status /* data */, , pathInstance] of this) {
             const path = pathInstance.toString();
             if (SKIP_CHANGED_MAP_STATUSES.has(status)) continue;
@@ -437,7 +474,8 @@ export class StateComparison {
         for (const [rootPath, localPath] of dependenciesMap.entries()) {
             const entry = rootChangedMap.get(rootPath);
             if (entry === undefined && !rootChangedMap.has(rootPath)) continue;
-            filteredChangedMap.set(
+            Map.prototype.set.call(
+                filteredChangedMap,
                 toLocal ? localPath : rootPath,
                 entry as _BaseModel,
             );
@@ -451,10 +489,10 @@ export class StateComparison {
     get isInitial() {
         return false;
     }
-    protected _setCompareEntriesWithValues(
-        entries: readonly CompareEntryWithValue[],
+    protected _setCompareEntryValues(
+        entries: readonly (_BaseModel | null)[],
     ): void {
-        this._compareEntriesWithValues = entries;
+        this._compareEntryValues = entries;
     }
 }
 
@@ -462,34 +500,124 @@ function _walkAllPathsAndValues(
     state: _BaseModel,
     anchoring: string | null,
     pathStack: string[],
+    prefix: string,
     compareResultEntries: ComparisonEntry[],
-    entriesWithValues: CompareEntryWithValue[],
+    entryValues: (_BaseModel | null)[],
 ): void {
-    if (state instanceof _BaseContainerModel) {
+    const sep = Path.SEPARATOR;
+    if (
+        state instanceof _AbstractStructModel ||
+        state instanceof _AbstractDynamicStructModel
+    ) {
+        const struct =
+            state instanceof _AbstractDynamicStructModel
+                ? state.hasWrapped
+                    ? (state.wrapped as _AbstractStructModel)
+                    : null
+                : state;
+        if (struct !== null) {
+            const ctor = struct.constructor as typeof _AbstractStructModel;
+            const allKeys = ctor._allKeys;
+            const ownCount = ctor._ownKeys.length;
+            const valueMap = struct._value;
+            for (let i = 0; i < allKeys.length; i++) {
+                const key = allKeys[i]!;
+                const entry =
+                    i < ownCount
+                        ? valueMap.get(key)!
+                        : (struct.get(key) as _BaseModel);
+                pathStack.push(key);
+                _walkAllPathsAndValues(
+                    entry,
+                    anchoring,
+                    pathStack,
+                    prefix === ""
+                        ? anchoring === sep
+                            ? sep + key
+                            : anchoring === null
+                              ? key
+                              : anchoring + sep + key
+                        : prefix + sep + key,
+                    compareResultEntries,
+                    entryValues,
+                );
+                pathStack.pop();
+            }
+        }
+    } else if (state instanceof _AbstractListModel) {
+        const values = state._value;
+        for (let i = 0; i < values.length; i++) {
+            const key = String(i);
+            pathStack.push(key);
+            _walkAllPathsAndValues(
+                values[i]!,
+                anchoring,
+                pathStack,
+                prefix === ""
+                    ? anchoring === sep
+                        ? sep + key
+                        : anchoring === null
+                          ? key
+                          : anchoring + sep + key
+                    : prefix + sep + key,
+                compareResultEntries,
+                entryValues,
+            );
+            pathStack.pop();
+        }
+    } else if (state instanceof _AbstractOrderedMapModel) {
+        const entries = state._value;
+        for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i]!;
+            const key = entry[0];
+            pathStack.push(key);
+            _walkAllPathsAndValues(
+                entry[1],
+                anchoring,
+                pathStack,
+                prefix === ""
+                    ? anchoring === sep
+                        ? sep + key
+                        : anchoring === null
+                          ? key
+                          : anchoring + sep + key
+                    : prefix + sep + key,
+                compareResultEntries,
+                entryValues,
+            );
+            pathStack.pop();
+        }
+    } else if (state instanceof _BaseContainerModel) {
         for (const [key, entry] of state.allEntries()) {
             pathStack.push(key);
             _walkAllPathsAndValues(
                 entry,
                 anchoring,
                 pathStack,
+                prefix === ""
+                    ? anchoring === sep
+                        ? sep + key
+                        : anchoring === null
+                          ? key
+                          : anchoring + sep + key
+                    : prefix + sep + key,
                 compareResultEntries,
-                entriesWithValues,
+                entryValues,
             );
             pathStack.pop();
         }
     } else {
-        const pathInstance = Path.fromCleanParts(anchoring, pathStack);
+        const pathInstance = Path.fromCleanParts(
+            anchoring,
+            pathStack,
+            pathStack.length === 0 ? undefined : prefix,
+        );
         compareResultEntries.push([
             NEW,
             undefined as unknown as null,
             pathInstance,
         ]);
-        entriesWithValues.push([
-            NEW,
-            undefined as unknown as null,
-            pathInstance,
-            state,
-        ]);
+        entryValues.push(state);
     }
 }
 
@@ -502,14 +630,15 @@ class InitialStateComparison extends StateComparison {
     ) {
         super(null, newState);
         const compareResultEntries: ComparisonEntry[] = [];
-        const entriesWithValues: CompareEntryWithValue[] = [];
+        const entryValues: (_BaseModel | null)[] = [];
         if (dependencies === null) {
             _walkAllPathsAndValues(
                 newState,
                 anchoring,
                 [],
+                "",
                 compareResultEntries,
-                entriesWithValues,
+                entryValues,
             );
         } else {
             for (const depKey of dependencies.keys()) {
@@ -527,12 +656,7 @@ class InitialStateComparison extends StateComparison {
                     undefined as unknown as null,
                     pathInstance,
                 ]);
-                entriesWithValues.push([
-                    NEW,
-                    undefined as unknown as null,
-                    pathInstance,
-                    resolved as _BaseModel,
-                ]);
+                entryValues.push(resolved as _BaseModel);
             }
         }
 
@@ -540,7 +664,7 @@ class InitialStateComparison extends StateComparison {
             value: Object.freeze(compareResultEntries),
             enumerable: true,
         });
-        this._setCompareEntriesWithValues(entriesWithValues);
+        this._setCompareEntryValues(entryValues);
     }
 
     _getPathsFromState(
