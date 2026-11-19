@@ -97,11 +97,19 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
 
     declare _value: KVEntry[];
     declare _keys: FreezableMap<string, number>;
-    // dependencies is set via Object.defineProperty in constructor
+    declare _dependencies: Readonly<DependenciesMap> | null;
     declare [_OLD_TO_NEW_SLOT]: OldToNewSlot[];
     declare [_PRIMARY_SERIALIZED_VALUE]:
         | [TSerializedInput, SerializationOptions]
-        | undefined;
+        | null;
+
+    override get dependencies(): Readonly<DependenciesMap> {
+        if (this._dependencies !== null) return this._dependencies;
+        if (this[OLD_STATE] === null)
+            throw new Error("Primal State has no dependencies yet!");
+        // In draft-mode, this[OLD_STATE] has the dependencies.
+        return this[OLD_STATE]!.dependencies as Readonly<DependenciesMap>;
+    }
 
     static get dependencies(): Set<string> {
         return this.Model.dependencies;
@@ -226,30 +234,14 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
         super(oldState as _BaseModel | null);
 
         // Start with an empty this._value for quick not-changed comparison.
-        Object.defineProperty(this, "_value", {
-            value: new Array(
-                this[OLD_STATE] !== null
-                    ? (this[OLD_STATE] as unknown as _AbstractOrderedMapModel)
-                          .length
-                    : 0,
-            ),
-            writable: false, // can't replace the array itself
-            configurable: true,
-        });
-        Object.defineProperty(this, "_keys", {
-            value: new FreezableMap(),
-            writable: false, // can't replace the FreezableMap itself
-            configurable: true,
-        });
-        Object.defineProperty(this, "dependencies", {
-            get: () => {
-                if (this[OLD_STATE] === null)
-                    throw new Error("Primal State has no dependencies yet!");
-                // In draft-mode, this[OLD_STATE] has the dependencies.
-                return this[OLD_STATE]!.dependencies;
-            },
-            configurable: true,
-        });
+        this._value = new Array(
+            this[OLD_STATE] !== null
+                ? (this[OLD_STATE] as unknown as _AbstractOrderedMapModel)
+                      .length
+                : 0,
+        );
+        this._keys = new FreezableMap();
+        this._dependencies = null;
         // Keep track of proxies and OLD_STATE original indexes in a
         // shadow of this._value that is kept in sync with value!
         // Entries may get replaced by set or moved/removed by splice.
@@ -267,21 +259,14 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
                       ): OldToNewSlot => [index, key, null /*proxy*/],
                   )
                 : [];
+        this[_PRIMARY_SERIALIZED_VALUE] =
+            dependencies !== null && serializedValue !== null
+                ? [serializedValue, serializeOptions]
+                : null;
         this._updateKeys();
 
         // Create an immutable primal state if OLD_STATE is null:
         if (dependencies !== null) {
-            if (serializedValue !== null) {
-                // I don't want to have this as an direct argument
-                // of metamorphose so far, as this way it's made sure
-                // that only the Primal State can load the serialized
-                // state. If it's not a primary state, change is handled
-                // differently.
-                this[_PRIMARY_SERIALIZED_VALUE] = [
-                    serializedValue,
-                    serializeOptions,
-                ];
-            }
             // Must return a new object (when called with `new`).
             // only works when there was no OLD_STATE
             if ((dependencies as unknown) !== _DEFERRED_DEPENDENCIES)
@@ -309,15 +294,12 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
             this[OLD_STATE]?.dependencies,
         );
 
-        Object.defineProperty(this, "dependencies", {
-            value: Object.freeze(dependenciesData),
-            writable: true,
-            configurable: true,
-        });
+        this._dependencies = Object.freeze(dependenciesData);
 
-        if (this[_PRIMARY_SERIALIZED_VALUE]) {
+        if (this[_PRIMARY_SERIALIZED_VALUE] !== null) {
             const [serializedValues, serializeOptions] =
-                this[_PRIMARY_SERIALIZED_VALUE]!;
+                this[_PRIMARY_SERIALIZED_VALUE];
+            this[_PRIMARY_SERIALIZED_VALUE] = null;
             const childItems: [string, _BaseModel][] = [];
             for (const [key, serializedValue] of serializedValues as [
                 string,
@@ -332,10 +314,6 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
             }
             this.push(...childItems);
         }
-        // Don't keep this
-        delete (this as Record<symbol, unknown>)[
-            _PRIMARY_SERIALIZED_VALUE as unknown as symbol
-        ];
 
         const oldState = this[
             OLD_STATE
@@ -428,38 +406,17 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
     }
 
     #_lockAndFreeze(): void {
-        Object.defineProperty(this, "dependencies", {
-            value: Object.freeze(this.dependencies),
-            writable: true,
-            configurable: true,
-        });
-        delete (this as Record<symbol, unknown>)[
-            OLD_STATE as unknown as symbol
-        ];
-        Object.defineProperty(this, "_value", {
-            value: Object.freeze(this._value),
-            writable: false,
-            configurable: false,
-        });
         this._updateKeys();
-        Object.defineProperty(this, "_keys", {
-            value: Object.freeze(this._keys),
-            writable: false,
-            configurable: false,
-        });
-
-        Object.defineProperty(this, _IS_DRAFT_MARKER, {
-            value: false,
-            configurable: false,
-        });
-        delete (this as Record<symbol, unknown>)[
-            _OLD_TO_NEW_SLOT as unknown as symbol
-        ];
+        this[OLD_STATE] = null;
+        this[_OLD_TO_NEW_SLOT] = null!;
+        this[_IS_DRAFT_MARKER] = false;
+        Object.freeze(this._value);
+        Object.freeze(this._keys);
         Object.freeze(this);
     }
 
     #_metamorphoseCleanUp(): void {
-        delete (this as Record<string, unknown>).dependencies;
+        this._dependencies = null;
     }
 
     *metamorphoseGen(

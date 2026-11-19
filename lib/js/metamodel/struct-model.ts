@@ -120,15 +120,24 @@ export class _AbstractStructModel extends _BaseContainerModel {
     static dependencies: FreezableSet<string>;
     static initOrder: string[];
 
-    // Instance properties (set via Object.defineProperty in constructor)
     declare _value: FreezableMap<string, _BaseModel>;
-    // @ts-expect-error — overrides base accessor with instance property set via Object.defineProperty
-    declare dependencies: Readonly<Record<string, unknown>>;
+    declare _dependencies: Readonly<Record<string, unknown>> | null;
     declare [_LOCAL_PROXIES]: LocalProxies;
-    declare [_PRIMARY_SERIALIZED_VALUE]?: [
-        FreezableMap<string, unknown>,
-        SerializationOptions,
-    ];
+    declare [_PRIMARY_SERIALIZED_VALUE]:
+        | [FreezableMap<string, unknown>, SerializationOptions]
+        | null;
+
+    override get dependencies(): Readonly<Record<string, unknown>> {
+        if (this._dependencies !== null) return this._dependencies;
+        if (this[OLD_STATE] === null)
+            throw new Error(
+                `LIFECYCLE ERROR [${this.constructor.name}] Primal State has no dependencies yet!`,
+            );
+        // In draft-mode, this[OLD_STATE] has the dependencies.
+        return this[OLD_STATE]!.dependencies as Readonly<
+            Record<string, unknown>
+        >;
+    }
 
     static has(key: string): boolean {
         // in all of the local name space
@@ -474,21 +483,8 @@ export class _AbstractStructModel extends _BaseContainerModel {
         // it should not be set, to detect change, but that can only finally
         // be done in metamorphose, there a draft value can go back to its
         // OLD_STATE if it has not changed.
-        Object.defineProperty(this, "_value", {
-            value: new FreezableMap(),
-            configurable: true,
-        });
-        Object.defineProperty(this, "dependencies", {
-            get: () => {
-                if (this[OLD_STATE] === null)
-                    throw new Error(
-                        `LIFECYCLE ERROR [${this.constructor.name}] Primal State has no dependencies yet!`,
-                    );
-                // In draft-mode, this[OLD_STATE] has the dependencies.
-                return this[OLD_STATE]!.dependencies;
-            },
-            configurable: true,
-        });
+        this._value = new FreezableMap();
+        this._dependencies = null;
 
         // byProxy.get(proxy)=>key byKey.get(key)=>proxy
         this[_LOCAL_PROXIES] = {
@@ -496,19 +492,15 @@ export class _AbstractStructModel extends _BaseContainerModel {
             byKey: new Map(),
             changedBySetter: new Set(),
         };
+        this[_PRIMARY_SERIALIZED_VALUE] =
+            dependencies !== null && serializedValue !== null
+                ? [
+                      this._deserializeToMap(serializedValue, serializeOptions),
+                      serializeOptions,
+                  ]
+                : null;
         // Create an immutable primal state if OLD_STATE is null:
         if (dependencies !== null) {
-            if (serializedValue !== null) {
-                // I don't want to have this as an direct argument
-                // of metamorphose so far, as this way it's made sure
-                // that only the Primal State can load the serialized
-                // state. If it's not a primary state, change is handled
-                // differently.
-                this[_PRIMARY_SERIALIZED_VALUE] = [
-                    this._deserializeToMap(serializedValue, serializeOptions),
-                    serializeOptions,
-                ];
-            }
             // So, here's a problem,: this won't return a new object
             // if there was an OLD_STATE and there was no change
             // but since this is a constructor it MUST return a new
@@ -724,9 +716,10 @@ export class _AbstractStructModel extends _BaseContainerModel {
     *#_metamorphoseGen(
         dependencies: DependenciesMap = {},
     ): Generator<ResourceRequirement, _AbstractStructModel, unknown> {
-        const [serializedValuesMap, serializeOptions] = this[
-                _PRIMARY_SERIALIZED_VALUE
-            ] || [new Map()],
+        const primarySerialized = this[_PRIMARY_SERIALIZED_VALUE];
+        const [serializedValuesMap, serializeOptions] = primarySerialized || [
+                new Map(),
+            ],
             getSerialized = (name: string) => {
                 if (!serializedValuesMap || !serializedValuesMap.has(name))
                     return [];
@@ -735,8 +728,8 @@ export class _AbstractStructModel extends _BaseContainerModel {
                 return [value, serializeOptions];
             };
         // Don't keep this.
-        const wasSerialized = this[_PRIMARY_SERIALIZED_VALUE] !== undefined;
-        delete this[_PRIMARY_SERIALIZED_VALUE];
+        const wasSerialized = primarySerialized !== null;
+        this[_PRIMARY_SERIALIZED_VALUE] = null;
         const ctor = this.constructor as typeof _AbstractStructModel;
 
         //CAUTION: `this` is the object not the class.
@@ -771,11 +764,7 @@ export class _AbstractStructModel extends _BaseContainerModel {
         // Required for comparison between OLD_STATE and this.
         // These are the names and values of the dependencies of the class.
         // We need to compare these to see if a change of the object is required.
-        Object.defineProperty(this, "dependencies", {
-            value: Object.freeze(dependenciesData),
-            writable: true,
-            configurable: true,
-        });
+        this._dependencies = Object.freeze(dependenciesData);
 
         const changedDependencyNames = this._getChangedDependencies();
 
@@ -1136,31 +1125,18 @@ export class _AbstractStructModel extends _BaseContainerModel {
     }
 
     #_lockAndFreeze() {
-        Object.defineProperty(this, "dependencies", {
-            value: Object.freeze(this.dependencies),
-            writable: false,
-            configurable: false,
-        });
-        //
         // Would be nice to have this[OLD_STATE] like a history, but it also
         // prevents this[OLD_STATE] from being garbage collected!
-        // Keeping it only in the top most element could be an option,
-        // but collecting states in an external list may be even better.
-        delete (this as Record<symbol, unknown>)[OLD_STATE];
-        Object.defineProperty(this, "_value", {
-            value: Object.freeze(this._value),
-            writable: false,
-            configurable: false,
-        });
-        Object.defineProperty(this, _IS_DRAFT_MARKER, {
-            value: false,
-            configurable: false,
-        });
-        delete (this as Record<symbol, unknown>)[_LOCAL_PROXIES];
+        // Clearing to null (instead of `delete`) frees references while keeping
+        // V8 fast properties (no dictionary-mode transition).
+        this[OLD_STATE] = null;
+        this[_LOCAL_PROXIES] = null!;
+        this[_IS_DRAFT_MARKER] = false;
+        Object.freeze(this._value);
         Object.freeze(this);
     }
     #_metamorphoseCleanUp() {
-        delete (this as Record<string, unknown>).dependencies;
+        this._dependencies = null;
     }
     // This can be called without depenedencies or only with changed
     // dependencies, initially, a lack of dependencies is detected.

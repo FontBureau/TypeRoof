@@ -30,12 +30,10 @@ export interface NumberModelSetup {
 }
 
 export class _AbstractNumberModel extends _BaseSimpleModel {
-    // Instance properties set via Object.defineProperty
     declare _value: number;
-    declare [_PRIMARY_SERIALIZED_VALUE]?: [
-        TSerializedInput,
-        SerializationOptions,
-    ];
+    declare [_PRIMARY_SERIALIZED_VALUE]:
+        | [TSerializedInput, SerializationOptions]
+        | null;
 
     // Static properties set by createClass on subclasses
     static minVal: number | null;
@@ -254,25 +252,20 @@ export class _AbstractNumberModel extends _BaseSimpleModel {
         const ctor = this.constructor as typeof _AbstractNumberModel;
 
         // A primal state will have a value of defaultValue or undefined.
-        Object.defineProperty(this, "_value", {
-            value:
-                this[OLD_STATE] === null
-                    ? ctor.defaultValue !== null
-                        ? ctor.defaultValue
-                        : undefined
-                    : (this[OLD_STATE] as unknown as _AbstractNumberModel)
-                          .value,
-            configurable: true,
-            writable: true,
-        });
+        this._value = (
+            this[OLD_STATE] === null
+                ? ctor.defaultValue !== null
+                    ? ctor.defaultValue
+                    : undefined
+                : (this[OLD_STATE] as unknown as _AbstractNumberModel).value
+        ) as number;
+        this[_PRIMARY_SERIALIZED_VALUE] =
+            this[OLD_STATE] === null && serializedValue !== null
+                ? [serializedValue, serializeOptions]
+                : null;
 
         if (this[OLD_STATE] === null) {
             // a primal state
-            if (serializedValue !== null)
-                this[_PRIMARY_SERIALIZED_VALUE] = [
-                    serializedValue,
-                    serializeOptions,
-                ];
             return this.metamorphose() as this;
         }
     }
@@ -292,34 +285,16 @@ export class _AbstractNumberModel extends _BaseSimpleModel {
             return this[OLD_STATE] as unknown as this;
 
         // Has changed!
-        delete (this as { [OLD_STATE]?: unknown })[OLD_STATE];
-        if (this[_PRIMARY_SERIALIZED_VALUE])
-            this[DESERIALIZE](
-                ...(this[_PRIMARY_SERIALIZED_VALUE] as [
-                    TSerializedInput,
-                    SerializationOptions,
-                ]),
-            );
-        // Don't keep this
-        delete (this as { [_PRIMARY_SERIALIZED_VALUE]?: unknown })[
-            _PRIMARY_SERIALIZED_VALUE
-        ];
-        Object.defineProperty(this, "_value", {
-            // Not freezing/changing this._value as it is considered "outside"
-            // of the metamodel realm i.e. it's not a _BaseModel or part of
-            // it, it can be any javascript value. Freezing it would have
-            // undesirable side effects, e.g. breaking other libraries, and
-            // almost no meaning for object immutability, unless some sort
-            // of deepFreeze is performed.
-            value: this._value,
-            writable: false,
-            configurable: false,
-        });
-        Object.defineProperty(this, _IS_DRAFT_MARKER, {
-            value: false,
-            configurable: false,
-        });
-        // Is this applied by the parent? I expect yes.
+        this[OLD_STATE] = null;
+        if (this[_PRIMARY_SERIALIZED_VALUE] !== null) {
+            const [rawSerialized, serializeOptions] =
+                this[_PRIMARY_SERIALIZED_VALUE];
+            this[_PRIMARY_SERIALIZED_VALUE] = null;
+            this[DESERIALIZE](rawSerialized, serializeOptions);
+        }
+        // Not freezing/changing this._value as it is considered "outside"
+        // of the metamodel realm. Object.freeze(this) locks own properties.
+        this[_IS_DRAFT_MARKER] = false;
         Object.freeze(this);
         return this;
     }

@@ -21,14 +21,12 @@ export class _AbstractSimpleOrEmptyModel extends _BaseSimpleModel {
     static readonly _EMPTY = Symbol("_EMPTY");
     static Model: typeof _BaseSimpleModel;
 
-    // Instance properties set via Object.defineProperty
     declare _value:
         | _BaseSimpleModel
         | typeof _AbstractSimpleOrEmptyModel._EMPTY;
-    declare [_PRIMARY_SERIALIZED_VALUE]?: [
-        TSerializedInput,
-        SerializationOptions,
-    ];
+    declare [_PRIMARY_SERIALIZED_VALUE]:
+        | [TSerializedInput, SerializationOptions]
+        | null;
 
     static createClass(
         Model: typeof _BaseSimpleModel,
@@ -68,19 +66,14 @@ export class _AbstractSimpleOrEmptyModel extends _BaseSimpleModel {
             | null
             | undefined;
         // A primal state will have a value of _EMPTY.
-        Object.defineProperty(this, "_value", {
-            value: oldSOE == null ? ctor._EMPTY : oldSOE.rawValue,
-            configurable: true,
-            writable: true,
-        });
+        this._value = oldSOE == null ? ctor._EMPTY : oldSOE.rawValue;
+        this[_PRIMARY_SERIALIZED_VALUE] =
+            oldSOE == null && serializedValue !== null
+                ? [serializedValue, serializeOptions]
+                : null;
 
         if (oldSOE == null) {
             // a primal state
-            if (serializedValue !== null)
-                this[_PRIMARY_SERIALIZED_VALUE] = [
-                    serializedValue,
-                    serializeOptions,
-                ];
             return this.metamorphose() as this;
         }
     }
@@ -112,10 +105,12 @@ export class _AbstractSimpleOrEmptyModel extends _BaseSimpleModel {
                 return oldSOE as this;
         }
 
-        if (this[_PRIMARY_SERIALIZED_VALUE])
-            this[DESERIALIZE](...this[_PRIMARY_SERIALIZED_VALUE]);
-        // Don't keep this
-        delete this[_PRIMARY_SERIALIZED_VALUE];
+        if (this[_PRIMARY_SERIALIZED_VALUE] !== null) {
+            const [rawSerialized, serializeOptions] =
+                this[_PRIMARY_SERIALIZED_VALUE];
+            this[_PRIMARY_SERIALIZED_VALUE] = null;
+            this[DESERIALIZE](rawSerialized, serializeOptions);
+        }
 
         // Has changed?
         if (this._value === ctor._EMPTY) {
@@ -138,17 +133,9 @@ export class _AbstractSimpleOrEmptyModel extends _BaseSimpleModel {
             return oldSOE as this;
 
         // has changed
-        delete (this as { [OLD_STATE]?: unknown })[OLD_STATE];
-        Object.defineProperty(this, "_value", {
-            value: this._value,
-            writable: false,
-            configurable: false,
-        });
-        Object.defineProperty(this, _IS_DRAFT_MARKER, {
-            value: false,
-            configurable: false,
-        });
-        // Is this applied by the parent? I expect yes.
+        this[OLD_STATE] = null;
+        this[_IS_DRAFT_MARKER] = false;
+        // Object.freeze locks own properties (writable: false, configurable: false).
         Object.freeze(this);
         return this;
     }
