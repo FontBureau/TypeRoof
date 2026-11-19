@@ -1,15 +1,17 @@
 import { PATH_SEPARATOR } from "./util.ts";
 
+const INTERNAL_PRE_SANITIZED = Symbol("Path._PRE_SANITIZED");
+
 export class Path {
     static SEPARATOR = PATH_SEPARATOR;
     static RELATIVE = ".";
     static ROOT = "/";
     static PARENT = "..";
 
-    declare readonly parts: readonly string[];
-    declare readonly explicitAnchoring: string | null;
-    declare readonly isExplicitlyRelative: boolean;
-    declare readonly isExplicitlyAbsolute: boolean;
+    readonly parts!: readonly string[];
+    readonly explicitAnchoring!: string | null;
+    readonly isExplicitlyRelative!: boolean;
+    readonly isExplicitlyAbsolute!: boolean;
 
     /* Without actually knowing the model structure, the save
      * way to do this is to remove single dot path parts and
@@ -31,108 +33,150 @@ export class Path {
      * relative, and if it is '' the part is explicitly absolute
      * otherwise we don't know in here.
      */
-    static sanitize(...rawPathParts: (string | number)[]) {
-        const pathParts = rawPathParts
-                .map((part) =>
-                    typeof part !== "number"
-                        ? // will remove contained separators
-                          part.split(this.SEPARATOR)
-                        : part.toString(10),
-                )
-                .flat(), // Array.prototype.flat is golden here.
-            cleanParts = [];
-        for (const [i, part] of pathParts.entries()) {
-            if (part === this.RELATIVE) {
+    static sanitize(...rawPathParts: (string | number)[]): string[] {
+        const sep = this.SEPARATOR,
+            rel = this.RELATIVE,
+            root = this.ROOT,
+            parent = this.PARENT,
+            cleanParts: string[] = [];
+        let partIndex = 0;
+
+        const pushPart = (part: string) => {
+            const i = partIndex++;
+            if (part === rel) {
                 // Only keep as first part, at the other positions it
                 // is meaningless!
                 // also void in a strings like:
                 //         /./path/to => path/to NOT: ./path/to
                 //         .././path/to => ../path/to
                 //         path/.././to => to NOT ./to
-                if (i === 0 && cleanParts.length === 0)
-                    // => ['.']
-                    cleanParts.push(part);
-                continue;
+                if (i === 0 && cleanParts.length === 0) cleanParts.push(part);
+                return;
             }
             if (part === "") {
                 // filter the remains of consecutive separators/slashes
                 if (i === 0 && cleanParts.length === 0)
                     // explicitly absolute
-                    cleanParts.push(this.ROOT);
-                continue;
+                    cleanParts.push(root);
+                return;
             }
-            if (part !== this.PARENT) {
+            if (part !== parent) {
                 // regular path part
                 cleanParts.push(part);
-                continue;
+                return;
             }
 
-            // else: part === this.PARENT
+            // else: part === parent
             if (cleanParts.length === 0) {
                 // this path is relative beyond its origin
                 // => cleanParts = ['..']
                 cleanParts.push(part);
-                continue;
+                return;
             }
-            // cleanParts.length > 0
-            const last = cleanParts.at(-1);
-            if (last == this.RELATIVE) {
+            const last = cleanParts[cleanParts.length - 1];
+            if (last === rel) {
                 // Only happens when cleanParts.length === 1, see above
                 // this.RELATIVE is kept only as first item.
-                // cleanParts = ['.']
-                // => cleanParts = ['..']
-                cleanParts.splice(-1, 1, part);
-                continue;
+                // cleanParts = ['.'] => cleanParts = ['..']
+                cleanParts[cleanParts.length - 1] = part;
+                return;
             }
-            if (last === this.PARENT) {
+            if (last === parent) {
                 // this path is relative beyond its origin and more
                 //  => ['..', '..']
                 cleanParts.push(part);
-                continue;
+                return;
             }
-            // last is a regular pathPart
-            // consumes that one
-            //  e.g. cleanParts = ['hello', 'world'];
-            //       => cleanParts = ['world']
+            // last is a regular pathPart — consumes that one
             cleanParts.pop();
+        };
+
+        for (let r = 0; r < rawPathParts.length; r++) {
+            const raw = rawPathParts[r]!;
+            if (typeof raw === "number") {
+                pushPart(raw.toString(10));
+            } else if (raw.indexOf(sep) === -1) {
+                pushPart(raw);
+            } else {
+                const pieces = raw.split(sep);
+                for (let j = 0; j < pieces.length; j++) {
+                    pushPart(pieces[j]!);
+                }
+            }
         }
         return cleanParts;
     }
     static stringSanitize(str: string): string {
         return this.fromString(str).toString();
     }
-    constructor(...pathParts: (string | number)[]) {
+    constructor(
+        ...pathParts: (string | number | symbol | readonly string[])[]
+    ) {
         const ctor = this.constructor as typeof Path;
-        const [firstPart, ...parts] = ctor.sanitize(...pathParts),
+        if (pathParts[0] === INTERNAL_PRE_SANITIZED) {
+            const explicitAnchoring = pathParts[1] as string | null;
+            const parts = pathParts[2] as readonly string[];
+            this.explicitAnchoring = explicitAnchoring;
+            this.isExplicitlyRelative = explicitAnchoring === ctor.RELATIVE;
+            this.isExplicitlyAbsolute = explicitAnchoring === ctor.ROOT;
+            this.parts = parts;
+            Object.freeze(this);
+            return;
+        }
+        const sanitized = ctor.sanitize(...(pathParts as (string | number)[])),
+            firstPart = sanitized[0],
             // ctor.PARENT is not interesting in here as it
             // won't change serialisation
             explicitAnchoring =
                 firstPart === ctor.ROOT || firstPart === ctor.RELATIVE
                     ? firstPart
                     : null;
-        if (pathParts.length && explicitAnchoring === null)
-            // that's a regular part
-            parts.unshift(firstPart!);
-        Object.defineProperty(this, "explicitAnchoring", {
-            value: explicitAnchoring,
-            enumerable: true,
-        });
-        Object.defineProperty(this, "isExplicitlyRelative", {
-            value: explicitAnchoring === ctor.RELATIVE,
-            enumerable: true,
-        });
-        Object.defineProperty(this, "isExplicitlyAbsolute", {
-            value: explicitAnchoring === ctor.ROOT,
-            enumerable: true,
-        });
-
-        Object.defineProperty(this, "parts", {
-            value: Object.freeze(parts),
-            enumerable: true,
-        });
+        let parts: string[];
+        if (explicitAnchoring !== null) {
+            parts = sanitized.slice(1);
+        } else {
+            parts = sanitized;
+        }
+        this.explicitAnchoring = explicitAnchoring;
+        this.isExplicitlyRelative = explicitAnchoring === ctor.RELATIVE;
+        this.isExplicitlyAbsolute = explicitAnchoring === ctor.ROOT;
+        this.parts = Object.freeze(parts);
+        Object.freeze(this);
     }
     static fromParts(...pathParts: (string | number)[]): Path {
         return new this(...pathParts);
+    }
+    /**
+     * Fast-path constructor for callers that already hold clean,
+     * separator-free segments (e.g. model keys from `compare()` or
+     * `getAllPathsAndValues()`). Falls back to full sanitization if any
+     * segment contains a separator or special token (`.`, `..`, `""`).
+     */
+    static fromCleanParts(
+        explicitAnchoring: string | null,
+        parts: readonly string[],
+    ): Path {
+        const sep = this.SEPARATOR,
+            rel = this.RELATIVE,
+            parent = this.PARENT;
+        for (let i = 0; i < parts.length; i++) {
+            const p = parts[i]!;
+            if (
+                p === "" ||
+                p === rel ||
+                p === parent ||
+                p.indexOf(sep) !== -1
+            ) {
+                return explicitAnchoring !== null
+                    ? this.fromParts(explicitAnchoring, ...parts)
+                    : this.fromParts(...parts);
+            }
+        }
+        return new this(
+            INTERNAL_PRE_SANITIZED,
+            explicitAnchoring as unknown as string,
+            Object.freeze(parts.slice()),
+        );
     }
     // Path instances are immutable and fromString is a pure function of
     // the string, so interning is safe. Profiling (UIDocumentViewer with
@@ -177,12 +221,12 @@ export class Path {
             this.explicitAnchoring === null
                 ? defaultAnchoring
                 : this.explicitAnchoring;
-        if (anchoring === null) return this.parts.join(ctor.SEPARATOR);
-        if (this.parts.length === null) return anchoring;
-        return [
-            anchoring === ctor.SEPARATOR ? "" : anchoring,
-            ...this.parts,
-        ].join(ctor.SEPARATOR);
+        const parts = this.parts;
+        if (anchoring === null) return parts.join(ctor.SEPARATOR);
+        if (parts.length === 0)
+            return anchoring === ctor.SEPARATOR ? "" : anchoring;
+        const prefix = anchoring === ctor.SEPARATOR ? "" : anchoring;
+        return `${prefix}${ctor.SEPARATOR}${parts.join(ctor.SEPARATOR)}`;
     }
     *[Symbol.iterator]() {
         if (this.explicitAnchoring !== null) yield this.explicitAnchoring;
@@ -198,9 +242,10 @@ export class Path {
         return this.parts.length === 0;
     }
     slice(from: number, to?: number): Path {
-        return this.fromParts(
-            this.explicitAnchoring || "",
-            ...this.parts.slice(from, to),
+        const sliced = this.parts.slice(from, to);
+        return (this.constructor as typeof Path).fromCleanParts(
+            this.explicitAnchoring,
+            sliced,
         );
     }
     get parent() {
