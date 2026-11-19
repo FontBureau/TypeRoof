@@ -63,14 +63,20 @@ export class _AbstractDynamicStructModel extends _BaseContainerModel {
     static modelDependencyName: string;
     static dependenciesNames: FreezableSet<string>;
 
-    // Instance properties set via Object.defineProperty
     declare _value: _AbstractStructModel | null;
-    // dependencies is set via Object.defineProperty in constructor, overriding base accessor
+    declare _dependencies: Readonly<DependenciesMap> | null;
     declare [_LOCAL_PROXIES]: LocalProxies;
-    declare [_PRIMARY_SERIALIZED_VALUE]?: [
-        TSerializedInput,
-        SerializationOptions,
-    ];
+    declare [_PRIMARY_SERIALIZED_VALUE]:
+        | [TSerializedInput, SerializationOptions]
+        | null;
+
+    override get dependencies(): Readonly<DependenciesMap> {
+        if (this._dependencies !== null) return this._dependencies;
+        if (this[OLD_STATE] == null)
+            throw new Error("Primal State has no dependencies yet!");
+        // In draft-mode, this[OLD_STATE] has the dependencies.
+        return this[OLD_STATE]!.dependencies as Readonly<DependenciesMap>;
+    }
 
     // Protocol: marks this as a wrapper type for _PotentialWriteProxy
     get [IS_WRAPPER_TYPE]() {
@@ -153,42 +159,29 @@ export class _AbstractDynamicStructModel extends _BaseContainerModel {
             );
         // Used to call  super(oldState); here.
 
-        Object.defineProperty(this, "_value", {
-            // _value is only null in primal state pre-metamorphose
-            value:
-                this[OLD_STATE] !== null &&
-                (this[OLD_STATE] as unknown as _AbstractDynamicStructModel)
-                    .hasWrapped
-                    ? // As a draft for two reasons:
-                      // 1) It's quicker and simple, otherwise, this
-                      //    would have to implement all of the protential
-                      //    write proxy protocol.
-                      // 2) It makes sense, this is implemented to be
-                      //    be very transparent as a wrapper to its
-                      //    contained state. When this is turned into
-                      //    a draft, the contained state will be written.
-                      //    The one case, where the contained state will
-                      //    not be written is when it is replaced
-                      //    and in that case, the draft created here
-                      //    doesn't go through metamorphosis/checking
-                      //    and hence it is not really costly.
-                      (
-                          this[
-                              OLD_STATE
-                          ] as unknown as _AbstractDynamicStructModel
-                      ).wrapped.getDraft()
-                    : null,
-            configurable: true,
-        });
-        Object.defineProperty(this, "dependencies", {
-            get: () => {
-                if (this[OLD_STATE] == null)
-                    throw new Error("Primal State has no dependencies yet!");
-                // In draft-mode, this[OLD_STATE] has the dependencies.
-                return this[OLD_STATE]!.dependencies;
-            },
-            configurable: true,
-        });
+        // _value is only null in primal state pre-metamorphose
+        this._value =
+            this[OLD_STATE] !== null &&
+            (this[OLD_STATE] as unknown as _AbstractDynamicStructModel)
+                .hasWrapped
+                ? // As a draft for two reasons:
+                  // 1) It's quicker and simple, otherwise, this
+                  //    would have to implement all of the protential
+                  //    write proxy protocol.
+                  // 2) It makes sense, this is implemented to be
+                  //    be very transparent as a wrapper to its
+                  //    contained state. When this is turned into
+                  //    a draft, the contained state will be written.
+                  //    The one case, where the contained state will
+                  //    not be written is when it is replaced
+                  //    and in that case, the draft created here
+                  //    doesn't go through metamorphosis/checking
+                  //    and hence it is not really costly.
+                  (
+                      this[OLD_STATE] as unknown as _AbstractDynamicStructModel
+                  ).wrapped.getDraft()
+                : null;
+        this._dependencies = null;
 
         // byProxy.get(proxy)=>key byKey.get(key)=>proxy
         this[_LOCAL_PROXIES] = {
@@ -196,19 +189,12 @@ export class _AbstractDynamicStructModel extends _BaseContainerModel {
             byKey: new Map(),
             changedBySetter: new Set(),
         };
+        this[_PRIMARY_SERIALIZED_VALUE] =
+            dependencies !== null && serializedValue !== null
+                ? [serializedValue, serializeOptions]
+                : null;
         // Create an immutable primal state if OLD_STATE is null:
         if (dependencies !== null) {
-            if (serializedValue !== null) {
-                // I don't want to have this as an direct argument
-                // of metamorphose so far, as this way it's made sure
-                // that only the Primal State can load the serialized
-                // state. If it's not a primary state, change is handled
-                // differently.
-                this[_PRIMARY_SERIALIZED_VALUE] = [
-                    serializedValue,
-                    serializeOptions,
-                ];
-            }
             // So, here's a problem,: this won't return a new object
             // if there was an OLD_STATE and there was no change
             // but since this is a constructor it MUST return a new
@@ -227,11 +213,7 @@ export class _AbstractDynamicStructModel extends _BaseContainerModel {
             dependencies,
             this[OLD_STATE]?.dependencies,
         );
-        Object.defineProperty(this, "dependencies", {
-            value: Object.freeze(dependenciesData),
-            writable: true,
-            configurable: true,
-        });
+        this._dependencies = Object.freeze(dependenciesData);
 
         const dependenciesAreEqual =
             this[OLD_STATE] != null &&
@@ -303,32 +285,26 @@ export class _AbstractDynamicStructModel extends _BaseContainerModel {
                         `to WrappedType ${(this.WrappedType && this.WrappedType!.name) || this.WrappedType}. ` +
                         `Is a draft: ${this._value.isDraft} `,
                 );
-            Object.defineProperty(this, "_value", {
-                value: this.WrappedType
-                    ? yield* this.WrappedType.createPrimalStateGen(
-                          childDependencies,
-                          ...(this[_PRIMARY_SERIALIZED_VALUE] || []),
-                      )
-                    : null,
-                configurable: true,
-            });
+            this._value = this.WrappedType
+                ? ((yield* this.WrappedType.createPrimalStateGen(
+                      childDependencies,
+                      ...(this[_PRIMARY_SERIALIZED_VALUE] || []),
+                  )) as _AbstractStructModel)
+                : null;
         } else {
-            Object.defineProperty(this, "_value", {
-                value: this._value.isDraft
-                    ? yield* this._value.metamorphoseGen(childDependencies)
-                    : !objectEntriesAreEqual(
-                            childDependencies,
-                            this._value.dependencies,
-                        )
-                      ? yield* this._value
-                            .getDraft()
-                            .metamorphoseGen(childDependencies)
-                      : this._value,
-                configurable: true,
-            });
+            this._value = this._value.isDraft
+                ? yield* this._value.metamorphoseGen(childDependencies)
+                : !objectEntriesAreEqual(
+                        childDependencies,
+                        this._value.dependencies,
+                    )
+                  ? yield* this._value
+                        .getDraft()
+                        .metamorphoseGen(childDependencies)
+                  : this._value;
         }
         // Don't keep this
-        delete (this as Record<symbol, unknown>)[_PRIMARY_SERIALIZED_VALUE];
+        this[_PRIMARY_SERIALIZED_VALUE] = null;
         // GUARD: hasWrapped before reading .wrapped (see above).
         if (
             dependenciesAreEqual &&
@@ -342,29 +318,16 @@ export class _AbstractDynamicStructModel extends _BaseContainerModel {
     }
 
     #_lockAndFreeze() {
-        Object.defineProperty(this, "dependencies", {
-            value: Object.freeze(this.dependencies),
-            writable: false,
-            configurable: false,
-        });
-        delete (this as Record<symbol, unknown>)[OLD_STATE];
-        Object.defineProperty(this, "_value", {
-            value: this._value,
-            writable: false,
-            configurable: false,
-        });
-        Object.defineProperty(this, _IS_DRAFT_MARKER, {
-            value: false,
-            configurable: false,
-        });
-        delete (this as Record<symbol, unknown>)[_LOCAL_PROXIES];
+        this[OLD_STATE] = null;
+        this[_LOCAL_PROXIES] = null!;
+        this[_IS_DRAFT_MARKER] = false;
         Object.freeze(this);
     }
     #_metamorphoseCleanUp() {
         // Let's see if this is sufficient! this._value may be metamorphosed
         // after all and also this.WrappedType could change this._value.
         // I'm not sure if this will work out all the time.
-        delete (this as Record<string, unknown>).dependencies;
+        this._dependencies = null;
     }
     // FIXME: feels like this must funnel dependencies into
     // the this._value draft
@@ -488,10 +451,7 @@ export class _AbstractDynamicStructModel extends _BaseContainerModel {
         // - have the user put state into draft mode explicitly before,
         //   calling this, otherwise fail on write.
         const draft = state.isDraft ? state : state.getDraft();
-        Object.defineProperty(this, "_value", {
-            value: draft,
-            configurable: true,
-        });
+        this._value = draft;
     }
 
     // This proxies the complete public _AbstractStructModel API

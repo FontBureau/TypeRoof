@@ -332,11 +332,11 @@ export abstract class _BaseModel {
 
     /**
      * The previous, immutable state of the object.
-     * It is optional as it will be deleted when this object is metamorphosed
-     * into an immutable.
+     * Cleared to `null` when this object is metamorphosed into an immutable
+     * so OLD_STATE can be garbage collected without triggering V8 dictionary mode.
      */
-    public readonly [OLD_STATE]?: _BaseModel | null; // | undefined Made optional with '?'
-    public readonly [_IS_DRAFT_MARKER]!: boolean;
+    public [OLD_STATE]: _BaseModel | null;
+    public [_IS_DRAFT_MARKER]: boolean;
 
     constructor(oldState: _BaseModel | null = null) {
         if (oldState && oldState.constructor !== this.constructor)
@@ -344,15 +344,14 @@ export abstract class _BaseModel {
                 `TYPE ERROR: oldState must have the same constructor as this ${this}.`,
             );
         this[OLD_STATE] = oldState || null;
-        Object.defineProperty(this, _IS_DRAFT_MARKER, {
-            value: true,
-            configurable: true,
-        });
+        this[_IS_DRAFT_MARKER] = true;
     }
 
     static dependencies = EMPTY_SET;
 
-    get dependencies() {
+    get dependencies():
+        | Readonly<DependenciesMap>
+        | Readonly<FreezableSet<string>> {
         return EMPTY_SET;
     }
 
