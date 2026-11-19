@@ -276,6 +276,17 @@ With both stages on the same Compositor:
 
 ### Stage 6 — Deferred (Only When Earned by Real Demand)
 
+- **Optional node-graph UI (sub-modules, actor rigging, app prototyping):**
+  `type-stage` and `motion-stage` intentionally keep their fixed, domain-focused
+  UIs — users should not be forced into wires for everyday editing. However,
+  because the Compositor's core model is already a typed DAG (runions/scopes as
+  nodes, typed `PropertyKey<T>` slots as input sockets, propagated purposes as
+  output sockets, `eigen` fields as node parameters, `CompositorConfig` as
+  edges, and cold/hot partitioning for live preview), a node-based editor
+  (similar in spirit to Blender Geometry/Shader Nodes) can layer on top later as
+  an optional view or distribution — especially useful for rigging reusable
+  actors, wiring sub-modules, or visually prototyping cross-stage (`type-stage`
+  ↔ `motion-stage`) apps without changing the core engine.
 - **`ValueSpace` unification** (grid ↔ animation continuous/discrete design
   space exploration, video frame-rate sync — see `roadmap.md`).
 - **Rust / WASM interop** (extract canonical Schema IR from Metamodel + compact
