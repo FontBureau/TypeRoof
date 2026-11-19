@@ -2,6 +2,26 @@ import { PATH_SEPARATOR } from "./util.ts";
 
 const INTERNAL_PRE_SANITIZED = Symbol("Path._PRE_SANITIZED");
 
+function _formatPathString(
+    ctor: typeof Path,
+    anchoring: string | null,
+    parts: readonly string[],
+): string {
+    const sep = ctor.SEPARATOR;
+    const len = parts.length;
+    if (anchoring === null) {
+        if (len === 0) return "";
+        if (len === 1) return parts[0]!;
+        let out = parts[0]!;
+        for (let i = 1; i < len; i++) out += sep + parts[i]!;
+        return out;
+    }
+    if (len === 0) return anchoring === sep ? "" : anchoring;
+    let out = anchoring === sep ? sep + parts[0]! : anchoring + sep + parts[0]!;
+    for (let i = 1; i < len; i++) out += sep + parts[i]!;
+    return out;
+}
+
 export class Path {
     static SEPARATOR = PATH_SEPARATOR;
     static RELATIVE = ".";
@@ -12,6 +32,7 @@ export class Path {
     readonly explicitAnchoring!: string | null;
     readonly isExplicitlyRelative!: boolean;
     readonly isExplicitlyAbsolute!: boolean;
+    private readonly _defaultString!: string;
 
     /* Without actually knowing the model structure, the save
      * way to do this is to remove single dot path parts and
@@ -116,10 +137,15 @@ export class Path {
         if (pathParts[0] === INTERNAL_PRE_SANITIZED) {
             const explicitAnchoring = pathParts[1] as string | null;
             const parts = pathParts[2] as readonly string[];
+            const precomputedString = pathParts[3] as string | undefined;
             this.explicitAnchoring = explicitAnchoring;
             this.isExplicitlyRelative = explicitAnchoring === ctor.RELATIVE;
             this.isExplicitlyAbsolute = explicitAnchoring === ctor.ROOT;
             this.parts = parts;
+            this._defaultString =
+                precomputedString !== undefined
+                    ? precomputedString
+                    : _formatPathString(ctor, explicitAnchoring, parts);
             Object.freeze(this);
             return;
         }
@@ -141,6 +167,7 @@ export class Path {
         this.isExplicitlyRelative = explicitAnchoring === ctor.RELATIVE;
         this.isExplicitlyAbsolute = explicitAnchoring === ctor.ROOT;
         this.parts = Object.freeze(parts);
+        this._defaultString = _formatPathString(ctor, explicitAnchoring, parts);
         Object.freeze(this);
     }
     static fromParts(...pathParts: (string | number)[]): Path {
@@ -155,11 +182,14 @@ export class Path {
     static fromCleanParts(
         explicitAnchoring: string | null,
         parts: readonly string[],
+        precomputedString?: string,
     ): Path {
         const sep = this.SEPARATOR,
             rel = this.RELATIVE,
-            parent = this.PARENT;
-        for (let i = 0; i < parts.length; i++) {
+            parent = this.PARENT,
+            len = parts.length;
+        const copy = new Array<string>(len);
+        for (let i = 0; i < len; i++) {
             const p = parts[i]!;
             if (
                 p === "" ||
@@ -171,11 +201,13 @@ export class Path {
                     ? this.fromParts(explicitAnchoring, ...parts)
                     : this.fromParts(...parts);
             }
+            copy[i] = p;
         }
         return new this(
             INTERNAL_PRE_SANITIZED,
             explicitAnchoring as unknown as string,
-            Object.freeze(parts.slice()),
+            Object.freeze(copy),
+            precomputedString as unknown as string,
         );
     }
     // Path instances are immutable and fromString is a pure function of
@@ -217,16 +249,9 @@ export class Path {
                     `${ctor.name}.RELATIVE or ` +
                     `${ctor.name}.ROOT but it is: "${defaultAnchoring}".`,
             );
-        const anchoring =
-            this.explicitAnchoring === null
-                ? defaultAnchoring
-                : this.explicitAnchoring;
-        const parts = this.parts;
-        if (anchoring === null) return parts.join(ctor.SEPARATOR);
-        if (parts.length === 0)
-            return anchoring === ctor.SEPARATOR ? "" : anchoring;
-        const prefix = anchoring === ctor.SEPARATOR ? "" : anchoring;
-        return `${prefix}${ctor.SEPARATOR}${parts.join(ctor.SEPARATOR)}`;
+        if (defaultAnchoring === null || this.explicitAnchoring !== null)
+            return this._defaultString;
+        return _formatPathString(ctor, defaultAnchoring, this.parts);
     }
     *[Symbol.iterator]() {
         if (this.explicitAnchoring !== null) yield this.explicitAnchoring;
