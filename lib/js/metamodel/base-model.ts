@@ -428,9 +428,9 @@ export abstract class _BaseModel {
      * load missing resources (e.g. fonts), a more sophisticated approach
      * is required.
      */
-    metamorphose(dependencies?: DependenciesMap) {
+    metamorphose(dependencies?: DependenciesMap): this {
         const gen = this.metamorphoseGen(dependencies);
-        return driveResolverGenSyncFailing(gen);
+        return driveResolverGenSyncFailing(gen) as this;
     }
 
     // qualifiedKey => can distinguish between alias/shortcut and
@@ -487,8 +487,10 @@ export interface ConstructableBaseContainerDraft<T extends _BaseSimpleModel> {
 // as _BaseContainerModel is also a _BaseModel, _BaseModel
 // is not ideal to make that distiction.
 export abstract class _BaseSimpleModel extends _BaseModel {
-    // PASS
-    // TODO: "SimpleModel" general API requirements should move here
+    // Simple models never yield ResourceRequirements, so containers can call
+    // their synchronous createPrimalState() / metamorphose() directly without
+    // allocating a generator frame.
+    static readonly _isSyncSimpleModel = true;
 
     /**
      * @static

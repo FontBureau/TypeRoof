@@ -137,7 +137,7 @@ export class _AbstractGenericModel extends _BaseSimpleModel {
         return this.validateFN(value);
     }
 
-    *metamorphoseGen(): Generator<ResourceRequirement, this, unknown> {
+    metamorphose(): this {
         if (!this.isDraft)
             throw new Error(
                 `LIFECYCLE ERROR ${this} must be in draft mode to metamorphose.`,
@@ -171,6 +171,10 @@ export class _AbstractGenericModel extends _BaseSimpleModel {
         // Object.freeze locks own properties (writable: false, configurable: false).
         Object.freeze(this);
         return this;
+    }
+
+    *metamorphoseGen(): Generator<ResourceRequirement, this, unknown> {
+        return this.metamorphose();
     }
 
     get value(): unknown {
