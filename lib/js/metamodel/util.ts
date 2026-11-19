@@ -8,8 +8,10 @@ export const PATH_SEPARATOR = "/";
  * Building blocks and helper functions to define a Model.
  */
 
+const _alphaCollator = new Intl.Collator(undefined, { sensitivity: "base" });
+
 export function sort_alpha(a: string, b: string): number {
-    return a.localeCompare(b, undefined, { sensitivity: "base" });
+    return _alphaCollator.compare(a, b);
 }
 
 // Similar to Array.prototype.map

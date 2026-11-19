@@ -110,19 +110,15 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
     static ORDER = MAP_ORDER;
 
     static [MAP_ORDER.KEYS_ALPHA](values: KVEntry[]): KVEntry[] {
-        const entries = new Map<string, KVEntry>();
-        const keys: string[] = [];
-        for (const [key, data] of values) {
-            entries.set(key, [key, data]);
-            keys.push(key);
-        }
-        return keys.sort(sort_alpha).map((key) => entries.get(key)!);
+        const result = values.slice();
+        result.sort((a, b) => sort_alpha(a[0], b[0]));
+        return result;
     }
 
     static [MAP_ORDER.KEYS_ALPHA_REVERSE](values: KVEntry[]): KVEntry[] {
-        return (this as unknown as Record<symbol, (v: KVEntry[]) => KVEntry[]>)[
-            this.ORDER.KEYS_ALPHA
-        ]!(values).reverse();
+        const result = values.slice();
+        result.sort((a, b) => sort_alpha(a[0], b[0]));
+        return result.reverse();
     }
 
     static [MAP_ORDER.CUSTOM](values: KVEntry[]): KVEntry[] {
@@ -384,12 +380,36 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
         // NOTE: this only ensures that the immutable map is ordered
         // the mutable map can be in undefined order.
         if (ctor.ORDERING !== null) {
-            // this._keys will get updated in #_lockAndFreeze via _updateKeys();
-            const newlyOrderedEntries = (
-                ctor as unknown as Record<symbol, (v: KVEntry[]) => KVEntry[]>
-            )[ctor.ORDERING!]!(this._value);
-            this._value.splice(0, Infinity);
-            for (const entry of newlyOrderedEntries) this._value.push(entry);
+            const isKeyOnlyOrdering =
+                ctor.ORDERING === MAP_ORDER.KEYS_ALPHA ||
+                ctor.ORDERING === MAP_ORDER.KEYS_ALPHA_REVERSE;
+            let skipOrdering = false;
+            if (
+                isKeyOnlyOrdering &&
+                oldState !== null &&
+                this._value.length === oldState.value.length
+            ) {
+                const oldValues = oldState.value;
+                skipOrdering = true;
+                for (let i = 0; i < this._value.length; i++) {
+                    if (this._value[i]![0] !== oldValues[i]![0]) {
+                        skipOrdering = false;
+                        break;
+                    }
+                }
+            }
+            if (!skipOrdering) {
+                // this._keys will get updated in #_lockAndFreeze via _updateKeys();
+                const newlyOrderedEntries = (
+                    ctor as unknown as Record<
+                        symbol,
+                        (v: KVEntry[]) => KVEntry[]
+                    >
+                )[ctor.ORDERING!]!(this._value);
+                this._value.length = newlyOrderedEntries.length;
+                for (let i = 0; i < newlyOrderedEntries.length; i++)
+                    this._value[i] = newlyOrderedEntries[i]!;
+            }
         }
 
         // last stop to detect a no-change
