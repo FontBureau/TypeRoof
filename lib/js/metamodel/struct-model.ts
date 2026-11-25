@@ -9,6 +9,7 @@ import {
     _DEFERRED_DEPENDENCIES,
     SERIALIZE_OPTIONS,
     immutableWriteError,
+    keyConstraintError,
     draftKeyError,
     _serializeContainer,
     SERIALIZE,
@@ -675,6 +676,25 @@ export class _AbstractStructModel extends _BaseContainerModel {
                               unknown
                           >
                         : (targetKeyMaybeGen as KeyValue);
+            if (targetKey === key.NULL) {
+                if (key.notNull)
+                    throw keyConstraintError(
+                        new Error(
+                            `CONSTRAINT ERROR ${ctor.name} key "${name}" ${key}: ` +
+                                `key-value is null but null is not allowed.`,
+                        ),
+                    );
+            } else if (
+                typeof targetKey !== "string" ||
+                !target.has(targetKey)
+            ) {
+                throw keyConstraintError(
+                    new Error(
+                        `CONSTRAINT ERROR ${ctor.name} key "${name}" ${key}: ` +
+                            `key "${String(targetKey)}" not found in ${key.targetName}.`,
+                    ),
+                );
+            }
             let draft = null;
             if (targetKey !== item!.value) {
                 // May have to turn into a draft
@@ -1246,12 +1266,8 @@ export class _AbstractStructModel extends _BaseContainerModel {
                         // just reuse ForeignKey.NULL
                         value = key.NULL;
                     else
-                        // We already executed the key constraints, which
-                        // should have caught this, but maybe a coherence
-                        // function changed it.
-                        // TODO: the key constraint function should execute right
-                        //       before the key is locked again, to ensure this
-                        //       doesn't happen.
+                        // _lockItem validates ForeignKey invariants right before
+                        // locking, so reaching this branch is an internal error.
                         throw new Error(
                             `INTERNAL LOGIC ERROR ${ctor.name} ` +
                                 `can't resolve link "${name}" ${link}: ` +
@@ -1260,17 +1276,12 @@ export class _AbstractStructModel extends _BaseContainerModel {
                         );
                 } else if (target.has(targetKey as string))
                     value = target.get(targetKey as string);
-                else if (this[OLD_STATE] === null) {
-                    // This is a primary state, we need to accept that there
-                    // can be a not well defined key, i.e. when NOT_NULL
-                    // and target is empty and the constraint is NO_ACTION.
-                    // The caller will have to set a valid key as next step.
-                    value = key.INVALID;
-                } else
-                    // This should never happen, as we ran key.constraint before.
+                else
+                    // _lockItem validates ForeignKey invariants right before
+                    // locking, so reaching this branch is an internal error.
                     throw new Error(
-                        `KEY ERROR ${ctor.name} not found key "${link.keyName}"` +
-                            ` (is ${targetKey.toString()}) in ${key.targetName}.`,
+                        `INTERNAL LOGIC ERROR ${ctor.name} not found key "${link.keyName}"` +
+                            ` (is ${String(targetKey)}) in ${key.targetName}.`,
                     );
                 localScope.set(name, value);
             } else if (ctor.fallBackValues.has(name)) {
