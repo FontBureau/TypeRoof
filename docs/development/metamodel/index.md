@@ -90,27 +90,29 @@ state remains untouched, giving atomic state transitions without manual
 rollback logic and preventing shared-mutability bugs such as accidental
 writebacks.
 
-
 ### Declarative Coherence
 
 Fields, links, `ForeignKey` constraints, and `CoherenceFunction`s declare
-their dependencies directly on the schema, forming a closed, statically
-analyzable dependency graph for state finalization. At class definition
-time, each struct computes its own static evaluation order using Kahn's
-topological sort (`topologicalSortKahn`) and rejects cycles immediately.
+their dependencies directly on the schema. At class definition time, each
+struct computes its own static evaluation order using Kahn's topological
+sort (`topologicalSortKahn`) and rejects dependency cycles immediately.
 
 Whenever a draft finalizes (`metamorphose`), each struct evaluates its
 entries and coherence functions in a single topological pass, with
 unchanged structs short-circuiting and no fixpoint re-evaluation loops.
 Coherence functions receive only their declared dependencies, cannot
 mutate frozen upstream dependencies, and can depend on other coherence
-functions by name when ordering between them matters.
+functions by name when execution order between them matters.
 
 Finalization proceeds recursively down the state tree: each struct
 progressively locks and freezes entries as downstream links and child
 models consume them, passing only immutable dependencies to child
-subtrees, which finalize in their own topological order. An out-of-order
-write therefore fails loudly rather than leaving stale derived state. All
+subtrees, which finalize in their own topological order. While field,
+link, and `ForeignKey` edges are statically ordered, `CoherenceFunction`
+declarations do not yet distinguish reads from writes at schema time;
+instead, progressive locking enforces write ordering at runtime — any
+out-of-order write to an already-locked entry fails loudly
+(`IMMUTABLE WRITE ATTEMPT`) rather than leaving stale derived state. All
 remaining fields, types, and `ForeignKey` constraints are validated
 before the new snapshot commits.
 
@@ -133,10 +135,11 @@ Every entry in a state tree has a canonical `Path` (relative or absolute,
 with `/` separators and `..` traversal) used uniformly for reading
 (`getEntry`), drafting (`getDraftEntry`), and change reporting. This is
 familiar to work with — similar to a file system — and lets consumers apply
-surgical updates directly to the DOM or downstream systems without requiring
-a virtual-DOM reconciler. That said, a virtual DOM remains an option: the
-Metamodel integrates with React and can be bridged to other frameworks
-(such as Vue) through the same path-subscription model.
+surgical updates without requiring a virtual-DOM reconciler. In TypeRoof,
+component lifecycles and path subscriptions are managed by the component
+layer, while a virtual DOM remains an option: the Metamodel integrates
+with React (`useMetamodel`) and can be bridged to other frameworks through
+the same path-subscription model.
 
 ### Strong Types
 
@@ -147,8 +150,9 @@ runtime-enforced semantics — not plain untyped JSON. Built-in primitives
 and normalize values on write, while containers (`_AbstractStructModel`,
 `_AbstractListModel`, `_AbstractOrderedMapModel`, and polymorphic
 `_AbstractDynamicStructModel` via `createDynamicType`) enforce exact
-structure. Because types exist at runtime, unlike in TypeScript, schemas
-double as metadata for serialization, validation, and type-driven UI generation.
+structure. Because schemas are first-class objects retained at runtime
+rather than erased at compile time, they double as metadata for
+serialization, validation, and type-driven UI generation.
 
 ## Lifecycle — Metamorphosis
 
@@ -191,47 +195,61 @@ createPrimalState
    order, reusing unchanged subtrees by identity (structural sharing) — or
    returning the previous state unchanged if nothing actually changed. Once
    metamorphosed, it is immutable and can no longer be mutated.
-   Using the generator form (`metamorphoseGen` / `createPrimalStateGen` driven
-   by `driveResolveGenAsync`), the engine can also yield `ResourceRequirement`s
-   to load external dependencies (such as fonts or hyphenation patterns),
-   suspending and resuming transparently while producing a single coherent
-   snapshot.
+
+   Resource loading uses a **Sans-I/O generator protocol**
+   (`metamorphoseGen` / `createPrimalStateGen`): the model itself performs
+   no I/O and keeps the common path synchronous (avoiding async function
+   coloring across synchronous callers). When a required external resource
+   (such as a font or hyphenation pattern) is not yet loaded, the generator
+   yields a declarative `ResourceRequirement` and suspends. The host (such
+   as TypeRoof `Shell`, via `driveResolveGenAsync` and its serialized
+   `withChangeState` queue) performs the async fetch, resumes the generator,
+   and commits a single coherent snapshot — or leaves the previous immutable
+   state intact if resolution fails.
 5. **Compare & Update (`StateComparison`):** Comparing the previous and new
    immutable roots yields the exact set of changed `Path`s and statuses, which
-   the host (such as the TypeRoof `Shell`) delivers only to the UI components
-   and consumers whose declared dependencies were affected.
+   the host delivers only to the UI components and consumers whose declared
+   dependencies were affected.
 
 ```js
 const TypefacesModel = _AbstractOrderedMapModel.createClass(
-                  "TypefacesModel", StringModel);
-const DurationModel = _AbstractNumberModel.createClass(
-                  "DurationModel", { min: 0, defaultValue: 0 });
+    "TypefacesModel",
+    StringModel,
+);
+const DurationModel = _AbstractNumberModel.createClass("DurationModel", {
+    min: 0,
+    defaultValue: 0,
+});
 
 const SpecimenModel = _AbstractStructModel.createClass(
     "SpecimenModel",
     ["typefaces", TypefacesModel],
-    ["activeTypefaceKey", new ForeignKey("typefaces",
-                        ForeignKey.ALLOW_NULL,
-                        ForeignKey.SET_DEFAULT_FIRST_OR_NULL)],
+    [
+        "activeTypefaceKey",
+        new ForeignKey(
+            "typefaces",
+            ForeignKey.ALLOW_NULL,
+            ForeignKey.SET_DEFAULT_FIRST_OR_NULL,
+        ),
+    ],
     ["activeTypeface", new ValueLink("activeTypefaceKey")],
     ["duration", DurationModel],
     ["playing", BooleanModel],
-    CoherenceFunction.create(["playing", "duration"],
-      function protectPlaying({ playing, duration }) {
-        if (duration.value === 0) playing.value = false;
-      }),
+    CoherenceFunction.create(
+        ["playing", "duration"],
+        function protectPlaying({ playing, duration }) {
+            if (duration.value === 0) playing.value = false;
+        },
+    ),
 );
 
 // Bootstrap → Draft → Metamorphose
 const s0 = SpecimenModel.createPrimalState({});
 
 const d1 = s0.getDraft();
-d1.get("typefaces").push(
-    ["amstelvar",
-            StringModel.createPrimalState(null, "Amstelvar")],
-    ["roboto-flex",
-            StringModel.createPrimalState(null, "Roboto Flex")],
-);
+const typefaces = d1.get("typefaces");
+typefaces.setSimpleValue("amstelvar", "Amstelvar");
+typefaces.setSimpleValue("roboto-flex", "Roboto Flex");
 
 // duration is 0 → coerced back to false on metamorphose
 d1.get("playing").value = true;
@@ -240,8 +258,7 @@ const s1 = d1.metamorphose();
 // s1.get("activeTypeface").value === "Amstelvar"
 // s1.get("playing").value === false
 
-// Delete the active typeface → ForeignKey
-// automatically heals to "roboto-flex"
+// Delete the active typeface → ForeignKey automatically heals to "roboto-flex"
 const d2 = s1.getDraft();
 d2.get("typefaces").delete("amstelvar");
 const s2 = d2.metamorphose();
@@ -249,51 +266,70 @@ const s2 = d2.metamorphose();
 // s1.get("duration") === s2.get("duration")  (structural sharing)
 
 const changed = new StateComparison(s1, s2).getChangedMap();
-// [...changed.keys()] === ["",
-//                          "/typefaces", "/activeTypefaceKey",
-//                          "/activeTypeface"]
+// [...changed.keys()] === ["", "/typefaces", "/activeTypefaceKey", "/activeTypeface"]
 ```
 
-
-## Opportunities
+## Capabilities in Production
 
 - **Serialization & Portability:** Every model serializes and deserializes
-  from the ground up (JSON, plain objects) while omitting derived data,
-  enabling saved documents, shareable URLs, presets, and portable reproductions.
+  from the ground up (JSON and plain objects) while omitting derived data,
+  enabling saved documents, shareable URLs, presets, and portable
+  reproductions.
 - **Type-Driven UI & Rapid Prototyping:** Schemas retain full runtime type
   information, allowing editors and inspector controls (such as
   `UITypeDrivenContainer`) to be derived directly from the model definition.
-- **AI-Assisted Workflows:** A closed schema gives both coding agents and
-  potential in-app AI tools<sup>*</sup> an exact contract — invalid mutations
-  are caught immediately by type, `ForeignKey`, and `CoherenceFunction`
-  checks rather than silently corrupting state.
-- **History<sup>*</sup>, Testing & Interoperability:** Immutable snapshots
-  with structural sharing and path-based diffs make headless unit testing
-  straightforward, enable clean undo/redo<sup>*</sup> without hand-written
-  inverse operations, and bridge naturally to systems like ProseMirror and
-  React.
-- **Collaboration & External Runtimes<sup>*</sup>:** Path-based structural
-  diffs map cleanly to snapshot-oriented CRDTs (such as Automerge) and
-  Worker/WASM boundaries, while routing merged remote updates through a
-  draft automatically restores referential and coherence invariants.
+- **Headless Testing & Interoperability:** Immutable snapshots with
+  structural sharing and path-based diffs make headless unit testing
+  straightforward and bridge cleanly to external systems such as
+  ProseMirror and React.
 
-<small><sup>*</sup> Not yet implemented, but directly supported by the
-current architecture.</small>
+## Future Directions
 
-## The One Risk
+The following are not yet implemented, but are directly supported by the
+current architecture:
+
+- **History (Undo/Redo):** Immutable snapshots with structural sharing make
+  undo/redo straightforward without hand-written inverse operations.
+- **Structured Agent & Tooling Contracts:** A closed, runtime-validated
+  schema gives coding agents and potential in-app AI tools an exact contract
+  where invalid mutations are rejected by type, `ForeignKey`, and
+  `CoherenceFunction` checks rather than silently corrupting state.
+- **External Runtimes:** Path-based structural diffs and plain-object
+  serialization provide a clean boundary for Worker or WASM offloading.
+
+## Trade-offs & Risks
 
 The Metamodel is established in production and represents a foundational
-architectural investment. Its particular combination of immutable state,
-relational integrity, declarative coherence, dependency ordering, and
-reactive change propagation reflects lessons learned across several
-generations of software.
+architectural investment. Its combination of immutable state, relational
+integrity, declarative coherence, dependency ordering, and reactive change
+propagation reflects lessons learned across several generations of
+software — and comes with concrete trade-offs:
 
-Different approaches would naturally lead to different trade-offs in how
-these capabilities are implemented and how they interact.
-
-The primary remaining risk is the bus factor. This documentation is the
-starting point for addressing it, alongside our
-[Community Protocol]({{rootPath}}docs/community/community-protocol/), which actively
-builds competence through architectural mentoring in the
-[Incubation]({{rootPath}}docs/community/community-protocol/#incubation) phase.
+- **No compile-time schema inference yet:** Although the metamodel
+  implementation itself is strictly typed in TypeScript, the consumer API
+  (`draft.get("playing")`, `CoherenceFunction` dependency arrays) is
+  string-keyed. Bad `ForeignKey` targets, link names, and cycles fail
+  eagerly at class-definition time, but field renames are not yet caught by
+  the TypeScript compiler or IDE refactoring.
+- **Coherence read/write direction is runtime-checked:** `CoherenceFunction`
+  declares touched keys without distinguishing reads from writes statically.
+  Ordering between coherence functions must be declared explicitly by name,
+  and out-of-order writes to already-locked entries fail at runtime.
+- **Head-of-line blocking on async resource loads:** Serializing mutations
+  in the host (`Shell`'s `_changeStateQueue`) prevents draft races, but a
+  slow network resource fetch currently blocks subsequent queued edits
+  until cancellation or preemption is added at the host layer.
+- **Schema evolution and migrations:** Serialization produces plain JSON
+  and objects with field names, so migrations can be written as
+  pre-deserialization transforms, but there is no built-in schema
+  versioning or migration framework yet.
+- **Bespoke paradigm, maintenance, and bus factor:** Owning a custom state
+  engine means carrying its onboarding curve, maintenance, and third-party
+  adapter layers (such as React and ProseMirror) ourselves, alongside bus
+  factor risk. This documentation is the starting point for addressing
+  knowledge transfer, alongside our
+  [Community Protocol]({{rootPath}}docs/community/community-protocol/),
+  which builds architectural competence through mentoring in the
+  [Incubation]({{rootPath}}docs/community/community-protocol/#incubation)
+  phase.
 
