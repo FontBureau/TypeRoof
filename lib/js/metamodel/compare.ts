@@ -111,30 +111,30 @@ function _validateCompareArgs(
 }
 
 /**
- * Stack-based tree diff that emits `(status, data, pathPartsSlice, newEntry)`
- * via a callback, avoiding O(depth²) array-spread allocations and nested
- * generator frames while keeping the exact traversal order of `rawCompare`.
+ * Tree diff that emits `(status, data, path, newEntry)` via a callback,
+ * using `Path.child()` to reuse interned `Path` instances across diffs
+ * while keeping the exact traversal order of `rawCompare`.
  */
 function _walkCompare(
     oldState: _BaseModel,
     newState: _BaseModel,
-    pathStack: string[],
+    currentPath: Path,
     emit: (
         status: CompareStatus,
         data: NewOrderData | null,
-        pathStack: string[],
+        path: Path,
         newEntry: _BaseModel | null,
     ) => void,
 ): void {
     _validateCompareArgs(oldState, newState);
 
     if (oldState === newState) {
-        emit(EQUALS, null, pathStack, newState);
+        emit(EQUALS, null, currentPath, newState);
         return;
     }
 
     if (oldState.constructor !== newState.constructor) {
-        emit(CHANGED, null, pathStack, newState);
+        emit(CHANGED, null, currentPath, newState);
         return;
     }
 
@@ -143,11 +143,11 @@ function _walkCompare(
         oldState.WrappedType !==
             (newState as _AbstractDynamicStructModel).WrappedType
     ) {
-        emit(NEW, null, pathStack, newState);
+        emit(NEW, null, currentPath, newState);
         return;
     }
 
-    emit(CHANGED, null, pathStack, newState);
+    emit(CHANGED, null, currentPath, newState);
 
     if (oldState instanceof _BaseSimpleModel) return;
 
@@ -188,19 +188,18 @@ function _walkCompare(
                         : (newStruct.get(key) as _BaseModel);
                 const oldIsNull = (oldEntry as unknown) === ForeignKey.NULL,
                     newIsNull = (newEntry as unknown) === ForeignKey.NULL;
-                pathStack.push(key);
+                const childPath = currentPath.child(key);
                 if (oldIsNull && !newIsNull) {
-                    emit(NEW, null, pathStack, newEntry);
+                    emit(NEW, null, childPath, newEntry);
                 } else if (!oldIsNull && newIsNull) {
-                    emit(DELETED, null, pathStack, null);
+                    emit(DELETED, null, childPath, null);
                 } else if (oldIsNull && newIsNull) {
-                    emit(EQUALS, null, pathStack, null);
+                    emit(EQUALS, null, childPath, null);
                 } else if (oldEntry === newEntry) {
-                    emit(EQUALS, null, pathStack, newEntry);
+                    emit(EQUALS, null, childPath, newEntry);
                 } else {
-                    _walkCompare(oldEntry, newEntry, pathStack, emit);
+                    _walkCompare(oldEntry, newEntry, childPath, emit);
                 }
-                pathStack.pop();
             }
         }
         return;
@@ -223,26 +222,18 @@ function _walkCompare(
             }
         }
         Object.freeze(newOrder);
-        emit(LIST_NEW_ORDER, newOrder, pathStack, newState);
+        emit(LIST_NEW_ORDER, newOrder, currentPath, newState);
 
         for (let i = 0; i < newLen; i++) {
             const status = newOrder[i]![0];
-            const key = String(i);
-            pathStack.push(key);
+            const childPath = currentPath.child(String(i));
             if (status === EQUALS || status === MOVED || status === NEW) {
-                emit(
-                    status,
-                    null,
-                    pathStack,
-                    status === NEW ? newValues[i]! : newValues[i]!,
-                );
+                emit(status, null, childPath, newValues[i]!);
             } else if (status === CHANGED) {
-                _walkCompare(oldValues[i]!, newValues[i]!, pathStack, emit);
+                _walkCompare(oldValues[i]!, newValues[i]!, childPath, emit);
             } else {
-                pathStack.pop();
                 throw new Error(`Don't know how to handle status ${status}`);
             }
-            pathStack.pop();
         }
         return;
     }
@@ -256,28 +247,25 @@ function _walkCompare(
         for (let i = 0; i < oldEntries.length; i++) {
             const key = oldEntries[i]![0];
             if (!newKeys.has(key)) {
-                pathStack.push(key);
-                emit(DELETED, null, pathStack, null);
-                pathStack.pop();
+                emit(DELETED, null, currentPath.child(key), null);
             }
         }
         for (let i = 0; i < newEntries.length; i++) {
             const entry = newEntries[i]!;
             const key = entry[0];
             const newEntry = entry[1];
-            pathStack.push(key);
+            const childPath = currentPath.child(key);
             const oldIdx = oldKeys.get(key);
             if (oldIdx === undefined) {
-                emit(NEW, null, pathStack, newEntry);
+                emit(NEW, null, childPath, newEntry);
             } else {
                 const oldEntry = oldEntries[oldIdx]![1];
                 if (oldEntry === newEntry) {
-                    emit(EQUALS, null, pathStack, newEntry);
+                    emit(EQUALS, null, childPath, newEntry);
                 } else {
-                    _walkCompare(oldEntry, newEntry, pathStack, emit);
+                    _walkCompare(oldEntry, newEntry, childPath, emit);
                 }
             }
-            pathStack.pop();
         }
         return;
     }
@@ -290,9 +278,14 @@ export function* rawCompare(
     newState: _BaseModel,
 ): Generator<CompareResultEntry> {
     const entries: CompareResultEntry[] = [];
-    _walkCompare(oldState, newState, [], (status, data, pathStack) => {
-        entries.push([status, data, ...pathStack]);
-    });
+    _walkCompare(
+        oldState,
+        newState,
+        Path.baseForAnchoring(Path.ROOT),
+        (status, data, path) => {
+            entries.push([status, data, ...path.parts]);
+        },
+    );
     yield* entries;
 }
 
@@ -301,9 +294,14 @@ export function* compare(
     newState: _BaseModel,
 ): Generator<ComparisonEntry> {
     const entries: ComparisonEntry[] = [];
-    _walkCompare(oldState, newState, [], (status, data, pathStack) => {
-        entries.push([status, data, Path.fromCleanParts(Path.ROOT, pathStack)]);
-    });
+    _walkCompare(
+        oldState,
+        newState,
+        Path.baseForAnchoring(Path.ROOT),
+        (status, data, path) => {
+            entries.push([status, data, path]);
+        },
+    );
     yield* entries;
 }
 
@@ -339,9 +337,8 @@ export class StateComparison {
             _walkCompare(
                 oldState,
                 newState,
-                [],
-                (status, data, pathStack, newEntry) => {
-                    const path = Path.fromCleanParts(Path.ROOT, pathStack);
+                Path.baseForAnchoring(Path.ROOT),
+                (status, data, path, newEntry) => {
                     compareResult.push([status, data, path]);
                     entryValues.push(newEntry);
                 },
@@ -498,13 +495,10 @@ export class StateComparison {
 
 function _walkAllPathsAndValues(
     state: _BaseModel,
-    anchoring: string | null,
-    pathStack: string[],
-    prefix: string,
+    currentPath: Path,
     compareResultEntries: ComparisonEntry[],
     entryValues: (_BaseModel | null)[],
 ): void {
-    const sep = Path.SEPARATOR;
     if (
         state instanceof _AbstractStructModel ||
         state instanceof _AbstractDynamicStructModel
@@ -526,96 +520,49 @@ function _walkAllPathsAndValues(
                     i < ownCount
                         ? valueMap.get(key)!
                         : (struct.get(key) as _BaseModel);
-                pathStack.push(key);
                 _walkAllPathsAndValues(
                     entry,
-                    anchoring,
-                    pathStack,
-                    prefix === ""
-                        ? anchoring === sep
-                            ? sep + key
-                            : anchoring === null
-                              ? key
-                              : anchoring + sep + key
-                        : prefix + sep + key,
+                    currentPath.child(key),
                     compareResultEntries,
                     entryValues,
                 );
-                pathStack.pop();
             }
         }
     } else if (state instanceof _AbstractListModel) {
         const values = state._value;
         for (let i = 0; i < values.length; i++) {
-            const key = String(i);
-            pathStack.push(key);
             _walkAllPathsAndValues(
                 values[i]!,
-                anchoring,
-                pathStack,
-                prefix === ""
-                    ? anchoring === sep
-                        ? sep + key
-                        : anchoring === null
-                          ? key
-                          : anchoring + sep + key
-                    : prefix + sep + key,
+                currentPath.child(String(i)),
                 compareResultEntries,
                 entryValues,
             );
-            pathStack.pop();
         }
     } else if (state instanceof _AbstractOrderedMapModel) {
         const entries = state._value;
         for (let i = 0; i < entries.length; i++) {
             const entry = entries[i]!;
-            const key = entry[0];
-            pathStack.push(key);
             _walkAllPathsAndValues(
                 entry[1],
-                anchoring,
-                pathStack,
-                prefix === ""
-                    ? anchoring === sep
-                        ? sep + key
-                        : anchoring === null
-                          ? key
-                          : anchoring + sep + key
-                    : prefix + sep + key,
+                currentPath.child(entry[0]),
                 compareResultEntries,
                 entryValues,
             );
-            pathStack.pop();
         }
     } else if (state instanceof _BaseContainerModel) {
         for (const [key, entry] of state.allEntries()) {
-            pathStack.push(key);
             _walkAllPathsAndValues(
                 entry,
-                anchoring,
-                pathStack,
-                prefix === ""
-                    ? anchoring === sep
-                        ? sep + key
-                        : anchoring === null
-                          ? key
-                          : anchoring + sep + key
-                    : prefix + sep + key,
+                currentPath.child(key),
                 compareResultEntries,
                 entryValues,
             );
-            pathStack.pop();
         }
     } else {
-        const pathInstance = Path.fromCleanParts(
-            anchoring,
-            pathStack,
-            pathStack.length === 0 ? undefined : prefix,
-        );
         compareResultEntries.push([
             NEW,
             undefined as unknown as null,
-            pathInstance,
+            currentPath,
         ]);
         entryValues.push(state);
     }
@@ -634,9 +581,7 @@ class InitialStateComparison extends StateComparison {
         if (dependencies === null) {
             _walkAllPathsAndValues(
                 newState,
-                anchoring,
-                [],
-                "",
+                Path.baseForAnchoring(anchoring),
                 compareResultEntries,
                 entryValues,
             );
