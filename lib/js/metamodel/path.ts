@@ -217,6 +217,90 @@ export class Path {
     // re-parsed from strings repeatedly (getExternalName, getEntry, …).
     private static _fromStringCache = new Map<string, Path>();
     static FROM_STRING_CACHE_LIMIT = 10000;
+    private static _rootPath: Path | null = null;
+    private static _relativeBasePath: Path | null = null;
+    private static _unanchoredBasePath: Path | null = null;
+    // Bounded parent->segment->child cache for fast incremental tree walks
+    // (compare / InitialStateComparison). Avoids re-allocating identical
+    // frozen Path + parts arrays + strings across repeated state diffs.
+    private static _childCache = new WeakMap<Path, Map<string, Path>>();
+    private static _childCacheCount = 0;
+    static CHILD_CACHE_LIMIT = 10000;
+    static baseForAnchoring(explicitAnchoring: string | null): Path {
+        if (explicitAnchoring === this.ROOT) {
+            if (this._rootPath === null)
+                this._rootPath = this.fromCleanParts(this.ROOT, []);
+            return this._rootPath;
+        }
+        if (explicitAnchoring === this.RELATIVE) {
+            if (this._relativeBasePath === null)
+                this._relativeBasePath = this.fromCleanParts(this.RELATIVE, []);
+            return this._relativeBasePath;
+        }
+        if (explicitAnchoring === null) {
+            if (this._unanchoredBasePath === null)
+                this._unanchoredBasePath = this.fromCleanParts(null, []);
+            return this._unanchoredBasePath;
+        }
+        throw new Error(
+            `TYPE ERROR explicitAnchoring must be null, ` +
+                `${this.name}.RELATIVE or ${this.name}.ROOT but it is: "${explicitAnchoring}".`,
+        );
+    }
+    /**
+     * Fast cached child-segment extension for tree walks (e.g. `compare()`
+     * and `StateComparison`). Falls back to `fromCleanParts` if the segment
+     * contains a separator or special token (`.`, `..`, `""`).
+     */
+    child(segment: string): Path {
+        const ctor = this.constructor as typeof Path;
+        if (
+            segment === "" ||
+            segment === ctor.RELATIVE ||
+            segment === ctor.PARENT ||
+            segment.indexOf(ctor.SEPARATOR) !== -1
+        ) {
+            const combined = [...this.parts, segment];
+            return this.explicitAnchoring !== null
+                ? ctor.fromParts(this.explicitAnchoring, ...combined)
+                : ctor.fromParts(...combined);
+        }
+        let children = ctor._childCache.get(this);
+        if (children !== undefined) {
+            const cached = children.get(segment);
+            if (cached !== undefined) return cached;
+        }
+        const sep = ctor.SEPARATOR;
+        const nextParts = new Array<string>(this.parts.length + 1);
+        for (let i = 0; i < this.parts.length; i++)
+            nextParts[i] = this.parts[i]!;
+        nextParts[this.parts.length] = segment;
+        const prefix = this._defaultString;
+        const nextString =
+            prefix === ""
+                ? this.explicitAnchoring === sep
+                    ? sep + segment
+                    : segment
+                : prefix + sep + segment;
+        const childPath = new ctor(
+            INTERNAL_PRE_SANITIZED,
+            this.explicitAnchoring as unknown as string,
+            Object.freeze(nextParts),
+            nextString as unknown as string,
+        );
+        if (ctor._childCacheCount >= ctor.CHILD_CACHE_LIMIT) {
+            ctor._childCache = new WeakMap();
+            ctor._childCacheCount = 0;
+            children = undefined;
+        }
+        if (children === undefined) {
+            children = new Map();
+            ctor._childCache.set(this, children);
+        }
+        children.set(segment, childPath);
+        ctor._childCacheCount++;
+        return childPath;
+    }
     static fromString(pathString: string): Path {
         const cached = this._fromStringCache.get(pathString);
         if (cached !== undefined) return cached;
