@@ -92,6 +92,9 @@ const EXPECTED_CHANGED_MAP_STATUSES = new Set<CompareStatus>([
     DELETED,
 ]);
 const SKIP_CHANGED_MAP_STATUSES = new Set<CompareStatus>([LIST_NEW_ORDER]);
+const EMPTY_CHANGED_MAP: FreezableMap<string, _BaseModel> = Object.freeze(
+    new FreezableMap<string, _BaseModel>(),
+) as FreezableMap<string, _BaseModel>;
 
 function _validateCompareArgs(
     oldState: _BaseModel,
@@ -466,21 +469,39 @@ export class StateComparison {
                 value: Object.freeze(this._getRootChangedMap()),
             });
         if (dependenciesMap === null) return this._rootChangedMap!;
-        const filteredChangedMap = new FreezableMap<string, _BaseModel>();
         const rootChangedMap = this._rootChangedMap!;
-        for (const [rootPath, localPath] of dependenciesMap.entries()) {
-            const entry = rootChangedMap.get(rootPath);
-            if (entry === undefined && !rootChangedMap.has(rootPath)) continue;
-            Map.prototype.set.call(
-                filteredChangedMap,
-                toLocal ? localPath : rootPath,
-                entry as _BaseModel,
-            );
+        if (rootChangedMap.size === 0 || dependenciesMap.size === 0)
+            return EMPTY_CHANGED_MAP;
+        const filteredChangedMap = new FreezableMap<string, _BaseModel>();
+        if (rootChangedMap.size < dependenciesMap.size) {
+            for (const [rootPath, entry] of rootChangedMap) {
+                const localPath = dependenciesMap.get(rootPath);
+                if (localPath === undefined && !dependenciesMap.has(rootPath))
+                    continue;
+                Map.prototype.set.call(
+                    filteredChangedMap,
+                    toLocal ? (localPath as string) : rootPath,
+                    entry,
+                );
+            }
+        } else {
+            for (const [rootPath, localPath] of dependenciesMap) {
+                const entry = rootChangedMap.get(rootPath);
+                if (entry === undefined && !rootChangedMap.has(rootPath))
+                    continue;
+                Map.prototype.set.call(
+                    filteredChangedMap,
+                    toLocal ? localPath : rootPath,
+                    entry as _BaseModel,
+                );
+            }
         }
-        return Object.freeze(filteredChangedMap) as FreezableMap<
-            string,
-            _BaseModel
-        >;
+        return filteredChangedMap.size === 0
+            ? EMPTY_CHANGED_MAP
+            : (Object.freeze(filteredChangedMap) as FreezableMap<
+                  string,
+                  _BaseModel
+              >);
     }
 
     get isInitial() {
