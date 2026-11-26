@@ -4,7 +4,7 @@ eleventyNavigation:
   parent: Developer Kit
   key: Glyph-Groups
   title: 'How To: Extend Glyph-Groups'
-  order: 1
+  order: 2
 ---
 
 # How To: {{title}}
