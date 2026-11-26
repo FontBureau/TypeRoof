@@ -5,7 +5,7 @@ eleventyNavigation:
   parent: Developer Kit
   key: Metamodel
   title: TypeRoof Metamodel
-  order: 0
+  order: 0.1
 ---
 
 # {{title}}
