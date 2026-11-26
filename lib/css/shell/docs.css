@@ -30,6 +30,10 @@ pre {
     overflow: auto;
 }
 
+strong, strong * {
+    --font-wght: 700;
+}
+
 .typeroof-docs {
     --font-size-change: 1.3;
 

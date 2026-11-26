@@ -4,7 +4,7 @@ eleventyNavigation:
   parent: Developer Kit
   key: Live
   title: Live Font Updates
-  order: 0
+  order: 1
 ---
 
 # {{title}}
