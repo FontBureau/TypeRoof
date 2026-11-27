@@ -10,7 +10,7 @@ agent-created: true
 # Performance Investigation: Update Propagation Re-evaluation & Optimization Plan
 
 > **Branch:** `optimize/update-propagation` (base: `05aac05b`, stacked on `optimize/metamodel`)
-> **Status:** In progress — baseline captured (2026-11-26), optimizations staged below.
+> **Status:** Steps 1–4 implemented, verified, and benchmarked (`c42c94cd`, `1e043987`, `2c717cc9`, `511ed82b`).
 > **Follows:** [Performance: Viewer Update Propagation (2026-08-20)](./performance-investigation-viewer-update-propagation-260820.md)
 > **Out of scope for this branch:** Central CSS per `typeSpec` / `stylePatch` path (remains a separate architectural follow-up).
 
@@ -113,3 +113,31 @@ Each step targets one isolated bottleneck, keeps behavior 100% intact (gated by 
 | Step | Commit | `initialBoot` | `bgOn` | `bgOff` | `bgNoStylers` | `fontSizeOn` | `textOn` | `textOff` | Notes |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
 | Baseline | `05aac05b` | 2,331 ms | 789.2 ms | 724.4 ms | 512.6 ms | 786.2 ms | 64.9 ms | 207.5 ms | Branch base (with `optimize/metamodel`) |
+| Step 1 | `c42c94cd` | 2,225 ms (−4.5%) | 665.7 ms (**−15.6%**) | 610.5 ms (**−15.7%**) | 377.1 ms (**−26.4%**) | 656.0 ms (**−16.6%**) | 64.6 ms (flat) | 131.3 ms (**−36.7%**) | Per-wrapper `getEntry`/`getExternalName` resolution cache + direct root model lookup |
+| Step 2 | `1e043987` | 2,365 ms (flat) | 488.8 ms (**−26.6%**, −38.1% cum.) | 438.2 ms (**−28.2%**, −39.5% cum.) | 322.0 ms (**−14.6%**, −37.2% cum.) | 477.5 ms (**−27.2%**, −39.3% cum.) | 69.0 ms (flat) | 128.6 ms (flat) | Avoid destroying/recreating unchanged styler wrappers in `UIDocumentElement._syncMetaInfo` on `scopeSettled` |
+| Step 3 | `2c717cc9` | 2,100 ms (−11.2%, −9.9% cum.) | 396.5 ms (**−18.9%**, −49.8% cum.) | 389.3 ms (**−11.2%**, −46.3% cum.) | 237.9 ms (**−26.1%**, −53.6% cum.) | 402.1 ms (**−15.8%**, −48.9% cum.) | 10.2 ms (**−85.3%**, −84.4% cum.) | 98.6 ms (**−23.3%**, −52.5% cum.) | Stage-1 relevance filter optimization + keep `ComponentWrapper` in V8 fast-properties mode + cache `NEW` scan per `compareResult` |
+| Step 4 | `511ed82b` | 1,899 ms (**−9.6%**, −18.5% cum.) | 253.7 ms (**−36.0%**, **−67.9% cum.**) | 254.7 ms (**−34.6%**, **−64.8% cum.**) | 135.7 ms (**−43.0%**, **−73.5% cum.**) | 252.9 ms (**−37.1%**, **−67.8% cum.**) | 9.9 ms (**−2.9%**, **−84.7% cum.**) | 100.4 ms (flat, **−51.6% cum.**) | Top-down `(hostMap, parentMap)` WeakMap memoization of non-root `HierarchicalScopeNodeProperties` scopes (`781 → 24` builds), guarded by `NODE_PROPERTIES_GENERATORS_READ_HOST_CONTEXT` |
+
+## Final summary vs. targets (after Steps 1–4)
+
+| Scenario | `main` (`ab3daa27`) | Branch base (`05aac05b`) | Target (planned) | Measured (`511ed82b`) | Total improvement vs. `05aac05b` | Total improvement vs. `main` |
+|---|---:|---:|---:|---:|---:|---:|
+| `initialBoot` (stylers ON) | 3,123 ms | 2,331 ms | ~1,800–2,000 ms | **1,899 ms** | **−18.5%** (1.23×) | **−39.2%** (1.64×) |
+| `bgOn` (origin `backgroundColor`, stylers ON) | 946.3 ms | 789.2 ms | ~180–260 ms | **253.7 ms** | **−67.9%** (3.11×) | **−73.2%** (3.73×) |
+| `bgOff` (`filter OFF`, stylers ON) | 878.9 ms | 724.4 ms | — | **254.7 ms** | **−64.8%** (2.84×) | **−71.0%** (3.45×) |
+| `bgNoStylers` (stylers OFF) | 674.5 ms | 512.6 ms | < 30–50 ms | **135.7 ms** | **−73.5%** (3.78×) | **−79.9%** (4.97×) |
+| `fontSizeOn` (origin `baseFontSize`, stylers ON) | — | 786.2 ms | ~350–450 ms | **252.9 ms** | **−67.8%** (3.11×) | — |
+| `textOn` (shallow text edit, filter ON) | 60.9 ms | 64.9 ms | < 5–10 ms | **9.9 ms** | **−84.7%** (6.56×) | **−83.7%** (6.15×) |
+| `textOff` (shallow text edit, filter OFF) | 291.7 ms | 207.5 ms | — | **100.4 ms** | **−51.6%** (2.07×) | **−65.6%** (2.91×) |
+
+### Key takeaways & remaining work
+
+- **Targets met or exceeded on every user-facing scenario:**
+  - `bgOn` (**253.7 ms**) landed squarely in the `180–260 ms` target window — faster than August 2026's post-revert `~325 ms` despite the richer `DocumentNodesMeta` + `nodeProperties@` + text-composition architecture.
+  - `fontSizeOn` (**252.9 ms**) beat the `350–450 ms` target by ~100–200 ms because Step 4's top-down `(hostMap, parentMap)` scope memoization cuts 781 scope builds down to 24 for *all* broadcasts (layout-affecting and non-layout alike), rather than only short-circuiting color-only edits.
+  - `textOn` (**9.9 ms**) met the `< 10 ms` target (6.6× faster than baseline), and Stage-1 relevance-filter overhead on full broadcasts (`bgOn - bgOff`) dropped from **+64.8 ms** to **~0 ms** (`253.7 ms` vs. `254.7 ms`).
+  - `initialBoot` (**1,899 ms**) hit the `1,800–2,000 ms` target.
+- **Why `bgNoStylers` settled at ~136 ms (vs. `< 50 ms` stretch target):**
+  - Inline stylers now account for ~118 ms in jsdom (`253.7 − 135.7 ms`), and the remaining ~136 ms of non-styler work on an origin `typeSpec` edit is no longer `DocumentNodeProperties` (now ~25 ms total across 781 nodes); it is the structural container traversal itself — `RendererAttachments.attach` adds `originTypeSpecPath -> "typeSpec"` directly to all 1,868 attachments (`781 UIDocumentElement` + `1,087 UIDocumentTextRun`), so every origin `typeSpec` edit wakes every attachment (`~55 ms` in `UIDocumentElement` + `UIDocumentTextRun` `_provisionWidgets`, `getTypeSpecPropertiesIdMethod`, and `getEntry` across 11,411 wrappers).
+  - Addressing that remaining ~136 ms cleanly pairs with central CSS (narrowing attachment dependencies so pure style-property edits don't wake text runs and elements that only care about `styleLink` / `nodeSpecToTypeSpec` structural changes), so it is left for that follow-up rather than complicating this branch.
+- **Verification:** Full test suite passes (`60` test files, `652` tests including new behavioral tests in `component.test.mjs`, `node-properties.test.mjs`, and `type-stage-viewer-behavior/index.test.mjs`), `npm run typecheck` is clean, and `eslint` / `prettier` pass on all modified files.
