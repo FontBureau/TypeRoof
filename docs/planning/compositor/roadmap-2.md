@@ -12,6 +12,12 @@ date: 2026-11-19
 
 # {{title}}
 
+> **Superseded for execution order:** [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/)
+> is the authoritative staged plan (unifying `MotionStage`/`Animanion` onto
+> `scope-resolution` in Stage 1 *before* retiring PPS in Stage 2). This document
+> remains useful for background rationale and Stage 6 deferred Rust/WASM
+> wire-contract notes.
+
 ## Context & Evolution Since `roadmap.md` (2026-07)
 
 This document builds on [`roadmap.md`](./roadmap.md) (written 2026-07, with its
