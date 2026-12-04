@@ -152,8 +152,8 @@ agent-created: true
     central timeline kernel) with hot/cold partitioning, typed
     `ValueType<T>` / `PropertyKey<T>` / interned `PurposeKey<T>` tokens,
     unit-inherited `SubScope<T>` containers, and author-ordered Domain Patches
-    (`StylePatch` merged into `SimplePatch` / `CompositePatch`; one reusable
-    `PatchBindingModel` attaches Language Patches, Typeface Patches,
+    (scope Patches `SimplePatch` / `CompositePatch` sharing the `StylePatch`
+    mechanism; one reusable `PatchBindingModel` attaches Language Patches, Typeface Patches,
     Dark-Mode `GRAD` Themes, and Proofing Lenses).
   - Separates actors (leaf actors and container `Layer`s, since `Layer` is
     itself an `Actor`) into `Shell + ownProperties` (a single fixed
@@ -161,7 +161,7 @@ agent-created: true
     with `boundary: ScopeBoundaryModel` (`mode: 'open' | 'sealed'`,
     local-first `slotPurposes` / `propagation: 'eigen' | 'inherit'` /
     `exportPurposes` / `withholdPurposes`, two-level `WeakMap` auto-ports keyed
-    by `patchesSource`) for plugin actors and portable `Actor`s.
+    by `scopePatchesSource`) for plugin actors and portable `Actor`s.
   - Ships a mandatory **Provenance Inspector UI** (`scope.explain()`) alongside
     overlays and a **schema versioning / forward-porting & CI drift-detection**
     pipeline across state files, `#from-hash:` links, standalone Patches, and

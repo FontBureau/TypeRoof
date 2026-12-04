@@ -296,8 +296,9 @@ glue layer in the codebase.
 
 *(Full implementation specification: [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/).)*
 
-**Goal:** Merge `StylePatch` and overlay Patches into a single **`Patch`** concept
-(`SimplePatch` / `CompositePatch`), add `overlays: OverlayStackModel`
+**Goal:** Introduce **scope Patches** (`SimplePatch` / `CompositePatch`,
+implemented with the same mechanism as the existing `StylePatch`es) in a new
+`scopePatchesSource` registry, add `overlays: OverlayStackModel`
 (`PatchBindingModel` with `defaultApplyMode` + `exportRules`) and `boundary:
 ScopeBoundaryModel` (`mode: 'open' | 'sealed'`, typed `PurposeKey<T>` /
 `slotPurposes`, `propagation: 'eigen' | 'inherit'`, `exportPurposes`,
@@ -319,7 +320,7 @@ domain payoffs — starting with multilingual **Language Patches** (`de` / `en` 
      resolution + first-hit `slotPurposes` lookup across `[S.overlays,
      parentOutbound]` + `DEMARCATION_INHERITANCE` compilation for
      `propagation: 'eigen' | 'inherit'`, `exportPurposes`, and
-     `withholdPurposes` (`TOMBSTONE`), plus `patchesSource`-keyed two-level
+     `withholdPurposes` (`TOMBSTONE`), plus `scopePatchesSource`-keyed two-level
      `WeakMap`-cached auto-port discovery (`portLayer`) for nested `'sealed'`
      subtrees.
    - Implement the lazy `scope.explain(propKey)` provenance API (winner,
@@ -327,25 +328,26 @@ domain payoffs — starting with multilingual **Language Patches** (`de` / `en` 
      `get()`).
    - Verify **zero-config parity**: empty `overlays` + default `boundary` passes
      the full Stage 0 parity suite unchanged.
-2. **Unified `Patch` (`SimplePatch` / `CompositePatch`, unifying `StylePatch`), `OverlayStackModel`, `PatchBindingModel`, & `ScopeBoundaryModel` Metamodel structs:**
-   - Evolve `StylePatchesMapModel` / `AvailableStylePatchTypesModel` directly
-     into `PatchesMapModel` (`patchesSource`) / `availablePatchTypes` via
-     `createDynamicModel` with sparse (`OrEmpty`) Domain Patches — starting by
-     extracting `TypographyPatch` from `TypeSpecModel`'s flat property mixins
-     (excluding `children`, `noStyler`, `excludeFromFallback`) and unifying
-     `SimpleStylePatchModel`, so `TypeSpecModel`, inline `Patch`es, and overlay
-     `TypographyPatch`es share one property surface, `CoherenceFunction`s, and
-     editors (preserving existing `TypeSpecModel` serialized paths during Stage
-     3).
+2. **Scope Patches (`SimplePatch` / `CompositePatch`), `OverlayStackModel`, `PatchBindingModel`, & `ScopeBoundaryModel` Metamodel structs:**
+   - Add `ScopePatchesMapModel` (`scopePatchesSource`) /
+     `availableScopePatchTypes` via `createDynamicModel` with sparse (`OrEmpty`)
+     Domain Patches, following the `StylePatchesMapModel` /
+     `AvailableStylePatchTypesModel` pattern — starting by extracting
+     `TypographyPatch` from `TypeSpecModel`'s flat property mixins (excluding
+     `children`, `noStyler`, `excludeFromFallback`) so `TypeSpecModel` and
+     overlay `TypographyPatch`es share one property surface,
+     `CoherenceFunction`s, and editors (preserving existing `TypeSpecModel`
+     serialized paths during Stage 3). StylePatches keep their registry and
+     inline field set.
    - Reuse the single `PatchBindingModel` (`OverlaySourceModel` = `PatchRef |
      InlinePatch`, `defaultApplyMode: 'direct' | 'ignore'`, plus `exportRules`
      with per-property `PatchApplyModeModel` =
      `'direct' | 'export-only' | 'both'` and `exportPurposes`) identically for
      both scope `overlays` (`OverlayStackModel`) and `CompositePatch` items
-     (evolving `CompositeStylePatchModel`'s cycle-safe raw-layer composition
-     and reversing legacy `CompositeStylePatch`'s base → override order via a
-     Stage 0 schema migration so there is only one Patch concept and one
-     precedence order everywhere).
+     (following `CompositeStylePatchModel`'s cycle-safe composition), and
+     reverse legacy `CompositeStylePatch`'s base → override order via a schema
+     migration (Stage 0 versioned envelope) so StylePatches and scope Patches
+     share one precedence order.
    - Add `ScopeBoundaryModel` (`mode`, `propertyRules`, `purposePorts`,
      `withholdPurposes`) separate from `overlays: OverlayStackModel` (via
      shared `scopeCompositorMixin`) with non-destructive toggling,
@@ -353,17 +355,19 @@ domain payoffs — starting with multilingual **Language Patches** (`de` / `en` 
      declarative routing (no serialized JS closures).
 3. **Language Patch attachment (`LanguageTagModel` + `PatchRef`) & Provenance Inspector UI:**
    - Attach Language Patches explicitly via `PatchRef` on document root / block
-     `TypeSpec`s and inline `Patch`es, keeping `LanguageTagModel` as the
+     `TypeSpec`s (inline spans keep using StylePatch links), keeping
+     `LanguageTagModel` as the
      styler-owned source of truth for HTML `lang` (no content-side `lang`
      auto-selector), working seamlessly alongside existing relative
      `nodeSpecToTypeSpec` structural links in the single `TypeSpec` tree.
      - Preserve `PatchedScopeProperties` (`createPatched` +
-       `CONTAINING_FONT_SIZE`) on inline `Patch`es and the `typeSpecnion`
+       `CONTAINING_FONT_SIZE`) for inline StylePatches and the `typeSpecnion`
        → `DocumentNodesMeta` two-channel cascade boundary where `TypeSpec`
        overlays meet per-node geometry (`available-width`, `host-reference`).
      - Extend `requireHyphenationPatternsCoherenceFn`
-       (`hyphenation-pattern-languages.mjs`) to walk `patchesSource` / attached
-       `PatchBinding`s so Language Patches trigger hyphenation pattern
+       (`hyphenation-pattern-languages.mjs`) to walk `scopePatchesSource` / attached
+       `PatchBinding`s (in addition to `stylePatchesSource`, already covered by
+       `walkStylePatchLanguages`) so Language Patches trigger hyphenation pattern
        `ResourceRequirement`s before Property Derivation runs.
    - Ship the **Provenance Inspector UI** backed by `scope.explain(propKey)`
      (showing which labeled `CascadingMap` layer / Patch / ancestor supplied
@@ -384,8 +388,8 @@ domain payoffs — starting with multilingual **Language Patches** (`de` / `en` 
      Language Patch / Proofing Patch order in the overlay stack) and confirm no
      language-specific special cases leaked into the engine.
 
-**Positive change shipped at Stage 3:** Language Patches without duplicated `TypeSpec` subtrees, one
-unified `Patch` system replacing separate StylePatches vs. overlays,
+**Positive change shipped at Stage 3:** Language Patches without duplicated `TypeSpec` subtrees, scope
+Patches sharing one mechanism and one precedence order with StylePatches,
 multilingual side-by-side documents with optical harmonization, inspectable
 property provenance, and author-controlled overlays for themes, typeface
 comparisons, and proofing lenses.
@@ -472,7 +476,7 @@ composed typography inside motion scenes.
 | **0. Safety Net & Hygiene** | Golden parity suite (`TypeStage`, `MotionStage`, `Videoproof`, `TypeToolsGrid`, `Ramp`), `DEMARCATION_FALLBACK`, Runion contract tests, schema versioning + drift-detection CI | PPS bugs H & I, styler `getDefault` hacks | Baseline + schema drift guard established |
 | **1. Unify Engine & Port `Animanion`** | Strict-TS `lib/js/compositor/`, temporal hot/cold eval *(spike first)*, `Videoproof` + `MotionStage` + aux callers ported, per-cell Grid scope eval | `LocalScopeAnimanion`, `HierarchicalScopeAnimanion`, `DependentValue`, manual `dependencyDepth`, `_applyDimensions` `autoOPSZ` hack | 100% Stage 0 parity (all layouts) |
 | **2. Retire PPS & Fix Defaults** | Typed `PropertyKey<T>`, `SubScope<T>`, typed `SyntheticValue` + `NO_VALUE`, 4-step default lookup, demand-driven memoized `Scope` (`declaredKeys()` / `materializeAll()`) | ~9 `get*PPSMap` factories (incl. `TypeToolsGrid`), `ProcessedPropertiesSystemRecord`, duplicated `getDefaults` & primal-draft hacks, `return null` drop-semantics, implicit whole-scope iteration | 100% Stage 0 parity + `tsc --strict` |
-| **3. Overlays, Language Patches & Provenance** | Typed `PurposeKey<T>`, `overlays: OverlayStackModel` (`PatchBindingModel` w/ `defaultApplyMode` + `exportRules`), `boundary: ScopeBoundaryModel` (`mode`, `slotPurposes`, `propagation: 'eigen' \| 'inherit'`, `exportPurposes`, `withholdPurposes`, lazy `WeakMap` auto-ports), unified `SimplePatch`/`CompositePatch` (unifying `StylePatch`), `de`/`en`/`ar` Language Patches, **Provenance Inspector UI** (`scope.explain()`) | Separate `StylePatch` vs. overlay split | Zero-config = 100% Stage 0 parity + multilingual, provenance & overlay tests |
+| **3. Overlays, Language Patches & Provenance** | Typed `PurposeKey<T>`, `overlays: OverlayStackModel` (`PatchBindingModel` w/ `defaultApplyMode` + `exportRules`), `boundary: ScopeBoundaryModel` (`mode`, `slotPurposes`, `propagation: 'eigen' \| 'inherit'`, `exportPurposes`, `withholdPurposes`, lazy `WeakMap` auto-ports), scope Patches `SimplePatch`/`CompositePatch` (`scopePatchesSource`), `de`/`en`/`ar` Language Patches, **Provenance Inspector UI** (`scope.explain()`) | — | Zero-config = 100% Stage 0 parity + multilingual, provenance & overlay tests |
 | **4. Slim `Layer`, Plugin Actors & Portable Actors** | `Shell + ownProperties` plugin actors, slim `Layer` (`LayerContainerPatch + overlays`), `'sealed'` portable `Actor`s (incl. `Layer`s) & Slot Inspector UI | `TypeSettingKeyMomentModel` superset bloat on `Layer`, Metamodel `parentFont` wiring, hardcoded `_AbstractDynamicStructModel` root deps | Same serialized actor works in 2+ host contexts; plugin actor needs zero `Layer`/root edits |
 | **5. Cross-Stage Embedding & Super-Proof** | `TypeToolsGrid` / `Ramp` as Actors, `TypeStage` ↔ `MotionStage` host-renderer/scheduler embedding | `_styleBackgroundElsewhereFN` hack | 60fps hot actor in `TypeStage` without cold relayout; Super-Proof composition |
 

@@ -89,7 +89,7 @@ specification in [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/
 - **Explicit attachment & normal inheritance (no automatic child re-injection):**
   An overlay injects a `CascadingMap` layer *only at the scope where it is
   attached* (for example, `PatchRef('de')` on the document root, and
-  `PatchRef('ar')` on an Arabic blockquote or inline `Patch` — where
+  `PatchRef('ar')` on an Arabic blockquote `TypeSpec` — where
   `LanguageTagModel` is the styler-owned source of truth for HTML `lang`, never
   a content-driven auto-selector). Unchanged overlays are carried downward by
   normal ancestor inheritance and are **never** re-stacked on every descendant,
@@ -165,20 +165,23 @@ Because the author controls the order, they decide how overlaps resolve:
   stack (or toggle it off non-destructively) without editing a single `TypeSpec`.
 
 *(In `TypeStage`, note the two-channel boundary: `PatchBinding` overlays attach
-to `TypeSpec` scopes or inline `Patch` scopes — preserving
-`PatchedScopeProperties` (`createPatched`) and its `CONTAINING_FONT_SIZE`
-merge basis on inline patches — and meet per-node geometry such as
+to `TypeSpec` scopes, while inline StyleLink patches stay in their own channel —
+preserving `PatchedScopeProperties` (`createPatched`) and its
+`CONTAINING_FONT_SIZE` merge basis — and meet per-node geometry such as
 `length:"available-width"` and enclosing `metrics:"host-reference"` in the
 `DocumentNodesMeta` node-channel cascade.)*
 
-### 2.3 Unified Domain Patches (`SimplePatch` + `CompositePatch`) & Actors as `Shell + ownProperties`
+### 2.3 Domain Patches (`SimplePatch` + `CompositePatch`) & Actors as `Shell + ownProperties`
 
 Patches do **not** reuse `TypeSpecModel`'s recursive `children` tree, nor do
 containers try to manage an unbounded per-property polymorphic map (which
 would break `CoherenceFunction`s and `ForeignKey`/`ValueLink` pairs). Instead,
-TypeRoof merges **`StylePatch`** and **overlay Patches** into a single
-sparse-property primitive — **`Patch`** — built with the Metamodel's existing
-`createDynamicModel` / `availablePatchTypes` pattern, while **`Actor`** (which
+TypeRoof implements **scope Patches** (`ownProperties`, `overlays`) and the
+existing inline **`StylePatch`es** with the same mechanism — sparse-property
+structs built with the Metamodel's `createDynamicModel` pattern, named Patches
+resolved by `PatchRef` against a registry, `CompositePatch` composition, and
+labeled layers for provenance — while their semantics follow from where they
+attach (see the attachment-positions bullet below). Meanwhile **`Actor`** (which
 includes container **`Layer`**s, since `LayerActorModel` extends
 `_BaseActorModel`) is already the portable structural/visual unit (leaving the
 word *Pack* free for broader ecosystem distributions bundling fonts, plugins,
@@ -189,22 +192,22 @@ actors, dictionaries, and patches):
   `blockquote`, `paragraph`).
 - **Sparse Domain Patches preserve Metamodel invariants:** Every domain ships a
   flat, sparse (`OrEmpty` / unset-transparent) Patch struct — e.g.,
-  `TypographyPatch` (extracted from `TypeSpecModel`'s flat property mixins and
-  unifying `SimpleStylePatchModel`, without `children`, `noStyler`, or
-  `excludeFromFallback`), `SVGStylePatch`, `LayerContainerPatch`, or a plugin's
+  `TypographyPatch` (extracted from `TypeSpecModel`'s flat property mixins,
+  without `children`, `noStyler`, or `excludeFromFallback`),
+  `SVGPresentationPatch`, `LayerContainerPatch`, or a plugin's
   `ParticlePhysicsPatch` — keeping its own `CoherenceFunction`s
   (`sanitizeAxes`), `ForeignKey`/`ValueLink`s, generator, and UI panel intact.
   Patches can also carry flat `markStyleLinks` / `intentStyleLinks` maps (so
   `em` binds to italic in Latin and overline/weight in Arabic) and optional
   named purpose exports (e.g., `font:"body"`, `font:"heading"`, `font:"mono"`).
-- **One `SimplePatch` + `CompositePatch` pair (evolving `StylePatchModel` directly):**
-  Building directly on `SimpleStylePatchModel` / `CompositeStylePatchModel`
+- **`SimplePatch` + `CompositePatch` (mechanism shared with `StylePatchModel`):**
+  Following `SimpleStylePatchModel` / `CompositeStylePatchModel`
   (`lib/js/components/type-spec/models.mjs`: cycle-safe recursive resolution,
   missing-key tolerant, raw entries merged before `SyntheticValue` settlement),
-  one central registry (`PatchesMapModel` / `patchesSource`, evolving
-  `StylePatchesMapModel`) holds all named Patches — whether bound via
-  `markStyleLinks` / `intentStyleLinks` or attached as scope `overlays`:
-  - **`SimplePatch`:** A dynamic struct instance from `availablePatchTypes`
+  a new registry (`ScopePatchesMapModel` / `scopePatchesSource`, with
+  `availableScopePatchTypes`) holds named scope Patches; inline StylePatches stay
+  in their existing home (`StylePatchesMapModel` / `stylePatchesSource`):
+  - **`SimplePatch`:** A dynamic struct instance from `availableScopePatchTypes`
     (pure domain properties — typography, SVG, plugin domain, etc. — keeping
     purpose-routing metadata on the `PatchBinding` that attaches it).
   - **`CompositePatch`:** An ordered list of `PatchBinding` items (reusing the
@@ -212,31 +215,30 @@ actors, dictionaries, and patches):
     `PatchRef | InlinePatch` + `defaultApplyMode` + per-property `exportRules`),
     ordered **highest-precedence first** (matching scope `overlays` and
     `CascadingMap` — reversing legacy `CompositeStylePatch`'s base → override
-    order via a Stage 0 schema migration so there is only one ordering rule
-    everywhere), composed as raw layers (`de = [de-deltas, Latn]`,
+    order via a schema migration (Stage 0 versioned envelope) so StylePatches and
+    scope Patches share one ordering rule), composed as raw layers (`de = [de-deltas, Latn]`,
     `de-AT = [de-AT-deltas, de]`, `ar = [ar-deltas, Arab]`, or preset stacks
     like `[dark-grad, AmstelvarA2, de, Latn]`), so deltas feed directly into
     base Runions before a single `resolveSyntheticProperties` pass.
-- **Same-struct invariant (`ownProperties` ≡ overlay `SimplePatch`) & two attachment positions:** An actor
-  or scope's `ownProperties` is strictly a single fixed **`SimplePatch`**
-  (never a `CompositePatch` — patch composition belongs in `overlays` so
-  `ownLayer` stays a single layer and Wall A has one unambiguous position), and
-  it is the **exact same Domain Patch
-  Metamodel struct** as the `SimplePatch` inside any overlay `PatchBinding` or
-  inline link (same fields, `CoherenceFunction`s, `ForeignKey`/`ValueLink`s,
-  generators, and UI panels). Attachment position determines precedence:
-  - **`S.overlays` (*before* `S.ownProperties`):** `ownProperties` compiles to
-    cascade level 1 (`ownLayer`, local-first), while `PatchBinding`s compile to
-    cascade level 2 (`overlayLayers[]`, below `ownLayer` and above the `sealed`
-    wall).
-  - **Inline StyleLinks (`markStyleLinks` / `intentStyleLinks` /
-    `inlineNodesStyleLinks`, *after* `S` settles):** The StyleLink keeps no
-    `ownProperties` field in the Metamodel (using an empty struct only if a
-    scope model truly needs zero own fields) and evaluates at runtime as a
-    derived child `Scope` over `parent = S` (`ownEntries = EMPTY_MAP`, linked
-    `Patch` in `overlays`), so the Patch overrides `S`'s settled properties
-    without mutating `S` and `em` units still compose against `S`'s settled
-    `fontSize` (`CONTAINING_FONT_SIZE`).
+- **Two attachment positions, two Patch kinds (same mechanism, different semantics):**
+  - **Scope Patches (`S.ownProperties`, `S.overlays`, *before* `S` settles):**
+    `ownProperties` is strictly a single fixed **`SimplePatch`** (never a
+    `CompositePatch` — patch composition belongs in `overlays` so `ownLayer`
+    stays a single layer and Wall A has one unambiguous position), and it is
+    the **exact same Domain Patch Metamodel struct** as the `SimplePatch` inside
+    any overlay `PatchBinding`. `ownProperties` compiles to cascade level 1
+    (`ownLayer`, local-first); `PatchBinding`s compile to cascade level 2
+    (`overlayLayers[]`, below `ownLayer` and above the `sealed` wall). Scope
+    Patches use the TypeSpec vocabulary (paragraph fields, `baseFontSize`, units
+    without `em`) and the TypeSpec property generators.
+  - **StylePatches (`markStyleLinks` / `intentStyleLinks` /
+    `inlineNodesStyleLinks`, *after* `S` settles):** evaluate as a derived view
+    over `S` (`PatchedScopeProperties` / `createPatched`) that overrides `S`'s
+    settled properties without mutating `S`. They keep the inline vocabulary (no
+    paragraph fields, no `baseFontSize`; `em` composes against `S`'s settled
+    `fontSize` via `CONTAINING_FONT_SIZE`) and their own generator set
+    (`STYLE_PATCH_PROPERTIES_GENERATORS`).
+  - Each attachment point accepts only Patches of its own kind.
 - **Actor (including `Layer`) = Structural Shell + `ownProperties` (+ `overlays` + `boundary`):**
   Instead of flattening every child property mixin onto container structs (the
   root cause of `LayerActorModel` / `TypeSettingKeyMomentModel` bloat today):
@@ -269,17 +271,19 @@ slices in §5, Feasibility Guardrails, rule 6):
   `"mono"`).
 - `de` is a `CompositePatch` `[de-deltas, Latn]` overriding only its deltas
   (`lang: "de"`, German column Runion tuning); `en` composes `[en-deltas, Latn]`;
-  `ar` composes `[ar-deltas, Arab]` with RTL direction, Arabic font, Arabic `em`
-  `Patch` links, and Arabic justification Runions.
+  `ar` composes `[ar-deltas, Arab]` with RTL direction, Arabic font, Arabic
+  `markStyleLinks` (e.g. `em` → an Arabic emphasis StylePatch), and Arabic
+  justification Runions.
 - **Side-by-side multilingual documents & harmonization:** When an Arabic
   blockquote (or inline styled span) sits inside a German article, the German
   block `exportPurposes`-exports its settled metrics as `metrics:"host-reference"`.
-  The Arabic node's `TypeSpec` or inline `Patch` attaches `PatchRef('ar')`
+  The Arabic node's `TypeSpec` attaches `PatchRef('ar')`
   (whose `LanguageTagModel` emits HTML `lang="ar"` as the styler-owned source
   of truth) while still reading `metrics:"host-reference"` and
   `length:"available-width"` from its German parent; a **Font Harmonization
   Runion** (`SyntheticValue`) consumes both and computes a harmonized
-  `fontSize` / `leading`.
+  `fontSize` / `leading`. (An inline Arabic span instead links an inline Arabic
+  StylePatch carrying `lang`, font, and marks.)
 
 ### 3.2 Typeface Patches & Side-by-Side "Super-Proof"
 

@@ -12,7 +12,7 @@ date: 2026-12-04
 
 # {{title}}
 
-*Implementation specification for Stage 3 of [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/): typed `PropertyKey<T>` / `PurposeKey<T>` identity, `CascadingMap`-based `slotPurposes` lookup, inbound (`boundary.mode`, `inputMode`) vs. outbound (`propagation: "eigen" | "inherit"`, `exportPurposes`, `withholdPurposes`) separation, unified `Patch` (`SimplePatch` / `CompositePatch`, unifying `StylePatch`), `PatchBindingModel` / `OverlayStackModel` + `ScopeBoundaryModel` Metamodel schema, runtime resolution architecture, `DEMARCATION_INHERITANCE` integration, and lazy provenance inspection.*
+*Implementation specification for Stage 3 of [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/): typed `PropertyKey<T>` / `PurposeKey<T>` identity, `CascadingMap`-based `slotPurposes` lookup, inbound (`boundary.mode`, `inputMode`) vs. outbound (`propagation: "eigen" | "inherit"`, `exportPurposes`, `withholdPurposes`) separation, scope Patches (`SimplePatch` / `CompositePatch`, sharing the `StylePatch` mechanism), `PatchBindingModel` / `OverlayStackModel` + `ScopeBoundaryModel` Metamodel schema, runtime resolution architecture, `DEMARCATION_INHERITANCE` integration, and lazy provenance inspection.*
 
 > **Status:** Implementation specification (December 2026). Companion to
 > [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/),
@@ -163,9 +163,9 @@ precedence; higher layer wins per `ScopeKey<T>`).
   intermediate `TypeSpec` overrides.
   - Because `LanguageTagModel` is styler-owned (flowing *out* to DOM via
     `languageTagGen`, not read back from content), switching language on a
-    document section or mark works simply by attaching `PatchRef("ar")` (which
-    sets `LanguageTagModel = ar`, `direction = rtl`, Arabic fonts, and
-    `markStyleLinks`).
+    document section works simply by attaching `PatchRef("ar")` (which sets
+    `LanguageTagModel = ar`, `direction = rtl`, Arabic fonts, and
+    `markStyleLinks`); inline marks use an inline `StylePatch` instead.
 
 ---
 
@@ -209,12 +209,13 @@ actor itself while remaining insulated from the host stage.)*
 
 ### Design Rules
 
-- **One `Patch` concept (`StylePatch` and overlay Patches merged) and `Actor` as the portable unit:**
-  There is only **one** sparse-property concept — **`Patch`** (`SimplePatch` /
-  `CompositePatch`, evolving directly from `SimpleStylePatchModel` /
-  `CompositeStylePatchModel` in `lib/js/components/type-spec/models.mjs`, stored
-  in one central `PatchesMapModel` / `patchesSource`). Patches carry properties
-  and styling only; the portable visual/structural unit is already the
+- **Scope Patches share the `StylePatch` mechanism, and `Actor` is the portable unit:**
+  Scope Patches (`SimplePatch` / `CompositePatch`) follow the existing
+  `SimpleStylePatchModel` / `CompositeStylePatchModel` pattern in
+  `lib/js/components/type-spec/models.mjs` and live in a new
+  `ScopePatchesMapModel` / `scopePatchesSource`. Inline `StylePatch`es keep
+  their existing `StylePatchesMapModel` / `stylePatchesSource`. Patches carry
+  properties and styling only; the portable visual/structural unit is already the
   **`Actor`** (which includes container **`Layer`**s — `LayerActorModel` is
   itself an `_BaseActorModel`).
 - **Split value sources (`ownProperties` + `overlays`) from scope routing (`boundary: ScopeBoundaryModel`):**
@@ -231,30 +232,31 @@ actor itself while remaining insulated from the host stage.)*
   clears** `slotPurposes`, `exportPurposes`, `importPurposes`, or
   `purposePorts`. Inactive lists are preserved in state (dimmed in UI, ignored
   at runtime) so authors can A/B toggle without losing configuration.
-- **Same-struct invariant (`ownProperties` ≡ overlay `SimplePatch`) & two attachment positions:** A scope's
-  `ownProperties` is strictly a single fixed **`SimplePatch`** (never a
-  `CompositePatch` — patch composition belongs in `overlays` so `ownLayer`
-  stays a single layer and Wall A has one unambiguous position), and it is the **exact same
-  Domain Patch Metamodel struct** as the `SimplePatch` inside any overlay
-  `PatchBinding` or inline `markStyleLinks` / `intentStyleLinks` /
-  `inlineNodesStyleLinks` entry (same fields, `CoherenceFunction`s,
-  `ForeignKey`/`ValueLink`s, property generators, and UI panels — e.g.
-  `TypographyPatch`, `LayerContainerPatch`, `SVGStylePatch`, or a plugin
-  Patch). `Patch` itself is neutral; **attachment position** decides whether it
-  applies *before* or *after* a scope's own overrides:
-  - **On `S` via `S.overlays` (*before* `S.ownProperties`):** `ownProperties`
-    compiles to cascade level 1 (`ownLayer`, always local-first) and
-    `PatchBinding`s compile to cascade level 2 (`overlayLayers[]`, below
-    `ownLayer` and above the `sealed` wall — see §5.2), supplying
-    context/defaults under `S`'s explicit overrides.
-  - **On an inline StyleLink (`markStyleLinks` / `intentStyleLinks` /
+- **Two attachment positions, two Patch kinds (same mechanism, different semantics):**
+  - **Scope Patches (`S.ownProperties`, `S.overlays`, *before* `S` settles):**
+    A scope's `ownProperties` is strictly a single fixed **`SimplePatch`**
+    (never a `CompositePatch` — patch composition belongs in `overlays` so
+    `ownLayer` stays a single layer and Wall A has one unambiguous position),
+    and it is the **exact same Domain Patch Metamodel struct** as the
+    `SimplePatch` inside any overlay `PatchBinding` (same fields,
+    `CoherenceFunction`s, `ForeignKey`/`ValueLink`s, property generators, and
+    UI panels — e.g. `TypographyPatch`, `LayerContainerPatch`,
+    `SVGPresentationPatch`, or a plugin Patch). `ownProperties` compiles to
+    cascade level 1 (`ownLayer`, always local-first) and `PatchBinding`s
+    compile to cascade level 2 (`overlayLayers[]`, below `ownLayer` and above
+    the `sealed` wall — see §5.2), supplying context/defaults under `S`'s
+    explicit overrides. Scope Patches use the TypeSpec vocabulary (paragraph
+    fields, `baseFontSize`, units without `em`) and the TypeSpec property
+    generators (`TYPE_SPEC_PROPERTIES_GENERATORS`).
+  - **StylePatches (`markStyleLinks` / `intentStyleLinks` /
     `inlineNodesStyleLinks`, *after* `S` settles):** The StyleLink model stays
-    a lightweight link (no `ownProperties` field — or an empty struct if a
-    Metamodel scope ever needs zero own fields) and evaluates as a derived
-    child `Scope` over `parent = S` with `ownEntries = EMPTY_MAP` and the
-    linked `Patch` in `overlays`. Thus the `Patch` overrides `S`'s settled
-    values while leaving `S` untouched, and `em` units resolve against `S`'s
-    settled `fontSize` (`CONTAINING_FONT_SIZE`).
+    a lightweight link and evaluates as a derived view over `S`
+    (`PatchedScopeProperties` / `createPatched`), so the `StylePatch`
+    overrides `S`'s settled values while leaving `S` untouched. StylePatches
+    keep the inline vocabulary (no paragraph fields, no `baseFontSize`; `em`
+    resolves against `S`'s settled `fontSize` via `CONTAINING_FONT_SIZE`) and
+    their own generator set (`STYLE_PATCH_PROPERTIES_GENERATORS`).
+  - Each attachment point accepts only Patches of its own kind (see §8).
   (`TypeSpecModel` shares the same flat property mixins as `TypographyPatch`
   while keeping its existing serialized field paths during Stage 3.)
 - **`SimplePatch` stays pure domain properties & generic Patches adapt at the binding:**
@@ -270,15 +272,15 @@ actor itself while remaining insulated from the host stage.)*
   `exportRules` validate strictly against registered `PropertyKey`s via
   `validateKeyFn` so typos or missing plugins fail early *(relaxable later if
   missing-plugin tolerance is desired)*. By contrast, `PatchRef.patchKey` uses
-  a plain `StringModel` resolved against `patchesSource` at runtime (matching
+  a plain `StringModel` resolved against `scopePatchesSource` at runtime (matching
   `stylePatchLinkModelMixin` and `CompositeStylePatchModel` in
   `lib/js/components/type-spec/models.mjs`):
-  1. `PatchesMapModel` **is** `patchesSource` and cannot take itself as an
-     `InternalizedDependency("patchesSource")` during `metamorphose`, so
+  1. `ScopePatchesMapModel` **is** `scopePatchesSource` and cannot take itself as an
+     `InternalizedDependency("scopePatchesSource")` during `metamorphose`, so
      `CompositePatch → PatchRef` already requires plain string keys; using one
      shared `PatchRef` model keeps `OverlaySourceModel` and `PatchBindingModel`
      identical everywhere.
-  2. Avoiding an `InternalizedDependency("patchesSource")` on actors preserves
+  2. Avoiding an `InternalizedDependency("scopePatchesSource")` on actors preserves
      full structural sharing on the Actor/TypeSpec tree when a Patch is edited
      (instead of forcing `metamorphose` to rebuild the whole tree on every
      patch tweak), and lets authors rename/restructure Patches or paste Actors
@@ -289,18 +291,18 @@ actor itself while remaining insulated from the host stage.)*
   Nested composite actors do **not** require intermediate `open` layers to
   re-declare slots, and `boundary.purposePorts` stores **only explicit
   author overrides/blocks**. Because `PatchRef` resolves against
-  `patchesSource` by string key (so editing a referenced Patch leaves
+  `scopePatchesSource` by string key (so editing a referenced Patch leaves
   referencing `Actor` and `CompositePatch` identities structurally shared),
-  effective ports and patch exports are cached with `patchesSource` as the
+  effective ports and patch exports are cached with `scopePatchesSource` as the
   outer key:
   - `WeakMap<ImmutableSimplePatchState, ReadonlySet<PropertyKey>>` (pure, never
-    stale across `patchesSource` edits),
-  - `WeakMap<ImmutablePatchesMapState, WeakMap<ImmutablePatchState, ExportedPurposes>>`,
-  - `WeakMap<ImmutablePatchesMapState, WeakMap<ImmutableActorState, EffectivePorts>>`
+    stale across `scopePatchesSource` edits),
+  - `WeakMap<ImmutableScopePatchesMapState, WeakMap<ImmutableScopePatchState, ExportedPurposes>>`,
+  - `WeakMap<ImmutableScopePatchesMapState, WeakMap<ImmutableActorState, EffectivePorts>>`
     (bottom-up on immutable states: subtracts local `exportPurposes` and
     overlay/patch exports at each node, merges explicit overrides/blocks, and
-    keeps O(edited spine) reuse while `patchesSource` is unchanged; old
-    `patchesSource` snapshots GC automatically).
+    keeps O(edited spine) reuse while `scopePatchesSource` is unchanged; old
+    `scopePatchesSource` snapshots GC automatically).
 
 ### Metamodel Definitions
 
@@ -358,35 +360,35 @@ export const PatchApplyModeModel = _AbstractEnumModel.createClass(
     );
 
 /**
- * PatchModel uses createDynamicModel with staticTypes = null (availablePatchTypes
+ * ScopePatchModel uses createDynamicModel with staticTypes = null (availableScopePatchTypes
  * injected via InternalizedDependency — same pattern as AxesMathItemModel in
  * lib/js/components/axes-math-models.mjs and dynamic-types-pattern.mjs).
- * Unifies legacy StylePatchModel / StylePatchesMapModel with overlay Patches.
- * Defining PatchModel and PatchesMapModel first avoids module-load circularity
- * when CompositePatchModel contains OverlayStackModel → InlinePatch → PatchModel,
- * and lets Stage 4 register plugin Patch types into availablePatchTypes dynamically.
+ * Follows the StylePatchModel / StylePatchesMapModel pattern; StylePatches keep their own registry.
+ * Defining ScopePatchModel and ScopePatchesMapModel first avoids module-load circularity
+ * when CompositePatchModel contains OverlayStackModel → InlinePatch → ScopePatchModel,
+ * and lets Stage 4 register plugin Patch types into availableScopePatchTypes dynamically.
  * (Stage 4 replaces the static moreDependencies list with the host-registry dependency.)
  */
-export const { PatchModel, createPatch, deserializePatchModel } = createDynamicModel(
-        "Patch",
+export const { ScopePatchModel, createScopePatch, deserializeScopePatchModel } = createDynamicModel(
+        "ScopePatch",
         null,
         [],
         ["font", "installedFonts"],
     ),
-    PatchesMapModel = _AbstractOrderedMapModel.createClass(
-        "PatchesMapModel",
-        PatchModel,
+    ScopePatchesMapModel = _AbstractOrderedMapModel.createClass(
+        "ScopePatchesMapModel",
+        ScopePatchModel,
     );
 
 /**
  * Overlay / CompositePatch source variants (only two kinds):
- *   1. PatchRef:    reference to a named Patch in patchesSource via plain StringModel
- *                   (no InternalizedDependency("patchesSource"): PatchesMapModel cannot
- *                   depend on itself, and avoiding patchesSource on actors preserves
+ *   1. PatchRef:    reference to a named Patch in scopePatchesSource via plain StringModel
+ *                   (no InternalizedDependency("scopePatchesSource"): ScopePatchesMapModel cannot
+ *                   depend on itself, and avoiding scopePatchesSource on actors preserves
  *                   structural sharing when Patches are edited — matching
  *                   stylePatchLinkModelMixin & CompositeStylePatchModel in
  *                   lib/js/components/type-spec/models.mjs). Resolved at runtime
- *                   against patchesSource with a visited-keys Set to skip A → B → A
+ *                   against scopePatchesSource with a visited-keys Set to skip A → B → A
  *                   cycles (matching CompositeStylePatch in
  *                   lib/js/components/layouts/type-stage/live-properties.typeroof.jsx);
  *                   missing targets are tolerated at runtime and flagged in the
@@ -399,7 +401,7 @@ const PatchRefOverlaySourceModel = _AbstractStructModel.createClass(
     ),
     InlinePatchOverlaySourceModel = _AbstractStructModel.createClass(
         "InlinePatchOverlaySourceModel",
-        ["patch", PatchModel], // Dynamic struct from availablePatchTypes (SimplePatch | CompositePatch)
+        ["patch", ScopePatchModel], // Dynamic struct from availableScopePatchTypes (SimplePatch | CompositePatch)
     );
 
 export const { OverlaySourceModel } = createDynamicModel(
@@ -411,7 +413,7 @@ export const { OverlaySourceModel } = createDynamicModel(
         [],
         // Forward dependencies needed by InlinePatch through DynamicOverlaySourceModel
         // until Stage 4 replaces manual dynamic-struct dependency lists with a host registry.
-        ["availablePatchTypes", "font", "installedFonts"],
+        ["availableScopePatchTypes", "font", "installedFonts"],
     );
 
 /**
@@ -438,7 +440,7 @@ export const PatchBindingModel = _AbstractStructModel.createClass(
         "OverlayStackModel",
         PatchBindingModel,
     ),
-    // CompositePatchModel is registered into availablePatchTypes alongside SimplePatch
+    // CompositePatchModel is registered into availableScopePatchTypes alongside SimplePatch
     // models (TypographyPatchModel, etc.) after OverlayStackModel is defined.
     CompositePatchModel = _AbstractStructModel.createClass(
         "CompositePatchModel",
@@ -510,8 +512,8 @@ export const TypedPurposeRefModel = _AbstractStructModel.createClass(
 /**
  * Explicit author override or block for a typed purpose port crossing a 'sealed' wall.
  * Auto-discovered unbound child slots are NOT stored here — they are computed
- * lazily on read via WeakMap<ImmutablePatchesMapState, WeakMap<ImmutableActorState, EffectivePorts>>
- * (with patch exports cached in WeakMap<ImmutablePatchesMapState, WeakMap<ImmutablePatchState, ExportedPurposes>>
+ * lazily on read via WeakMap<ImmutableScopePatchesMapState, WeakMap<ImmutableActorState, EffectivePorts>>
+ * (with patch exports cached in WeakMap<ImmutableScopePatchesMapState, WeakMap<ImmutableScopePatchState, ExportedPurposes>>
  * and pure SimplePatch keys in WeakMap<ImmutableSimplePatchState, ReadonlySet<PropertyKey>>)
  * and merged with these explicit entries.
  */
@@ -609,7 +611,7 @@ descriptors rather than Metamodel model classes:
 | `lib/js/compositor/routing.ts` | Plain runtime interfaces (`RuntimeScopeBoundary`, `CompiledOverlayLayer`, `EffectivePort`), `compilePatchBinding` (flattening `SimplePatch` / `CompositePatch` with `defaultApplyMode`, `exportRules`, and cycle guard), and lazy `portLayer` construction for `sealed` scopes. |
 | `lib/js/compositor/scope.ts` | `Scope` implementation: unified `resolveKey` engine backing `get`/`has`/`peek`/`explain`/`declaredKeys`/`materializeAll`, per-scope `_synthCache` + cycle-detection `inProgress` set, lazy `getInheritableProperties()` outbound facade, opt-in read tracking. |
 | `lib/js/compositor/timeline.ts` | Temporal kernel (`getPropertyValue`, hot/cold classification — see [Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/)). |
-| `lib/js/components/compositor/` *(Metamodel bridge)* | Metamodel structs (`OverlayStackModel`, `PatchBindingModel`, `ScopeBoundaryModel`, `PatchesMapModel`), the three `WeakMap` auto-port/export caches keyed by `patchesSource`, and the adapter turning immutable Metamodel state into runtime overlays + `RuntimeScopeBoundary`. |
+| `lib/js/components/compositor/` *(Metamodel bridge)* | Metamodel structs (`OverlayStackModel`, `PatchBindingModel`, `ScopeBoundaryModel`, `ScopePatchesMapModel`), the three `WeakMap` auto-port/export caches keyed by `scopePatchesSource`, and the adapter turning immutable Metamodel state into runtime overlays + `RuntimeScopeBoundary`. |
 
 ### 5.2 Layer Stack & Two-Wall Construction inside a `Scope`
 
@@ -662,13 +664,23 @@ Notice what this buys:
    an overlay layer of the attaching scope `S`, so a `SyntheticValue` inside a
    Patch evaluates against `S` (or against the reading descendant when marked
    `evaluationScope: "reading"` / `late: true`).
+5. **Generators & `hasParentProperty()` for overlay `SimplePatch`es:**
+   Overlay `SimplePatch`es run the same TypeSpec property generators
+   (`TYPE_SPEC_PROPERTIES_GENERATORS`) as `S.ownProperties`. Their entries merge
+   by key (`ownLayer` ▸ `overlayLayers[]`, higher layer wins) and
+   `SyntheticValue`s settle once per scope, so a `baseFontSize` +
+   `relativeFontSize` pair split across `ownProperties` and an overlay stays
+   resolvable. Until Stage 2 retires `hasParentProperty()` null-patching
+   (`languageTagGen`, `blockMarginsGen`, `_inlineLengthGen`), "parent" means
+   `[overlayLayers…, parentOutbound]` for the generators of `ownProperties`,
+   and only the layers below it for an overlay layer's generators.
 
 ### 5.4 `sealed` `portLayer` Wiring (Consuming `EffectivePorts`)
 
 When `boundary.mode === "sealed"` and `parentScope` exists:
 
 1. The Metamodel bridge retrieves `effectivePorts` from the two-level `WeakMap`
-   (`WeakMap<ImmutablePatchesMapState, WeakMap<ImmutableActorState, EffectivePorts>>`)
+   (`WeakMap<ImmutableScopePatchesMapState, WeakMap<ImmutableActorState, EffectivePorts>>`)
    and passes the non-blocked entries (`Map<PurposeKey, readonly string[]>`) to
    `Scope`.
 2. `S` constructs a tiny lazy `portLayer` where each entry maps
@@ -998,6 +1010,10 @@ the ancestor's synthetic remained `unevaluated`.)*
      `declaredKeys()` and `peek()` until a descendant calls `get()`, memoizes
      once across siblings, and stays unevaluated when shadowed; opt-in
      `setReadTracking(true)` records touched keys with zero allocation when off.
+   - Patch kinds & migration: StyleLinks reject scope Patches and
+     `PatchRef` / `ownProperties` reject `StylePatch`es; a `CompositeStylePatch`
+     migrated from v0 (legacy base → override order reversed to
+     highest-precedence first, see Roadmap 3 Stage 3) resolves identically.
 
 ## Related Documents
 
