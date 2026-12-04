@@ -197,12 +197,17 @@ baking fragile `/`-split string conventions into routing.
 
 **Commit-sized steps:**
 1. **Introduce `PropertyKey<T>`, `SubScope<T>`, typed `SyntheticValue` & `NO_VALUE`:**
-   - `defineProperty<T>(id, { defaultValue, defaultPropagation, discrete, uiHints? })` as
+   - `defineProperty<T>(id, { defaultValue, defaultPropagation, defaultMerge?, discrete, uiHints? })` as
      the single source of truth for property identity, typing, baseline
      outbound propagation (`"inherit" | "eigen"`, overridable per scope policy
-     or author rule), and optional default value.
-   - `SubScope<T>` immutable unit-inherited containers (`ColorValue`,
-     `AxisLocationsValue`, `Margins`) with explicit opt-in partial override.
+     or author rule), optional `SubScope` merge override, and optional default value.
+   - `SubScope<T>` immutable typed composites (`ColorValue`,
+     `AxisLocationsValue`, `LanguageTag`, `Margins`): `get(key)` returns one
+     merged value. They merge **per entry** by default (today's per-channel /
+     per-axis / per-subtag behavior; `Margins` sides keep `value` + `unit`
+     together); `unit` merging is configurable at three levels (first set
+     wins): scope rule `boundary.propertyRules[k].mergeMode` →
+     `PropertyKey.defaultMerge` → `ValueType.defaultMerge`.
    - Type `SyntheticValue` so callback parameters infer directly from the
      `PropertyKey<T>` dependency tuple, and retire the overloaded `return null`
      drop-semantics (`scope-resolution.mjs`) in favor of an explicit
@@ -224,12 +229,15 @@ baking fragile `/`-split string conventions into routing.
    - Each commit moves one family's generator + UI consumers + defaults onto
      typed `PropertyKey<T>` / `SubScope<T>` and deletes its old `PPS_MAP` /
      `getDefaults` branches, verified against Stage 0 parity tests.
-     *(Note for **`Color`**: today `colorsGen` decomposes colors into flat
-     `oklch` component tracks so numeric interpolation handles sparse
-     component keyframes. Moving `Color` to unit-inherited `SubScope<ColorValue>`
-     requires defining `ValueType<ColorValue>.interpolate` — target color space,
-     polar hue direction, and partial-component keyframe semantics in
-     `MotionStage`.)*
+     *(Note for **`Color`** and **`AxesLocations`**: today `colorsGen`
+     decomposes colors into flat `oklch` component tracks and axes are
+     per-tag keys, so numeric interpolation handles sparse component/axis
+     keyframes (e.g. `four-panels` KeyMoments setting only `L` or `alpha`).
+     Per-entry `SubScope` merging keeps these per-entry tracks, with OKLCH
+     as the fixed merge space for `ColorValue`. Only `mergeMode: "unit"` or
+     a later configurable color space / polar hue direction requires a
+     composite `ValueType<ColorValue>.interpolate`; a layer in a different
+     color space must then act as `unit`.)*
 4. **Retire legacy PPS & `defaults.mjs` synthetic primal-draft hacks:**
    - Remove `ProcessedPropertiesSystemRecord`, `ProcessedPropertiesSystemMap`,
      the remaining `get*PPSMap` factory loops (including `TypeToolsGrid`'s

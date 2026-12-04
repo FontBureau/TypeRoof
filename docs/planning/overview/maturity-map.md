@@ -151,7 +151,7 @@ agent-created: true
     temporal `keyMoments` interpolation (preserving `getPropertyValue` as the
     central timeline kernel) with hot/cold partitioning, typed
     `ValueType<T>` / `PropertyKey<T>` / interned `PurposeKey<T>` tokens,
-    unit-inherited `SubScope<T>` containers, and author-ordered Domain Patches
+    typed `SubScope<T>` containers (merged per entry by default), and author-ordered Domain Patches
     (scope Patches `SimplePatch` / `CompositePatch` sharing the `StylePatch`
     mechanism; one reusable `PatchBindingModel` attaches Language Patches, Typeface Patches,
     Dark-Mode `GRAD` Themes, and Proofing Lenses).
