@@ -6,6 +6,8 @@ eleventyNavigation:
   key: Metamodel
   title: TypeRoof Metamodel
   order: 0.1
+agent-created: true
+agent-model: google/gemini-4-neon
 ---
 
 # {{title}}
