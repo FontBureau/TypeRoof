@@ -101,7 +101,14 @@ specification in [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/
   `purposeKey(VALUE_FONT, 'heading')` and `purposeKey(VALUE_COLOR, 'heading')`
   are distinct typed keys, untyped or cross-type collisions are impossible
   without string-separator parsing or forbidden characters. `SubScope<T>`
-  containers (`ColorValue`, `AxisLocationsValue`, `Margins`) inherit as units.
+  containers (`ColorValue`, `AxisLocationsValue`, `LanguageTag`, `Margins`)
+  are typed composites with named entries: `get(key)` returns one merged,
+  immutable value (retiring prefix scans and `hasParentProperty()`
+  null-patching). They merge **per entry** by default, matching today's
+  per-channel/per-axis/per-subtag keys (a child setting only OKLCH `L`
+  inherits the parent's `C`/`H`; "bold italic" keeps `wght` + `slnt`); `unit`
+  merging is configurable per scope (`boundary.propertyRules[k].mergeMode`),
+  per key (`PropertyKey.defaultMerge`), and per type (`ValueType.defaultMerge`).
 - **`boundary: ScopeBoundaryModel` (`mode: 'open' | 'sealed'`) + local-first `slotPurposes` / `exportPurposes` / `propagation: 'eigen' | 'inherit'` / `withholdPurposes`:**
   - Ordinary properties (`languageTag`, `direction`, `horizontalLayout`,
     `leading`, `textCompositionAlgorithm`, `markStyleLinks`) inherit directly

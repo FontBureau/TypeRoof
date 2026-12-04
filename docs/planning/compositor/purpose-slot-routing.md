@@ -31,8 +31,15 @@ export interface ValueType<T> {
     readonly id: string;                           // e.g. "font", "color", "length", "time", "metrics", "number"
     readonly interpolate?: (t: number, a: T, b: T) => T;
     readonly equals?: (a: T, b: T) => boolean;
+    // SubScope<T> composites only (ColorValue, AxisLocationsValue, LanguageTag, Margins):
+    // baseline merge granularity, overridable per key and per scope rule (see §5.5).
+    readonly defaultMerge?: SubScopeMerge;
     readonly __phantom?: T;                        // compile-time only
 }
+
+// "entries": merge per named entry (OKLCH channel, axis tag, language subtag, margin side)
+// "unit":    the highest layer holding any entry wins the whole value
+export type SubScopeMerge = "entries" | "unit";
 
 export interface ScopeKeyBase<T> {
     readonly valueType: ValueType<T>;
@@ -52,6 +59,9 @@ export interface PropertyKey<T, HasDefault extends boolean = boolean>
     //   "eigen":   consumed locally by default — emits TOMBSTONE on
     //              DEMARCATION_INHERITANCE (e.g. backgroundColor, x, y, rotation)
     readonly defaultPropagation: PropertyPropagation;
+    // SubScope<T> keys only: overrides valueType.defaultMerge; overridden by
+    // PropertyRoutingRule.mergeMode on a scope.
+    readonly defaultMerge?: SubScopeMerge;
     readonly hasDefault: HasDefault;               // true when defineProperty supplied defaultValue
     readonly defaultValue?: T;
 }
@@ -466,6 +476,15 @@ export const PropertyInputModeModel = _AbstractEnumModel.createClass(
     ),
     PropertyPropagationOrEmptyModel =
         _AbstractSimpleOrEmptyModel.createClass(PropertyPropagationModel),
+    PropertyMergeModeModel = _AbstractEnumModel.createClass(
+        "PropertyMergeModeModel",
+        // 'entries': merge SubScope<T> per named entry (default for all current SubScope types)
+        // 'unit':    highest layer holding any entry wins the whole value
+        ["entries", "unit"],
+        "entries",
+    ),
+    PropertyMergeModeOrEmptyModel =
+        _AbstractSimpleOrEmptyModel.createClass(PropertyMergeModeModel),
     PropertyRoutingRuleModel = _AbstractStructModel.createClass(
         "PropertyRoutingRuleModel",
         // empty        → follow scope's boundary.mode ('open' → overlays + parent, 'sealed' → overlays only)
@@ -481,8 +500,9 @@ export const PropertyInputModeModel = _AbstractEnumModel.createClass(
         // Re-exports this scope's settled value to descendants as PurposeKey(s)
         // via DEMARCATION_INHERITANCE (works even when propagation === 'eigen').
         ["exportPurposes", PurposeNameListModel],
-        // Opt-in partial merge for SubScope<T>; empty / false = inherit as a unit.
-        ["partialOverride", BooleanOrEmptyModel],
+        // SubScope<T> keys only. empty → PropertyKey.defaultMerge ?? valueType.defaultMerge;
+        // 'unit' on S masks inherited entries for S and its children (see §5.5).
+        ["mergeMode", PropertyMergeModeOrEmptyModel],
     ),
     // Keyed strictly by registered PropertyKey.id.
     // (NOTE: relaxing validateKeyFn could be an option later if lax missing-plugin tolerance is desired.)
@@ -783,6 +803,19 @@ function resolveKey<T>(S: Scope, K: ScopeKey<T>, trace?: ProvenanceTrace): Resol
 - **Tombstone vs. decline:** A `TOMBSTONE` on `PurposeKey` `p` stops the layer
   walk for `p` (blocking lower layers from supplying `p`), and then lets
   `slotPurposes` advance to the *next* purpose name in the list.
+- **`SubScope<T>` merge (`mergeMode`):** For a `SubScope` key `K`, the
+  effective merge is `rule?.mergeMode ?? K.defaultMerge ??
+  K.valueType.defaultMerge`. With `"entries"` (the default for all current
+  SubScope types), `resolveKey` walks the same layer sequence once per named
+  entry and assembles one immutable value (e.g. OKLCH `L` from `ownLayer`,
+  `H` from `parentOutbound`). With `"unit"`, the highest layer in `S`'s
+  cascade holding *any* entry of `K` supplies the whole value, and its
+  missing entries act as per-entry `TOMBSTONE`s — for `S` and, through
+  `S.getInheritableProperties()`, for `S`'s children (they never reach past
+  `S`). Missing entries then fall back to the type's own semantics (OKLCH
+  missing channel, font default axis location, margin default). Interpolation
+  follows the merge: `"entries"` interpolates per entry (today's per-channel /
+  per-axis tracks); only `"unit"` uses a composite `valueType.interpolate`.
 - **Outbound `"eigen"` propagation & `DEMARCATION_INHERITANCE` facade:**
   `S.getInheritableProperties()` returns a lazy, zero-copy outbound facade
   layered as:
@@ -1010,6 +1043,11 @@ the ancestor's synthetic remained `unevaluated`.)*
      `declaredKeys()` and `peek()` until a descendant calls `get()`, memoizes
      once across siblings, and stays unevaluated when shadowed; opt-in
      `setReadTracking(true)` records touched keys with zero allocation when off.
+   - `SubScope<T>` merge: "bold italic" (`CompositeStylePatch` bold `{wght}` +
+     italic `{slnt}`) keeps both axes; an `opsz` StylePatch over a heading
+     keeps the heading's `wght`; a child setting only OKLCH `L` inherits the
+     parent's `C`/`H`; `mergeMode: "unit"` on `S` masks inherited `H` for `S`
+     and its children; sparse color/axis KeyMoments interpolate per entry.
    - Patch kinds & migration: StyleLinks reject scope Patches and
      `PatchRef` / `ownProperties` reject `StylePatch`es; a `CompositeStylePatch`
      migrated from v0 (legacy base → override order reversed to
