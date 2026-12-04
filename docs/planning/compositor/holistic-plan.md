@@ -1,5 +1,5 @@
 ---
-title: 'Compositor — Holistic Plan (Overlays, Language Packs & Shared Actors)'
+title: 'Compositor — Holistic Plan (Overlays, Language Patches & Shared Actors)'
 eleventyNavigation:
   parent: Planning
   key: compositor-holistic-plan
@@ -7,12 +7,12 @@ eleventyNavigation:
   order: 12
 agent-created: true
 agent-model: google/gemini-4-neon
-date: 2026-11-27
+date: 2026-12-04
 ---
 
 # {{title}}
 
-*One composable scope-overlay primitive unifying Language Packs, Typeface Packs, Dark-Mode Themes, Print/Screen Media, Proofing Lenses, and Reusable Shared Actors.*
+*One composable scope-overlay primitive unifying Language Patches, Typeface Patches, Dark-Mode Themes, Print/Screen Media, Proofing Lenses, and Reusable Shared Actors.*
 
 > **Status:** Target architectural design (November 2026). Builds on
 > [Compositor: Roadmap]({{rootPath}}docs/planning/compositor/roadmap/) and
@@ -66,7 +66,7 @@ deterministic primitives compose cleanly:
   structure (e.g. `/ar/blockquote/paragraph`).
 - What relative paths **cannot** do on their own is compose a shared
   `/latin/heading` *under* `/de` without losing `/de`'s inherited properties,
-  or switch language packs cleanly mid-document without duplicating editorial
+  or switch language patches cleanly mid-document without duplicating editorial
   `TypeSpec` subtrees per language.
 
 ### 2.2 Author-Ordered Scope Overlays & Purpose/Slot Routing (ScopeCompositor)
@@ -75,18 +75,21 @@ The ScopeCompositor complements structural `TypeSpec` paths with **composable,
 purpose-providing scope overlays** layered in `CascadingMap` (full Stage 3
 specification in [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/)):
 
-- **Author-defined layer order (no CSS specificity):** Every scope's
-  `CompositorConfig` carries an **ordered list of `PackBinding`s stored in the
-  Metamodel** (reorderable in the UI, serialized with the document, diffed via
-  `StateComparison`). Each `PackBinding` resolves a `PackRef` or `InlinePack`
-  (plus optional per-property `exportRules` specifying
-  `applyMode: 'direct' | 'export-only' | 'both'` and `exportAs`) into
-  labeled `CascadingMap` layer(s), so inspectors can explain *exactly* which
-  layer supplied every resolved property.
+- **Author-defined layer order (no CSS specificity):** Every scope carries
+  `overlays: OverlayStackModel` — an **ordered list of `PatchBinding`s stored in
+  the Metamodel** alongside its `ownProperties` (reorderable in the UI,
+  serialized with the document, diffed via `StateComparison`). Each
+  `PatchBinding` resolves a `PatchRef` or `InlinePatch` (plus
+  `defaultApplyMode: 'direct' | 'ignore'` and optional per-property
+  `exportRules` specifying `applyMode: 'direct' | 'export-only' | 'both'` and
+  `exportPurposes`) into labeled `CascadingMap` layer(s), so inspectors can
+  explain *exactly* which layer supplied every resolved property — and generic
+  central Patches can be cherry-picked/adapted at the binding site without
+  modifying the Patch.
 - **Explicit attachment & normal inheritance (no automatic child re-injection):**
   An overlay injects a `CascadingMap` layer *only at the scope where it is
-  attached* (for example, `PackRef('de')` on the document root, and
-  `PackRef('ar')` on an Arabic blockquote or inline `StylePatch` — where
+  attached* (for example, `PatchRef('de')` on the document root, and
+  `PatchRef('ar')` on an Arabic blockquote or inline `Patch` — where
   `LanguageTagModel` is the styler-owned source of truth for HTML `lang`, never
   a content-driven auto-selector). Unchanged overlays are carried downward by
   normal ancestor inheritance and are **never** re-stacked on every descendant,
@@ -99,157 +102,191 @@ specification in [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/
   are distinct typed keys, untyped or cross-type collisions are impossible
   without string-separator parsing or forbidden characters. `SubScope<T>`
   containers (`ColorValue`, `AxisLocationsValue`, `Margins`) inherit as units.
-- **`boundaryMode` (`'open' | 'sealed'`) + local-first `purposeChain` / `propagateAs` / `withholdPurposes`:**
+- **`boundary: ScopeBoundaryModel` (`mode: 'open' | 'sealed'`) + local-first `slotPurposes` / `exportPurposes` / `propagation: 'eigen' | 'inherit'` / `withholdPurposes`:**
   - Ordinary properties (`languageTag`, `direction`, `horizontalLayout`,
     `leading`, `textCompositionAlgorithm`, `markStyleLinks`) inherit directly
     through `CascadingMap` by `PropertyKey<T>` — do **not** wrap them in
     redundant purpose aliases.
-  - **`boundaryMode`** controls the inbound inheritance wall: `'open'`
-    (default) allows normal `CascadingMap` inheritance *plus* explicit slots;
-    `'sealed'` (reusable actors) blocks automatic inheritance so only explicit
-    property slots and effective `purposeInlets` (auto-discovered lazily via
-    `WeakMap` from unbound child slots and merged with explicit inlet overrides
-    or blocks) cross the wall.
-  - Every property resolves **local-first**: local value → `purposeChain` lookup
-    across the composed `CascadingMap` (or normal inheritance for unlisted
-    properties in `'open'` scopes) → `DEMARCATION_FALLBACK` →
-    `PropertyKey.defaultValue`.
-  - Use **`purposeChain`**, **`propagateAs`** (emitting into
-    `DEMARCATION_INHERITANCE` so a scope never clobbers itself), and
-    **`withholdPurposes`** (emitting `TOMBSTONE` into `DEMARCATION_INHERITANCE`)
-    strictly for:
+  - **`boundary.mode`** controls the inbound inheritance wall strictly between
+    this scope (`ownLayer` from `ownProperties` + own `overlays`) and its
+    parent: `'open'` (default) allows normal `CascadingMap` inheritance *plus*
+    explicit slots; `'sealed'` (reusable actors / layers) blocks parent
+    inheritance so only the actor's `ownProperties`, attached `overlays`,
+    explicit property slots, and effective `purposePorts` (auto-discovered
+    lazily via `WeakMap` from unbound child slots and merged with explicit port
+    overrides or blocks) apply. Keeping `boundary: ScopeBoundaryModel` separate
+    from `overlays: OverlayStackModel` lets `KeyMoment`s carry `ownProperties`
+    (+ optional `overlays`) while boundary routing stays static on the Scope
+    itself.
+  - Every property resolves **local-first**: local value → `slotPurposes` lookup
+    across the composed `CascadingMap` (or `[ownOverlays, parentOutbound]` in
+    `'open'` scopes / `ownOverlays` only in `'sealed'` scopes) →
+    `DEMARCATION_FALLBACK` → `PropertyKey.defaultValue`.
+  - Outbound propagation is orthogonal to inbound reading: `propagation: 'eigen'`
+    (and `PropertyKey.defaultPropagation: 'eigen'` for properties like
+    `backgroundColor`, `x`, `y`) consumes a property locally (`TOMBSTONE` on
+    `DEMARCATION_INHERITANCE`), while `propagation: 'inherit'` overrides it to
+    pass down.
+  - Use **`slotPurposes`**, **`exportPurposes`** (emitting into
+    `DEMARCATION_INHERITANCE` so a scope never clobbers itself — and works even
+    when `propagation: 'eigen'`), and **`withholdPurposes`** (emitting
+    `TOMBSTONE` into `DEMARCATION_INHERITANCE`) strictly for:
     1. **Multi-role disambiguation** when multiple semantic roles share the
        same `ValueType<T>` (`font:"heading"` vs. `font:"body"`,
-       `color:"foreground"` vs. `color:"accent"`, or propagating settled
-       metrics as `metrics:"host-reference"` / `length:"available-width"`).
+       `color:"foreground"` vs. `color:"accent"` / `color:"surface"`, or
+       propagating settled metrics as `metrics:"host-reference"` /
+       `length:"available-width"`).
     2. **Encapsulation boundaries** on reusable `'sealed'` actors (local values
-       stay encapsulated and travel with the bundle; slots pull from
-       ancestor/overlay scopes via deterministic first-match `purposeChain`).
-- **Zero-config identity guarantee:** When no `CompositorConfig` routing or
-  extra overlays are declared, a scope resolves as a single-parent
-  `CascadingMap` with `'open'` default inheritance — preserving 100% of current
-  `TypeStage` and `MotionStage` behavior.
+       stay encapsulated and travel with the actor; slots pull from
+       ancestor/overlay scopes via deterministic first-match `slotPurposes`).
+- **Zero-config identity guarantee:** When `overlays` is empty and
+  `scope.boundary` is at its default state (`mode: 'open'`, no rules), a scope
+  resolves as a single-parent `CascadingMap` with `'open'` default inheritance
+  — preserving 100% of current `TypeStage` and `MotionStage` behavior.
 
 ```
 Example author-ordered overlay stack at an attachment boundary
 (highest precedence first; unchanged overlays are NOT re-injected on children):
-  1. Local TypeSpec / StylePatch     (document author's explicit overrides)
-  2. Attached Proofing / QA Pack     (optional top-of-stack overlay)
-  3. Language Pack (e.g. PackRef('de') at root, PackRef('ar') on Arabic block)
-  4. Typeface Pack                   (font binary, axis defaults, potentials)
-  5. Theme / Polarity Pack           (palette, light/dark polarity)
-  6. Output Medium Pack              (screen / print / projection)
-  7. Enclosing Document Node scope   (parent overrides, available-width, host-reference)
-  8. Schema Defaults                 (PropertyKey.defaultValue)
+  1. Local TypeSpec / ownProperties   (document author's explicit overrides)
+  2. Attached Proofing / QA Patch     (optional top-of-stack overlay)
+  3. Language Patch (e.g. PatchRef('de') at root, PatchRef('ar') on Arabic block)
+  4. Typeface Patch                   (font reference, axis defaults, potentials)
+  5. Theme / Polarity Patch           (palette, light/dark polarity)
+  6. Output Medium Patch              (screen / print / projection)
+  7. Enclosing Document Node scope    (parent overrides, available-width, host-reference)
+  8. Schema Defaults                  (PropertyKey.defaultValue)
 ```
 
 Because the author controls the order, they decide how overlaps resolve:
-- For a Latin font-comparison specimen, place **Typeface Pack** above **Language Pack**.
-- For a bilingual German/Arabic publication, place **Language Pack** above the
-  default **Typeface Pack** so Arabic blocks switch cleanly to an Arabic font.
-- For a QA pass, attach a **Proofing Lens** Pack at the top of the root overlay
+- For a Latin font-comparison specimen, place **Typeface Patch** above **Language Patch**.
+- For a bilingual German/Arabic publication, place **Language Patch** above the
+  default **Typeface Patch** so Arabic blocks switch cleanly to an Arabic font.
+- For a QA pass, attach a **Proofing Lens** Patch at the top of the root overlay
   stack (or toggle it off non-destructively) without editing a single `TypeSpec`.
 
-*(In `TypeStage`, note the two-channel boundary: `PackBinding` overlays attach
-to `TypeSpec` scopes or inline `StylePatch` scopes — preserving
+*(In `TypeStage`, note the two-channel boundary: `PatchBinding` overlays attach
+to `TypeSpec` scopes or inline `Patch` scopes — preserving
 `PatchedScopeProperties` (`createPatched`) and its `CONTAINING_FONT_SIZE`
 merge basis on inline patches — and meet per-node geometry such as
 `length:"available-width"` and enclosing `metrics:"host-reference"` in the
 `DocumentNodesMeta` node-channel cascade.)*
 
-### 2.3 Domain Packs (`SimplePack` + `CompositePack`) & Actors as `Shell + ownPack`
+### 2.3 Unified Domain Patches (`SimplePatch` + `CompositePatch`) & Actors as `Shell + ownProperties`
 
-Packs do **not** reuse `TypeSpecModel`'s recursive `children` tree, nor do
+Patches do **not** reuse `TypeSpecModel`'s recursive `children` tree, nor do
 containers try to manage an unbounded per-property polymorphic map (which
 would break `CoherenceFunction`s and `ForeignKey`/`ValueLink` pairs). Instead,
-the unit of reuse and extensibility is a **coarse-grained, sparse Domain Pack**
-built with the Metamodel's existing `createDynamicModel` / `availablePackTypes`
-pattern:
+TypeRoof merges **`StylePatch`** and **overlay Patches** into a single
+sparse-property primitive — **`Patch`** — built with the Metamodel's existing
+`createDynamicModel` / `availablePatchTypes` pattern, while **`Actor`** (which
+includes container **`Layer`**s, since `LayerActorModel` extends
+`_BaseActorModel`) is already the portable structural/visual unit (leaving the
+word *Pack* free for broader ecosystem distributions bundling fonts, plugins,
+actors, dictionaries, and patches):
 
 - **Structure stays in one tree:** The document's `TypeSpecModel` tree +
   relative `nodeSpecToTypeSpec` paths own structural roles (`heading`,
   `blockquote`, `paragraph`).
-- **Sparse Domain Packs preserve Metamodel invariants:** Every domain ships a
-  flat, sparse (`OrEmpty` / unset-transparent) Pack struct — e.g.,
-  `TypographyPack` (extracted from `TypeSpecModel`'s flat property mixins,
-  without `children`, `noStyler`, or `excludeFromFallback`), `SVGStylePack`,
-  `LayerContainerPack`, or a plugin's `ParticlePhysicsPack` — keeping its own
-  `CoherenceFunction`s (`sanitizeAxes`), `ForeignKey`/`ValueLink`s, generator,
-  and UI panel intact. Packs can also carry flat `markStyleLinks` /
-  `intentStyleLinks` maps (so `em` binds to italic in Latin and overline/weight
-  in Arabic) and optional named purpose exports (e.g., `font:"body"`,
-  `font:"heading"`, `font:"mono"`).
-- **Composition mirrors `StylePatchModel` (`Simple` + `Composite`):** Just as
-  `StylePatchModel` pairs `SimpleStylePatchModel` with `CompositeStylePatchModel`
-  (cycle-safe recursive resolution, missing-key tolerant, raw entries merged
-  before `SyntheticValue` settlement), a Pack is either:
-  - **`SimplePack`:** A dynamic struct instance from `availablePackTypes`
+- **Sparse Domain Patches preserve Metamodel invariants:** Every domain ships a
+  flat, sparse (`OrEmpty` / unset-transparent) Patch struct — e.g.,
+  `TypographyPatch` (extracted from `TypeSpecModel`'s flat property mixins and
+  unifying `SimpleStylePatchModel`, without `children`, `noStyler`, or
+  `excludeFromFallback`), `SVGStylePatch`, `LayerContainerPatch`, or a plugin's
+  `ParticlePhysicsPatch` — keeping its own `CoherenceFunction`s
+  (`sanitizeAxes`), `ForeignKey`/`ValueLink`s, generator, and UI panel intact.
+  Patches can also carry flat `markStyleLinks` / `intentStyleLinks` maps (so
+  `em` binds to italic in Latin and overline/weight in Arabic) and optional
+  named purpose exports (e.g., `font:"body"`, `font:"heading"`, `font:"mono"`).
+- **One `SimplePatch` + `CompositePatch` pair (evolving `StylePatchModel` directly):**
+  Building directly on `SimpleStylePatchModel` / `CompositeStylePatchModel`
+  (`lib/js/components/type-spec/models.mjs`: cycle-safe recursive resolution,
+  missing-key tolerant, raw entries merged before `SyntheticValue` settlement),
+  one central registry (`PatchesMapModel` / `patchesSource`, evolving
+  `StylePatchesMapModel`) holds all named Patches — whether bound via
+  `markStyleLinks` / `intentStyleLinks` or attached as scope `overlays`:
+  - **`SimplePatch`:** A dynamic struct instance from `availablePatchTypes`
     (pure domain properties — typography, SVG, plugin domain, etc. — keeping
-    purpose-routing metadata on the `PackBinding` that attaches it).
-  - **`CompositePack`:** An ordered list of `PackBinding` items (reusing the
-    exact same `PackBindingModel` as `CompositorConfigModel.overlays`:
-    `PackRef | InlinePack` + per-property `exportRules`), ordered
-    **highest-precedence first** (matching `CompositorConfigModel.overlays` and
-    `CascadingMap`), composed as raw layers (`de = [de-deltas, Latn]`,
+    purpose-routing metadata on the `PatchBinding` that attaches it).
+  - **`CompositePatch`:** An ordered list of `PatchBinding` items (reusing the
+    exact same `PatchBindingModel` as scope `overlays`:
+    `PatchRef | InlinePatch` + `defaultApplyMode` + per-property `exportRules`),
+    ordered **highest-precedence first** (matching scope `overlays` and
+    `CascadingMap` — reversing legacy `CompositeStylePatch`'s base → override
+    order via a Stage 0 schema migration so there is only one ordering rule
+    everywhere), composed as raw layers (`de = [de-deltas, Latn]`,
     `de-AT = [de-AT-deltas, de]`, `ar = [ar-deltas, Arab]`, or preset stacks
     like `[dark-grad, AmstelvarA2, de, Latn]`), so deltas feed directly into
     base Runions before a single `resolveSyntheticProperties` pass.
-  *(Note: keep layer-order direction explicit in the UI and docs, since legacy
-  `CompositeStylePatch` ordered base → override whereas both
-  `CompositorConfigModel.overlays` and `CompositePack` order highest-precedence
-  first. Long term, `SimpleStylePatch` / `CompositeStylePatch` can converge
-  with `SimplePack` / `CompositePack` — reversing legacy `CompositeStylePatch`
-  lists via a Stage 0 schema migration, since an inline StylePatch is simply a
-  sparse inline-typography Pack bound via `markStyleLinks` / `intentStyleLinks`
-  — avoiding two parallel "patch vs. pack" concepts in the UI.)*
-- **Actor = Structural Shell + `ownPack` (+ optional `contextPacks`):**
+- **Same-struct invariant (`ownProperties` ≡ overlay `SimplePatch`) & two attachment positions:** An actor
+  or scope's `ownProperties` is strictly a single fixed **`SimplePatch`**
+  (never a `CompositePatch` — patch composition belongs in `overlays` so
+  `ownLayer` stays a single layer and Wall A has one unambiguous position), and
+  it is the **exact same Domain Patch
+  Metamodel struct** as the `SimplePatch` inside any overlay `PatchBinding` or
+  inline link (same fields, `CoherenceFunction`s, `ForeignKey`/`ValueLink`s,
+  generators, and UI panels). Attachment position determines precedence:
+  - **`S.overlays` (*before* `S.ownProperties`):** `ownProperties` compiles to
+    cascade level 1 (`ownLayer`, local-first), while `PatchBinding`s compile to
+    cascade level 2 (`overlayLayers[]`, below `ownLayer` and above the `sealed`
+    wall).
+  - **Inline StyleLinks (`markStyleLinks` / `intentStyleLinks` /
+    `inlineNodesStyleLinks`, *after* `S` settles):** The StyleLink keeps no
+    `ownProperties` field in the Metamodel (using an empty struct only if a
+    scope model truly needs zero own fields) and evaluates at runtime as a
+    derived child `Scope` over `parent = S` (`ownEntries = EMPTY_MAP`, linked
+    `Patch` in `overlays`), so the Patch overrides `S`'s settled properties
+    without mutating `S` and `em` units still compose against `S`'s settled
+    `fontSize` (`CONTAINING_FONT_SIZE`).
+- **Actor (including `Layer`) = Structural Shell + `ownProperties` (+ `overlays` + `boundary`):**
   Instead of flattening every child property mixin onto container structs (the
   root cause of `LayerActorModel` / `TypeSettingKeyMomentModel` bloat today):
-  - Most leaf actors become thin generic wrappers around a single **`ownPack`**
-    (whose sparse fields still inherit when unset — distinct from
-    `CompositorConfig`'s `boundaryMode: 'sealed'` boundary wall) plus a renderer.
-  - Containers like `Layer` hold only a small fixed **`ownPack`**
-    (`LayerContainerPack`: geometry, transform, 3D/perspective, `backgroundColor`)
-    plus an open **`contextPacks`** / overlay list where authors attach any
-    core or plugin Pack (guided by the Packs/slots consumed by the Layer's
+  - Most leaf actors become thin generic wrappers around a single fixed
+    **`ownProperties`** (`SimplePatch`, whose sparse fields still inherit when
+    unset — distinct from `scope.boundary.mode: 'sealed'`) plus a renderer.
+  - Containers like `Layer` (`LayerActorModel` is itself an `Actor`) hold only
+    a small fixed **`ownProperties`** (`LayerContainerPatch`: geometry,
+    transform, 3D/perspective, `backgroundColor`) plus the standard
+    **`overlays`** (`OverlayStackModel`) where authors attach any core or
+    plugin Patch (guided by the Patches/slots consumed by the Layer's
     children), either statically or per `KeyMoment`. Adding a new plugin actor
     never bloats `Layer`'s struct or UI.
 
 ## 3. Six Capabilities Unlocked by the Same Primitive
 
-The strongest signal that author-ordered scope overlays + `purposeChain` is
-the right abstraction is that six distinct TypeRoof goals collapse into the
-exact same mechanism:
+Author-ordered scope overlays + `slotPurposes` are intended to serve six
+distinct TypeRoof goals with one mechanism (to be validated by the vertical
+slices in §5, Feasibility Guardrails, rule 6):
 
-### 3.1 Multilingual Language Packs & Optical Harmonization
+### 3.1 Multilingual Language Patches & Optical Harmonization
 
-- A **Language Pack** is authored as a flat `SimplePack` or `CompositePack`
-  (reusing `TypeSpecModel`'s flat property mixins + `CompositorConfig`, no
-  parallel property schema). Ordinary properties (`languageTag`, `direction`,
+- A **Language Patch** is authored as a flat `SimplePatch` or `CompositePatch`
+  (reusing `TypeSpecModel`'s flat property mixins + `PatchBindingModel` /
+  `ScopeBoundaryModel`, no parallel property schema). Ordinary properties
+  (`languageTag`, `direction`,
   `horizontalLayout`, `leading`, `textCompositionAlgorithm`, `markStyleLinks`)
   inherit directly via `CascadingMap`; named purpose exports are kept strictly
   to multi-role disambiguation (e.g., `font` purposes `"body"`, `"heading"`,
   `"mono"`).
-- `de` is a `CompositePack` `[de-deltas, Latn]` overriding only its deltas
+- `de` is a `CompositePatch` `[de-deltas, Latn]` overriding only its deltas
   (`lang: "de"`, German column Runion tuning); `en` composes `[en-deltas, Latn]`;
   `ar` composes `[ar-deltas, Arab]` with RTL direction, Arabic font, Arabic `em`
-  `StylePatch` links, and Arabic justification Runions.
+  `Patch` links, and Arabic justification Runions.
 - **Side-by-side multilingual documents & harmonization:** When an Arabic
   blockquote (or inline styled span) sits inside a German article, the German
-  block `propagateAs`-exports its settled metrics as `metrics:"host-reference"`.
-  The Arabic node's `TypeSpec` or `StylePatch` attaches `PackRef('ar')` (whose
-  `LanguageTagModel` emits HTML `lang="ar"` as the styler-owned source of
-  truth) while still reading `metrics:"host-reference"` and
+  block `exportPurposes`-exports its settled metrics as `metrics:"host-reference"`.
+  The Arabic node's `TypeSpec` or inline `Patch` attaches `PatchRef('ar')`
+  (whose `LanguageTagModel` emits HTML `lang="ar"` as the styler-owned source
+  of truth) while still reading `metrics:"host-reference"` and
   `length:"available-width"` from its German parent; a **Font Harmonization
   Runion** (`SyntheticValue`) consumes both and computes a harmonized
   `fontSize` / `leading`.
 
-### 3.2 Typeface Packs & Side-by-Side "Super-Proof"
+### 3.2 Typeface Patches & Side-by-Side "Super-Proof"
 
-- A Typeface Pack bundles a font with its optical defaults, `avar2` axis
-  ranges, and justification potentials.
+- A Typeface Patch carries a font reference with its optical defaults, `avar2`
+  axis ranges, and justification potentials.
 - Two panes sharing the exact same live document, editorial `TypeSpec`s, and
-  Language Pack can attach different Typeface Packs (`AmstelvarA2` vs.
+  Language Patch can attach different Typeface Patches (`AmstelvarA2` vs.
   `RobotoDelta`, or font `v1` vs. `v2`) for live side-by-side comparison.
 - Specimen layouts like `TypeToolsGrid` and `Ramp` participate in the exact
   same model: each grid cell evaluates as a lightweight child scope over the
@@ -258,36 +295,39 @@ exact same mechanism:
   dropped as a slot-bound Actor into a Super-Proof, `TypeStage`, or
   `MotionStage` (e.g., animating a 3rd axis across a 2D specimen matrix).
 
-### 3.3 Theme / Polarity Packs (with Dark-Mode Optical `GRAD`)
+### 3.3 Theme / Polarity Patches (with Dark-Mode Optical `GRAD`)
 
-- A Theme Pack exports `"foreground"`, `"background"`, `"accent"`, and
+- A Theme Patch exports `"foreground"`, `"background"`, `"accent"`, and
   `"polarity"` (`light` / `dark`).
 - A Runion reads `polarity:"polarity"` + `font:"body"` and applies variable-font `GRAD`
   (or weight) optical compensation automatically across all headings, body
   text, and embedded actors — without duplicating `TypeSpec`s for dark mode.
 
-### 3.4 Output Medium Packs (Screen, Print / PDF, Projection)
+### 3.4 Output Medium Patches (Screen, Print / PDF, Projection)
 
-- Swapping the Medium Pack overlay changes color space / ink-safe palettes,
+- Swapping the Medium Patch overlay changes color space / ink-safe palettes,
   page-margin geometry, leading/grade tightness, and link treatment without
   duplicating document structure or language setups.
 
 ### 3.5 Reusable Shared Actors & Plugin-Extensible Layers (Cross-Stage & Cross-Distribution)
 
-- Because an actor splits into **Structural Shell + `ownPack`**, most leaf
-  actors are thin generic wrappers over a sparse Domain Pack + renderer, and
-  generic containers like `Layer` stay slim (`LayerContainerPack` + attached
-  `contextPacks`) instead of accumulating every child actor's properties.
-- At its boundary, a reusable actor sets `boundaryMode: 'sealed'` so its
-  internal choreography and ratios stay encapsulated, while declaring explicit
-  property slots (`font:"display"`, `color:"accent"`, `time:"playback-time"`) and letting
-  unbound child slots surface automatically via lazy `WeakMap`-cached
-  `purposeInlets` (overridable or blockable per instance).
-- Dropping the same serialized actor bundle into a German dark-mode `TypeStage`
-  article or an English light-mode `MotionStage` scene binds its slots
-  automatically to the active overlays at that insertion point, while users
-  can still inspect and rebind any slot per instance — and 3rd-party plugin
-  actors can ship their own Pack type without modifying `Layer` or `MotionStage`.
+- Because an actor (leaf or container `Layer`) splits into **Structural Shell +
+  `ownProperties`**, most leaf actors are thin generic wrappers over a sparse
+  Domain Patch (`SimplePatch`) + renderer, and generic containers like `Layer`
+  stay slim (`LayerContainerPatch` + attached `overlays`) instead of
+  accumulating every child actor's properties.
+- At its boundary, a reusable actor (or `Layer` subtree) sets
+  `boundary.mode: 'sealed'` so its internal choreography and ratios stay
+  encapsulated, while declaring explicit property slots (`font:"display"`,
+  `color:"accent"`, `time:"playback-time"`) and letting unbound child slots
+  surface automatically via lazy `WeakMap`-cached `purposePorts` (overridable
+  or blockable per instance).
+- Dropping the same serialized `Actor` (leaf or composite `Layer`) into a
+  German dark-mode `TypeStage` article or an English light-mode `MotionStage`
+  scene binds its slots automatically to the active overlays at that insertion
+  point, while users can still inspect and rebind any slot per instance — and
+  3rd-party plugin actors can ship their own Patch type without modifying
+  `Layer` or `MotionStage`.
 
 ### 3.6 Proofing Lenses & Accessibility Overlays
 
@@ -304,25 +344,27 @@ properties (`x`, `y`, `backgroundColor`, `relativeFontSize`):
 ```
 1. Local value (explicitly set or demand-evaluated local SyntheticValue)
 2. Purpose / inheritance lookup (for a declared slot: first hit along
-   purposeChain across the composed CascadingMap; for an unlisted property
-   in an 'open' scope: normal CascadingMap inheritance when
-   PropertyKey.inherit === true, respecting TOMBSTONE / withholdPurposes and
-   author-defined overlay order; skipped for unlisted properties in 'sealed')
+   slotPurposes across [ownOverlays, parentOutbound]; for an unlisted property
+   in an 'open' scope: [ownOverlays, parentOutbound] where parent 'eigen'
+   properties are already tombstoned outbound; for an unlisted property in a
+   'sealed' scope: ownOverlays only; skipped for 'local-only')
 3. Producer-side fallback (DEMARCATION_FALLBACK — scope-local, non-inheritable,
    survives optional-synthetic pruning)
 4. Schema default (PropertyKey.defaultValue — single source of truth)
 ```
 
-Non-inheriting properties skip Step 2 cleanly and land on Step 3 or Step 4,
-eliminating consumer-side `getDefault` hacks and duplicated `getDefaults`
-implementations.
+`"eigen"` properties (such as `backgroundColor`, `x`, `y` via
+`defaultPropagation: 'eigen'`, scope policies, or author `propagation: 'eigen'`)
+are tombstoned outbound in `getInheritableProperties()` — so direct overlays on
+the scope still apply while children never inherit them — eliminating
+consumer-side `getDefault` hacks and duplicated `getDefaults` implementations.
 
 ### 4.1 Deep Demand-Driven Evaluation, Inspection API & Explicit Absence (`NO_VALUE`)
 
-To let Domain Packs bundle rich derived Runions (optical harmonization,
+To let Domain Patches carry rich derived Runions (optical harmonization,
 dark-mode `GRAD`, print margins) without paying a performance tax on scopes
 that shadow or never read them — **even across arbitrary ancestor depth** (for
-example, a `SyntheticValue` three scopes up re-exported via `propagateAs` /
+example, a `SyntheticValue` three scopes up re-exported via `exportPurposes` /
 `DEMARCATION_INHERITANCE`):
 
 - **Direct layer walk on `CascadingMap.get/has`:** Point lookups walk layers
@@ -359,7 +401,7 @@ example, a `SyntheticValue` three scopes up re-exported via `propagateAs` /
     evaluation status (`'plain' | 'resolved' | 'absent' | 'unevaluated' | 'unset'`)
     and cached value if already settled, without triggering any `SyntheticValue`.
   - `scope.explain(key)` — on-demand provenance trace (layer winner,
-    `purposeChain` hits/misses, shadowed layers, blocks) for the Inspector UI.
+    `slotPurposes` hits/misses, shadowed layers, blocks) for the Inspector UI.
   - `scope.materializeAll()` — intentionally loud escape hatch for tests,
     snapshots, and an Inspector *"Evaluate all"* action.
   - **Opt-in read tracking (`compositor.setReadTracking(boolean)` +
@@ -404,7 +446,7 @@ Deep lazy evaluation breaks silently if any of these four traps slip back in:
 3. **Implicit whole-scope scans & prefix loops:** Any `for (const [k, v] of map)`
    consumer (`getAxesLocations`, `actorApplyCssProperties`, prefix-based
    `inheritancePolicyGen`) forces every key in the scope. Stage 2 eliminates
-   these via `SubScope<T>`, `PropertyKey.inherit` metadata, and removing
+   these via `SubScope<T>`, `PropertyKey.defaultPropagation` metadata, and removing
    `[Symbol.iterator]` from `Scope`.
 4. **Unmarked declining synthetics forcing `has(key)`:** If any `SyntheticValue`
    can return `NO_VALUE`, `scope.has(key)` must evaluate it to know whether to
@@ -424,28 +466,30 @@ To keep this powerful without becoming an unreadable tangle:
    `"host-reference"` — each scoped by its `ValueType<T>`), and let authors rebind any slot explicitly per
    instance so naming drift never traps users.
 2. **Mandatory Provenance Inspector alongside overlays:** Because `CascadingMap`
-   layers are labeled, ship a Provenance Inspector ("which layer / Pack /
+   layers are labeled, ship a Provenance Inspector ("which layer / Patch /
    ancestor supplied this resolved value, and which lower layers were shadowed?")
    at the same time overlays land so precedence never becomes as opaque as CSS.
-3. **Keep `boundaryMode: 'sealed'` at encapsulation boundaries:** Normal
+3. **Keep `boundary.mode: 'sealed'` at encapsulation boundaries:** Normal
    `TypeSpec` children stay `'open'` and use ordinary `CascadingMap`
    inheritance (with optional explicit slots); `'sealed'` acts as the inbound
    encapsulation wall of reusable actors.
-4. **Pure declarative routing in `CompositorConfig`:** Routing, overlay order
-   (`PackBindingModel`), `boundaryMode`, `propertyRules` (`purposeChain`,
-   `propagateAs`), `purposeInlets`, and `withholdPurposes` are serializable
+4. **Pure declarative routing in `overlays` + `ScopeBoundaryModel`:** Overlay
+   order (`PatchBindingModel` with `defaultApplyMode` + `exportRules`),
+   `boundary.mode`, `propertyRules` (`inputMode`,
+   `slotPurposes`, `propagation`, `exportPurposes`), `purposePorts`, and
+   `withholdPurposes` are serializable
    Metamodel data. Never serialize arbitrary JS transform closures — keep math
    in Runions (`SyntheticValue`) or existing `AxesMath` models.
-5. **Script-aware font resolution:** When a Language Pack changes script (e.g.
-   `Latn` → `Arab`), either the author places the Language Pack above the
-   Typeface Pack, or Typeface Packs export script-qualified purposes
+5. **Script-aware font resolution:** When a Language Patch changes script (e.g.
+   `Latn` → `Arab`), either the author places the Language Patch above the
+   Typeface Patch, or Typeface Patches export script-qualified purposes
    (e.g., `font:"body:Latn"`, `font:"body:Arab"`).
 6. **Validate with vertical slices before generalizing:** Prove each new layer
    capability on one real use case (first `MotionStage` parity, then one
-   Language Pack pair `de`/`ar`, then one shared actor across two hosts).
+   Language Patch pair `de`/`ar`, then one shared actor across two hosts).
 7. **Schema versioning, forward-porting & automated drift detection:** Every
-   serialized payload (full states, `#from-hash:` URLs, standalone Packs, and
-   portable Actor bundles) uses a versioned envelope (`{ format, schemaVersion,
+   serialized payload (full states, `#from-hash:` URLs, standalone Patches, and
+   portable Actors) uses a versioned envelope (`{ format, schemaVersion,
    data }`), treating legacy unversioned payloads as `v0`. Pure sequential
    JSON → JSON migrators (`v0 → v1 → … → CURRENT`) run *before* Metamodel
    instantiation (never keeping historical Metamodel classes alive), failing
@@ -458,7 +502,7 @@ To keep this powerful without becoming an unreadable tangle:
 
 - [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/) — Staged progression from today's codebase to this plan.
 - [Compositor: Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/) — Stage 1 Step 3 specification for `getPropertyValue`, cold/hot classification, and `LAST_T`.
-- [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/) — Stage 3 implementation specification for typed `PurposeKey<T>`, `boundaryMode`, `PackBindingModel`, `CompositorConfigModel`, `DEMARCATION_INHERITANCE`, and `scope.explain()`.
+- [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/) — Stage 3 implementation specification for typed `PurposeKey<T>`, `OverlayStackModel` / `PatchBindingModel`, `ScopeBoundaryModel` (`mode`, `purposePorts`, `propertyRules`, `withholdPurposes`), runtime resolution architecture, `DEMARCATION_INHERITANCE`, and `scope.explain()`.
 - [Compositor: Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/) & [Compositor: Roadmap]({{rootPath}}docs/planning/compositor/roadmap/) — Prior Compositor roadmaps (`hot/cold` partitioning, `SubScope<T>`, `ValueSpace`).
 - [Runions: Conceptual Model]({{rootPath}}docs/planning/runions/conceptual-model/) — Runion contracts and shared contract tests.
 - [DEMARCATION_FALLBACK]({{rootPath}}docs/planning/DEMARCATION_FALLBACK/) — Producer-side scope-local fallbacks.

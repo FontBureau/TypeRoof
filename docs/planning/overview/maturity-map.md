@@ -140,7 +140,7 @@ agent-created: true
 
 ### 5a. Near-Term Proposals & Active Roadmaps
 
-- **Unified Compositor, Domain Packs & Portable Actor Sharing**
+- **Unified Compositor, Domain Patches & Portable Actors**
   ([Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/),
   [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/),
   [Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/),
@@ -151,25 +151,28 @@ agent-created: true
     temporal `keyMoments` interpolation (preserving `getPropertyValue` as the
     central timeline kernel) with hot/cold partitioning, typed
     `ValueType<T>` / `PropertyKey<T>` / interned `PurposeKey<T>` tokens,
-    unit-inherited `SubScope<T>` containers, and author-ordered Domain Packs
-    (`SimplePack` / `CompositePack` via reusable `PackBindingModel` for
-    Language Packs, Typeface Packs, Dark-Mode `GRAD` Themes, and Proofing
-    Lenses).
-  - Separates actors into `Shell + ownPack` (+ `contextPacks` on slimmed
-    `Layer`s) with `CompositorConfigModel` (`boundaryMode: 'open' | 'sealed'`,
-    local-first `purposeChain` / `propagateAs` / `withholdPurposes`, two-level
-    `WeakMap` auto-inlets keyed by `packsSource`) for plugin actors and
-    reusable actor bundles.
+    unit-inherited `SubScope<T>` containers, and author-ordered Domain Patches
+    (`StylePatch` merged into `SimplePatch` / `CompositePatch`; one reusable
+    `PatchBindingModel` attaches Language Patches, Typeface Patches,
+    Dark-Mode `GRAD` Themes, and Proofing Lenses).
+  - Separates actors (leaf actors and container `Layer`s, since `Layer` is
+    itself an `Actor`) into `Shell + ownProperties` (a single fixed
+    `SimplePatch`, reusing the exact same Domain Patch structs as `overlays`)
+    with `boundary: ScopeBoundaryModel` (`mode: 'open' | 'sealed'`,
+    local-first `slotPurposes` / `propagation: 'eigen' | 'inherit'` /
+    `exportPurposes` / `withholdPurposes`, two-level `WeakMap` auto-ports keyed
+    by `patchesSource`) for plugin actors and portable `Actor`s.
   - Ships a mandatory **Provenance Inspector UI** (`scope.explain()`) alongside
     overlays and a **schema versioning / forward-porting & CI drift-detection**
-    pipeline across state files, `#from-hash:` links, Packs, and Actor bundles.
+    pipeline across state files, `#from-hash:` links, standalone Patches, and
+    portable Actors.
   - *Feasibility guardrails:* inject overlays only where attached (never
-    re-stacking unchanged overlays on descendants), keep `purposeChain`
+    re-stacking unchanged overlays on descendants), keep `slotPurposes`
     strictly for multi-role disambiguation and actor encapsulation (direct
     `PropertyKey<T>` inheritance for everything else), keep
-    `CompositorConfigModel` purely declarative (no serialized JS closures), and
-    validate with vertical slices (`MotionStage` parity → `de`/`ar` Language
-    Packs → one shared actor across two host contexts).
+    `overlays` + `ScopeBoundaryModel` purely declarative (no serialized JS
+    closures), and validate with vertical slices (`MotionStage` parity →
+    `de`/`ar` Language Patches → one shared actor across two host contexts).
 - **Composable Widget System**
   ([Widgets RFC 3: Composable]({{rootPath}}docs/planning/design-analysis-composable-widget-system/)):
   widget-centric recipes supporting 1:1, 1:N, and N:1 field cardinalities.
@@ -215,7 +218,7 @@ agent-created: true
 - **Arabic Text Composition:** script-specific Runions and justification
   mechanisms (e.g. kashida alongside parametric axes —
   [Architectural Overview]({{rootPath}}docs/planning/overview/architectural-overview/));
-  Language Pack / RTL / optical-harmonization plumbing is staged in
+  Language Patch / RTL / optical-harmonization plumbing is staged in
   [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/),
   Stage 3.
 - **Ecosystem & Interop Horizon:** standalone packages

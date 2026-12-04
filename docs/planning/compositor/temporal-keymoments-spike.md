@@ -86,7 +86,7 @@ other properties at that KeyMoment (today's sole production caller:
   1. Already-resolved local tracks sampled at `momentT` via `getPropertyValue`,
   2. Cold (constant) inherited values from parent scopes / overlays (fixing the
      long-standing `TODO` in `animation-animanion.mjs:521` so `autoOPSZ` can
-     inherit a static `fontSize` from a parent `Layer`, `Stage`, or Pack).
+     inherit a static `fontSize` from a parent `Layer`, `Stage`, or overlay Patch).
 - If an optional dependency cannot be resolved (matching `Animanion`'s
   `newPropertyValue === null` skip), that keyMoment entry is omitted from the
   track cleanly.
@@ -280,5 +280,5 @@ ported or retired in Stage 1 Steps 4–5 before deleting `animation-animanion.mj
 ## Related Documents
 
 - [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/) — Full staged execution plan (Stage 1 Steps 1–7).
-- [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/) — Target overlay, Domain Pack, and shared-actor architecture.
+- [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/) — Target overlay, Domain Patch, and shared-actor architecture.
 - [Compositor: Roadmap]({{rootPath}}docs/planning/compositor/roadmap/) — Original hot/cold and `ValueSpace` design notes.
