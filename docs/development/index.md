@@ -12,7 +12,7 @@ Documentation for contributors, layout authors, tool/editor integrators, and mai
 
 ## Start Here
 
-- **[System Architecture]({{rootPath}}docs/development/architecture/):** High-level map of TypeRoof's one-way pipeline — UI controllers, canonical state, cascading/animated property derivation, asynchronous typesetting, and the host runtime spine.
+- **[System Architecture]({{rootPath}}docs/development/architecture/):** High-level map of TypeRoof's unidirectional data-flow cycle — the DOM/Browser-free Property Delivery Engine (Metamodel + Property Derivation / Scope Compositor), asynchronous Text Composition, Widget System & Output Surfaces, and the host Shell.
 - **[The TypeRoof Metamodel]({{rootPath}}docs/development/metamodel/):** Deep dive into TypeRoof's reactive, immutable state engine (`ForeignKey`, `CoherenceFunction`, Sans-I/O `metamorphoseGen`, `StateComparison`). Documented independently as a standalone architectural proposition.
 
 ## Integrations & How-Tos

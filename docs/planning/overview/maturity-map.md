@@ -198,7 +198,7 @@ agent-created: true
   UI tree (tolerating deferred/missing fonts) never blocks on a
   correctness-first document/rendering tree (requiring hydrated fonts and full
   composition).
-- **Alternative Layer 4 Output Targets:** Canvas, SVG, and PDF applicators on
+- **Alternative Output Targets:** Canvas, SVG, and PDF applicators on
   top of DOM-free `DocumentNodesMeta` and `CompositionController`.
 - **Paging, Page Layout & Print Support:** pagination, page geometry, and
   print-ready output pipelines.
@@ -206,7 +206,7 @@ agent-created: true
   Runions.
 - **"Super-Proof" & Cross-Stage Composition:** combining multiple proofing
   layouts (`Videoproof`, `Ramp`, `TypeToolsGrid`, `TypeStage`, `MotionStage`)
-  into a single unified proof — scheduled as Layer 4 + Layer 3 work in
+  into a single unified proof — scheduled as host/renderer + Scope Compositor work in
   [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/),
   Stage 5.
 - **Justification Potentials Editor:** editable document-scoped and
@@ -236,5 +236,5 @@ agent-created: true
   DOM-measurement feedback loops, or new implicit sibling-order dependencies
   between `@`-protocol components.
 - **Keep new features model-first:** authoring configuration enters through the
-  Metamodel; derived properties flow forward through Layer 3; rendering stays
-  isolated in Layer 4.
+  Metamodel; derived properties flow forward through Property Derivation (Scope
+  Compositor); rendering stays isolated in Output Surfaces.
