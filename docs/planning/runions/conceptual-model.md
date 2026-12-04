@@ -22,7 +22,7 @@ agent-created: true
 ## 1. Core Thesis: Contract Over Algorithm
 
 A **Runion** (*Run of Text* + *Onion*) is a pluggable decision boundary in
-TypeRoof's Layer 3 (Processed Properties). It defines **what resolved
+TypeRoof's Property Derivation stage (evolving toward the Scope Compositor). It defines **what resolved
 properties must be delivered** for a typographic decision, while leaving
 **how they are obtained** interchangeable.
 
@@ -40,7 +40,7 @@ contract**:
 - `ConstantColumnGutterModel` and `LinearColumnGutterModel` implement a
   nested gutter contract inside the horizontal-layout Runion.
 
-Downstream consumers — other Runions, `CompositionController`, and Layer 4
+Downstream consumers — other Runions, `CompositionController`, and output
 renderers — consume only the delivered properties. They never need to know
 whether a value came from manual input, inheritance, a closed-form solver, or
 a future optimization algorithm.
@@ -69,7 +69,7 @@ categories. It emerges from:
 In `TypeStage`, configuration and execution intentionally live in two
 separate channels:
 
-- **Configuration (Layer 2 → style channel `typeSpecProperties@`):**
+- **Configuration (Metamodel → style channel `typeSpecProperties@`):**
   Runion parameters are authored in Metamodel structs selected via
   `createDynamicModel` (`_AbstractDynamicStructModel`), e.g.
   `HorizontalLayoutAlgorithmModel` or `LeadingAlgorithmModel`. Style
@@ -89,7 +89,7 @@ because manual values may use font-relative units (`em`, `en`, `baseEm`,
 ### 3.2 Per-Scope Dynamic Dependency Resolution
 
 Unlike the Metamodel's static, per-class dependency graph (`createClass`),
-Layer 3 builds a dependency graph **per scope** from the raw values and
+Property Derivation builds a dependency graph **per scope** from the raw values and
 `SyntheticValue`s yielded by that scope's active generators, and evaluates it
 with `topologicalSortKahn` (`LocalScopeProperties.resolveSyntheticProperties`
 in `scope-resolution.mjs`):
@@ -158,7 +158,7 @@ reliable interchangeability as more implementations and cultures are added:
 5. **Target Independence (Non-Goal: Target Branching):**
    - Runions deliver **physical/typographic facts**, not renderer-specific
      output. Translating `pt` geometry or `adjustmentStep` into CSS, Canvas,
-     SVG, or PDF belongs strictly to Layer 4 applicators. Physical medium
+     SVG, or PDF belongs strictly to renderer applicators. Physical medium
      differences (e.g. portal size, DPI) enter as `environment@` inputs, not
      as renderer-target switches inside Runions.
 
@@ -197,7 +197,7 @@ reliable interchangeability as more implementations and cultures are added:
 
 ## Related Documents
 
-- [TypeRoof System Architecture]({{rootPath}}docs/development/architecture/) — Where Layer 3 sits in the Property Delivery Engine.
+- [TypeRoof System Architecture]({{rootPath}}docs/development/architecture/) — Where Property Derivation (Scope Compositor) sits in the Property Delivery Engine.
 - [Architectural Overview — Vision to Software]({{rootPath}}docs/planning/overview/architectural-overview/) — Original Mantra & Runions framing.
-- [Compositor: Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/) — Planned unification of `TypeStage` scope resolution with `MotionStage` `Animanion`.
+- [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/) — Planned unification of `TypeStage` scope resolution with `MotionStage` `Animanion`.
 - [Column Layout Report]({{rootPath}}docs/planning/columns/REPORT/) — Derivation and proofs for `horizontal-layout-runion.mjs`.
