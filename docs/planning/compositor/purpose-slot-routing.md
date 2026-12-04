@@ -7,14 +7,14 @@ eleventyNavigation:
   order: 15
 agent-created: true
 agent-model: google/gemini-4-neon
-date: 2026-11-30
+date: 2026-12-04
 ---
 
 # {{title}}
 
-*Implementation specification for Stage 3 of [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/): typed `PropertyKey<T>` / `PurposeKey<T>` identity, `CascadingMap`-based `purposeChain` lookup, `boundaryMode` (`open` / `sealed`), `PackBindingModel` / `CompositorConfigModel` Metamodel schema, `DEMARCATION_INHERITANCE` integration, and lazy provenance inspection.*
+*Implementation specification for Stage 3 of [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/): typed `PropertyKey<T>` / `PurposeKey<T>` identity, `CascadingMap`-based `slotPurposes` lookup, inbound (`boundary.mode`, `inputMode`) vs. outbound (`propagation: "eigen" | "inherit"`, `exportPurposes`, `withholdPurposes`) separation, unified `Patch` (`SimplePatch` / `CompositePatch`, unifying `StylePatch`), `PatchBindingModel` / `OverlayStackModel` + `ScopeBoundaryModel` Metamodel schema, runtime resolution architecture, `DEMARCATION_INHERITANCE` integration, and lazy provenance inspection.*
 
-> **Status:** Implementation specification (November 2026). Companion to
+> **Status:** Implementation specification (December 2026). Companion to
 > [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/),
 > [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/), and
 > [Compositor: Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/).
@@ -36,15 +36,22 @@ export interface ValueType<T> {
 
 export interface ScopeKeyBase<T> {
     readonly valueType: ValueType<T>;
-    readonly inherit: boolean;                     // PropertyKey: per-property; PurposeKey: always true
     readonly __phantom?: T;                        // compile-time only
 }
+
+export type PropertyPropagation = "inherit" | "eigen";
 
 export interface PropertyKey<T, HasDefault extends boolean = boolean>
     extends ScopeKeyBase<T> {
     readonly kind: "property";
     readonly id: string;                           // canonical serialized id, e.g. "typeroof/font"
     readonly discrete: boolean;
+    // Baseline outbound convention — overridable per scope/actor policy
+    // (inheritancePolicyGen) or per author PropertyRoutingRule.propagation:
+    //   "inherit": passes down to children by default (e.g. font, textColor)
+    //   "eigen":   consumed locally by default — emits TOMBSTONE on
+    //              DEMARCATION_INHERITANCE (e.g. backgroundColor, x, y, rotation)
+    readonly defaultPropagation: PropertyPropagation;
     readonly hasDefault: HasDefault;               // true when defineProperty supplied defaultValue
     readonly defaultValue?: T;
 }
@@ -52,7 +59,8 @@ export interface PropertyKey<T, HasDefault extends boolean = boolean>
 export interface PurposeKey<T> extends ScopeKeyBase<T> {
     readonly kind: "purpose";
     readonly name: string;                         // ANY string: "heading", "ar:heading", "my/accent"
-    readonly inherit: true;                        // purposes always inherit unless tombstoned/sealed
+    // Purposes always propagate downward unless withheld via withholdPurposes / TOMBSTONE
+    // or stopped at a descendant's "sealed" inbound wall.
 }
 
 export type ScopeKey<T = unknown> = PropertyKey<T> | PurposeKey<T>;
@@ -72,16 +80,28 @@ export function purposeKey<T>(valueType: ValueType<T>, name: string): PurposeKey
      (`PurposeKey`) are also distinct keys.
    - Multiple properties share a `ValueType<T>` (`textColor`, `backgroundColor`,
      `strokeColor`, `fillColor` all share `VALUE_COLOR`), so any color property
-     can bind to `purposeKey(VALUE_COLOR, "accent")`, while a `font` slot can
-     **never** hit a color purpose.
-2. **Why `PropertyKey<T>` and `PurposeKey<T>` stay distinct in `kind` while unified as `ScopeKey<T>`:**
+     can bind to `purposeKey(VALUE_COLOR, "accent")` or `purposeKey(VALUE_COLOR, "surface")`,
+     while a `font` slot can **never** hit a color purpose.
+2. **Why `PropertyKey<T>` carries `defaultPropagation` as a baseline, not a hard law:**
+   - In legacy `REGISTERED_PROPERTIES`, hardcoding `inherit: false` and a single
+     global `default` onto each property name forced awkward split names
+     (`stageBackgroundColor` vs. `backgroundColor`) and prevented contexts from
+     treating the same property name differently (`width`/`height`, `backgroundColor`).
+   - Here, `PropertyKey<T>` defines **identity + `ValueType<T>`** plus a
+     zero-config baseline (`defaultPropagation`, optional `defaultValue`).
+     Context-dependent defaults live on the scope producer via
+     `DEMARCATION_FALLBACK` (e.g. `Stage` provides white as a scope-local
+     fallback for `BACKGROUND_COLOR` without inventing `stageBackgroundColor`),
+     and propagation (`"eigen"` vs. `"inherit"`) can be overridden per
+     scope/actor type (`inheritancePolicyGen`) or per author
+     (`PropertyRoutingRuleModel.propagation`).
+3. **Why `PropertyKey<T>` and `PurposeKey<T>` stay distinct in `kind` while unified as `ScopeKey<T>`:**
    - **Distinct `kind`:** `PropertyKey<T>` is a closed, schema-defined
-     rendering/model slot with its own `inherit` policy and `defaultValue`
-     (e.g., `BACKGROUND_COLOR` has `inherit: false` so child boxes don't paint
-     opaque backgrounds). `PurposeKey<T>` is an open, user-defined routing bus
-     with `inherit: true` and **no `defaultValue`** (so a miss advances
-     `purposeChain`, and `applyMode: "export-only"` never clobbers real
-     properties).
+     rendering/model property with a baseline `defaultPropagation` and optional
+     `defaultValue`. `PurposeKey<T>` is an open, user-defined routing bus that
+     always propagates (unless tombstoned/sealed) and has **no `defaultValue`**
+     (so a miss advances `slotPurposes`, and `applyMode: "export-only"` never
+     clobbers real properties).
    - **Unified `ScopeKey<T>` engine:** Below routing, `CascadingMap`, lazy
      `_synthCache`, `SyntheticValue.dependencies`, `DEMARCATION_INHERITANCE`,
      `TOMBSTONE` withholding, and `Scope` read/inspection methods (`get`,
@@ -90,20 +110,20 @@ export function purposeKey<T>(valueType: ValueType<T>, name: string): PurposeKey
      depend directly on `purposeKey(VALUE_POLARITY, "polarity")` or
      `purposeKey(VALUE_METRICS, "host-reference")` without inventing dummy
      `PropertyKey`s.
-3. **Core purposes as a starter list, open to users & plugins:** Core purpose
+4. **Core purposes as a starter list, open to users & plugins:** Core purpose
    names (`"body"`, `"heading"`, `"mono"`, `"foreground"`, `"background"`,
-   `"accent"`, `"polarity"`, `"playback-time"`, `"available-width"`,
-   `"host-reference"`) form a default starter vocabulary; users and plugins can
-   introduce any purpose name freely (optionally tracked in a central registry
-   for UI autocomplete).
-4. **Clean serialization boundary:** Metamodel state (`CompositorConfigModel`,
-   `PackBindingModel`) stores only plain strings (`propertyId`, `valueTypeId`,
+   `"surface"`, `"accent"`, `"polarity"`, `"playback-time"`,
+   `"available-width"`, `"host-reference"`) form a default starter vocabulary;
+   users and plugins can introduce any purpose name freely (optionally tracked
+   in a central registry for UI autocomplete).
+5. **Clean serialization boundary:** Metamodel state (`ScopeBoundaryModel`,
+   `PatchBindingModel`) stores only plain strings (`propertyId`, `valueTypeId`,
    `purposeName`). Runtime resolves `propertyId → PropertyKey` and interns
    `purposeKey(prop.valueType, name)`.
 
 ---
 
-## 2. Lookup Semantics: Composed `CascadingMap` + `purposeChain` First-Hit
+## 2. Lookup Semantics: Composed `CascadingMap` + `slotPurposes` First-Hit
 
 All active overlay layers attached to a scope and its inherited ancestor layers
 compose into **one `CascadingMap`** (author-defined overlay order = layer
@@ -112,57 +132,76 @@ precedence; higher layer wins per `ScopeKey<T>`).
 - **Ordinary inheritable properties** (`languageTag`, `direction`,
   `horizontalLayout`, `leading`, `textCompositionAlgorithm`, `markStyleLinks`)
   inherit directly by `PropertyKey<T>` — no purpose aliases needed.
-- **`slot` resolution (`purposeChain`):** For a `PropertyKey<T>` (or
-  `PurposeInlet`) with `purposeChain: readonly string[]`, walk `purposeChain`
-  in order against the composed `CascadingMap`, looking up
-  `purposeKey(prop.valueType, name)`. **First hit wins.**
-- **Multi-purpose packs work in two ways:**
-  1. One property on a `SimplePack` exports to multiple purposes (e.g., `ar`'s
-     `font` sets `exportAs: ["body", "heading"]`), or
-  2. A `CompositePack` composes separate `SimplePack`s exporting different
-     properties to different purposes (e.g., `[NaskhPack (→ body),
-     KufiPack (→ heading)]`).
+- **`slot` resolution (`slotPurposes`):** For a `PropertyKey<T>` with
+  `inputMode: "slot"` and `slotPurposes: readonly string[]` (or a
+  `PurposePort` with `importPurposes`), walk the purpose list in order
+  against the scope's overlay + inbound layers, looking up
+  `purposeKey(prop.valueType, name)`. **First resolved hit wins.** Per purpose
+  name, the layer walk distinguishes the two absence markers: a declining
+  `SyntheticValue` (`NO_VALUE`) is skipped and the walk continues to lower
+  layers for the *same* purpose; a `TOMBSTONE` (e.g. from `withholdPurposes`)
+  stops the walk for that purpose — lower layers cannot supply it — and the
+  lookup advances to the *next* name in `slotPurposes` (see §5.5, Key Runtime
+  Invariants).
+- **Multi-purpose patches work in two ways:**
+  1. One property on a `SimplePatch` exports to multiple purposes (e.g., `ar`'s
+     `font` sets `exportPurposes: ["body", "heading"]`), or
+  2. A `CompositePatch` composes separate `SimplePatch`es exporting different
+     properties to different purposes (e.g., `[NaskhPatch (→ body),
+     KufiPatch (→ heading)]`).
+- **Distributing `"eigen"` properties (e.g. `backgroundColor`):**
+  Because `BACKGROUND_COLOR` defaults to `defaultPropagation: "eigen"` (spent
+  when painting a box), a `CalloutPatch` attached directly to a box paints that
+  box without leaking to its children, while a `DarkModePatch` can distribute a
+  surface color downward without painting intermediate containers by setting
+  `applyMode: "export-only", exportPurposes: ["surface"]`. Any card/box that
+  wants it binds `BACKGROUND_COLOR ← slot(["surface"])` and still spends
+  `BACKGROUND_COLOR` locally (`propagation: "eigen"`).
 - **Overlays inject only where attached:** Overlays are **not** re-stacked on
   unchanged descendants (no `wholeSubtree` / CSS `!important` mechanism).
   Normal `CascadingMap` inheritance carries them downward without clobbering
   intermediate `TypeSpec` overrides.
   - Because `LanguageTagModel` is styler-owned (flowing *out* to DOM via
     `languageTagGen`, not read back from content), switching language on a
-    document section or mark works simply by attaching `PackRef("ar")` (which
+    document section or mark works simply by attaching `PatchRef("ar")` (which
     sets `LanguageTagModel = ar`, `direction = rtl`, Arabic fonts, and
     `markStyleLinks`).
 
 ---
 
-## 3. Boundaries (`open` / `sealed`) & Universal `local-first` Resolution
+## 3. Orthogonal Axes: Inbound (`boundary.mode`, `inputMode`) vs. Outbound (`propagation: "eigen" | "inherit"`, `exportPurposes`, `withholdPurposes`)
 
-`CompositorConfigModel.boundaryMode` controls **only the inbound wall**
-(parent/host → this scope):
+Routing splits cleanly into **two orthogonal axes** on `ScopeBoundaryModel`
+(`scope.boundary`) so inbound and outbound behaviors compose instead of
+competing (for instance, a card can pull `backgroundColor` via
+`inputMode: "slot"` **and** treat `backgroundColor` as `propagation: "eigen"`
+so children do not inherit it):
 
-- **`"open"`** *(default for `TypeSpec` trees and regular `MotionStage` layers
-  — guarantees zero-config parity)*: unlisted `PropertyKey.inherit === true`
-  properties inherit normally from parent/overlays, **and** explicit `slot`s /
-  `eigen` rules work alongside them.
-- **`"sealed"`** *(default for reusable/packaged Actor boundaries)*: **no**
-  automatic inheritance crosses from the host; **only** explicit `slot` rules
-  and effective `purposeInlets` cross the inbound wall. Outbound flow to the
-  actor's own `open` children is unaffected and controlled uniformly by
-  `DEMARCATION_INHERITANCE`.
+| Axis | Control | Values | Role |
+| :--- | :--- | :--- | :--- |
+| **Whole-scope inbound wall** | `boundary.mode` | `"open"` \| `"sealed"` | Sits strictly **between this scope (`ownLayer` from `ownProperties` + own `overlays`) and `parent`**. `"open"` (default) lets parent inheritance cross; `"sealed"` (reusable actors / layers) blocks parent inheritance except explicit `slot`s and effective `purposePorts`. |
+| **Per-property inbound** | `boundary.propertyRules[k].inputMode` | `empty` \| `"slot"` \| `"local-only"` | Sits **between `ownLayer` and `overlays`**. `empty`: follow `boundary.mode` · `"slot"`: local-first, then walk `slotPurposes` across `[overlays, parentOutbound]` · `"local-only"`: ignore both overlays and parent (`local → fallback → default`, like CSS `initial`). |
+| **Per-property outbound** | `boundary.propertyRules[k].propagation` | `empty` \| `"eigen"` \| `"inherit"` | `empty`: follow scope policy (`inheritancePolicyGen`) / `PropertyKey.defaultPropagation` · **`"eigen"`**: **consume here, do not pass `PropertyKey` to children** (emits `TOMBSTONE` on `DEMARCATION_INHERITANCE`) · `"inherit"`: pass settled `PropertyKey` down (can override a default `"eigen"` key). |
+| **Purpose outbound** | `boundary.propertyRules[k].exportPurposes` & `boundary.withholdPurposes` | `string[]` / `TypedPurposeRef[]` | `exportPurposes` publishes this scope's settled value under `PurposeKey`(s) via `DEMARCATION_INHERITANCE` (works even when `propagation === "eigen"`). `withholdPurposes` emits `TOMBSTONE` on `PurposeKey`(s). |
 
 ### Universal `local-first` Precedence
 
 Consistent with TypeRoof's `OrEmpty` fields and CSS intuition, a local value
-always wins over inherited/slotted values; clearing the field (`OrEmpty` →
-empty) frees it back up to its slot or inheritance:
+always wins over overlays, slots, and inherited values; clearing the field
+(`OrEmpty` → empty) frees it back up to its overlay, slot, or inheritance:
 
-| Effective Input Mode | Resolution Order |
+| Effective Inbound Mode | Resolution Order on Scope `S` |
 | :--- | :--- |
-| **`slot`** (explicit in `open` or `sealed`) | `1. local value` → `2. purposeChain match on composed CascadingMap` → `3. DEMARCATION_FALLBACK` → `4. PropertyKey.defaultValue` |
-| **`eigen`** (explicit in `open`, or unlisted in `sealed`) | `1. local value` → `2. DEMARCATION_FALLBACK` → `3. PropertyKey.defaultValue` |
-| **Unlisted in `open`** | `1. local value` → `2. normal CascadingMap inheritance (only if PropertyKey.inherit)` → `3. DEMARCATION_FALLBACK` → `4. PropertyKey.defaultValue` |
+| **`slot`** (explicit in `open` or `sealed`) | `1. local value` → `2. slotPurposes match on [S.overlays, parentOutbound]` → `3. DEMARCATION_FALLBACK` → `4. PropertyKey.defaultValue` |
+| **`local-only`** (explicit in `open` or `sealed`) | `1. local value` → `2. DEMARCATION_FALLBACK` → `3. PropertyKey.defaultValue` *(blocks both `S.overlays` and `parentOutbound`)* |
+| **Unlisted in `open`** | `1. local value` → `2. [S.overlays, parentOutbound]` *(parent `"eigen"` keys are already tombstoned in `parentOutbound`)* → `3. DEMARCATION_FALLBACK` → `4. PropertyKey.defaultValue` |
+| **Unlisted in `sealed`** | `1. local value` → `2. S.overlays` *(stops at the `sealed` wall — never reads `parentOutbound`)* → `3. DEMARCATION_FALLBACK` → `4. PropertyKey.defaultValue` |
 
 *(Standalone actor previews supply host context via the library/preview host
-scope so authors test live slot binding directly.)*
+scope so authors test live slot binding directly. Because both `ownLayer`
+(from `ownProperties`) and `S.overlays` sit inside the `sealed` wall, a
+reusable actor's `ownProperties` and attached overlays apply cleanly to the
+actor itself while remaining insulated from the host stage.)*
 
 ---
 
@@ -170,190 +209,276 @@ scope so authors test live slot binding directly.)*
 
 ### Design Rules
 
-- **Non-destructive toggling:** Toggling `inputMode`, `applyMode`, `blocked`,
-  or `boundaryMode` **never clears** `purposeChain`, `exportAs`,
-  `hostPurposeChain`, or `purposeInlets`. Inactive lists are preserved in state
-  (dimmed in UI, ignored at runtime) so authors can A/B toggle without losing
-  configuration.
-- **`SimplePack` stays pure domain properties:** Export routing lives in **one
-  place only** — on `PackBindingModel` (reused identically for both
-  `CompositorConfigModel.overlays` and `CompositePack` items).
-- **Key validation & lax `PackRef` links:** Keys in `propertyRules` and
+- **One `Patch` concept (`StylePatch` and overlay Patches merged) and `Actor` as the portable unit:**
+  There is only **one** sparse-property concept — **`Patch`** (`SimplePatch` /
+  `CompositePatch`, evolving directly from `SimpleStylePatchModel` /
+  `CompositeStylePatchModel` in `lib/js/components/type-spec/models.mjs`, stored
+  in one central `PatchesMapModel` / `patchesSource`). Patches carry properties
+  and styling only; the portable visual/structural unit is already the
+  **`Actor`** (which includes container **`Layer`**s — `LayerActorModel` is
+  itself an `_BaseActorModel`).
+- **Split value sources (`ownProperties` + `overlays`) from scope routing (`boundary: ScopeBoundaryModel`):**
+  Every scope-bearing model (`TypeSpec`, `Layer`, `Actor`) carries
+  `overlays: OverlayStackModel` alongside its `ownProperties` (or flat property
+  mixins) as **value sources**, plus a dedicated `boundary: ScopeBoundaryModel`
+  (`mode`, `purposePorts`, `propertyRules`, `withholdPurposes`) owning **what
+  crosses in and out of the scope**. Separating them matches the temporal
+  lifecycle too: `KeyMoment`s on a `Layer` or `Actor` can carry `ownProperties`
+  (and optional per-KeyMoment `overlays`), while `boundary` stays strictly on
+  the Scope itself (backing Section 7.1's Cold Routing Fast Path).
+- **Non-destructive toggling:** Toggling `inputMode`, `propagation`,
+  `applyMode`, `defaultApplyMode`, `blocked`, or `boundary.mode` **never
+  clears** `slotPurposes`, `exportPurposes`, `importPurposes`, or
+  `purposePorts`. Inactive lists are preserved in state (dimmed in UI, ignored
+  at runtime) so authors can A/B toggle without losing configuration.
+- **Same-struct invariant (`ownProperties` ≡ overlay `SimplePatch`) & two attachment positions:** A scope's
+  `ownProperties` is strictly a single fixed **`SimplePatch`** (never a
+  `CompositePatch` — patch composition belongs in `overlays` so `ownLayer`
+  stays a single layer and Wall A has one unambiguous position), and it is the **exact same
+  Domain Patch Metamodel struct** as the `SimplePatch` inside any overlay
+  `PatchBinding` or inline `markStyleLinks` / `intentStyleLinks` /
+  `inlineNodesStyleLinks` entry (same fields, `CoherenceFunction`s,
+  `ForeignKey`/`ValueLink`s, property generators, and UI panels — e.g.
+  `TypographyPatch`, `LayerContainerPatch`, `SVGStylePatch`, or a plugin
+  Patch). `Patch` itself is neutral; **attachment position** decides whether it
+  applies *before* or *after* a scope's own overrides:
+  - **On `S` via `S.overlays` (*before* `S.ownProperties`):** `ownProperties`
+    compiles to cascade level 1 (`ownLayer`, always local-first) and
+    `PatchBinding`s compile to cascade level 2 (`overlayLayers[]`, below
+    `ownLayer` and above the `sealed` wall — see §5.2), supplying
+    context/defaults under `S`'s explicit overrides.
+  - **On an inline StyleLink (`markStyleLinks` / `intentStyleLinks` /
+    `inlineNodesStyleLinks`, *after* `S` settles):** The StyleLink model stays
+    a lightweight link (no `ownProperties` field — or an empty struct if a
+    Metamodel scope ever needs zero own fields) and evaluates as a derived
+    child `Scope` over `parent = S` with `ownEntries = EMPTY_MAP` and the
+    linked `Patch` in `overlays`. Thus the `Patch` overrides `S`'s settled
+    values while leaving `S` untouched, and `em` units resolve against `S`'s
+    settled `fontSize` (`CONTAINING_FONT_SIZE`).
+  (`TypeSpecModel` shares the same flat property mixins as `TypographyPatch`
+  while keeping its existing serialized field paths during Stage 3.)
+- **`SimplePatch` stays pure domain properties & generic Patches adapt at the binding:**
+  Export routing lives in **one place only** — on `PatchBindingModel` (reused
+  identically for both scope `overlays` and `CompositePatch.items`). With
+  `PatchBindingModel.defaultApplyMode` (`"direct"` | `"ignore"`), a consumer
+  can either apply a linked central Patch directly (`"direct"`, the default for
+  Language/Typography Patches) or cherry-pick specific properties via
+  `defaultApplyMode: "ignore"` + `exportRules` (e.g. borrowing only `textColor`
+  from a central theme Patch as `color:"accent"` for a badge's `strokeColor`
+  without letting 11 unrelated theme properties bleed in).
+- **Key validation & lax `PatchRef` links:** Keys in `propertyRules` and
   `exportRules` validate strictly against registered `PropertyKey`s via
   `validateKeyFn` so typos or missing plugins fail early *(relaxable later if
-  missing-plugin tolerance is desired)*. By contrast, `PackRef.packKey` uses a
-  plain `StringModel` resolved against `packsSource` at runtime (matching
+  missing-plugin tolerance is desired)*. By contrast, `PatchRef.patchKey` uses
+  a plain `StringModel` resolved against `patchesSource` at runtime (matching
   `stylePatchLinkModelMixin` and `CompositeStylePatchModel` in
   `lib/js/components/type-spec/models.mjs`):
-  1. `PacksMapModel` **is** `packsSource` and cannot take itself as an
-     `InternalizedDependency("packsSource")` during `metamorphose`, so
-     `CompositePack → PackRef` already requires plain string keys; using one
-     shared `PackRef` model keeps `OverlaySourceModel` and `PackBindingModel`
+  1. `PatchesMapModel` **is** `patchesSource` and cannot take itself as an
+     `InternalizedDependency("patchesSource")` during `metamorphose`, so
+     `CompositePatch → PatchRef` already requires plain string keys; using one
+     shared `PatchRef` model keeps `OverlaySourceModel` and `PatchBindingModel`
      identical everywhere.
-  2. Avoiding an `InternalizedDependency("packsSource")` on actors preserves
-     full structural sharing on the Actor/TypeSpec tree when a Pack is edited
-     (instead of forcing `metamorphose` to rebuild the whole tree on every pack
-     tweak), and lets authors rename/restructure Packs or paste Actors across
-     documents without crashing deserialization.
+  2. Avoiding an `InternalizedDependency("patchesSource")` on actors preserves
+     full structural sharing on the Actor/TypeSpec tree when a Patch is edited
+     (instead of forcing `metamorphose` to rebuild the whole tree on every
+     patch tweak), and lets authors rename/restructure Patches or paste Actors
+     across documents without crashing deserialization.
   3. Missing targets are surfaced explicitly at read time (Provenance Inspector
      / UI diagnostic badge) and checked by Stage 0 preset validation tests.
-- **Auto-discovered `purposeInlets` internalized via two-level `WeakMap`:**
+- **Auto-discovered `purposePorts` internalized via two-level `WeakMap`:**
   Nested composite actors do **not** require intermediate `open` layers to
-  re-declare slots, and `compositorConfig.purposeInlets` stores **only explicit
-  author overrides/blocks**. Because `PackRef` resolves against `packsSource` by
-  string key (so editing a referenced Pack leaves referencing `Actor` and
-  `CompositePack` identities structurally shared), effective inlets and pack
-  exports are cached with `packsSource` as the outer key:
-  - `WeakMap<ImmutableSimplePackState, ReadonlySet<PropertyKey>>` (pure, never
-    stale across `packsSource` edits),
-  - `WeakMap<ImmutablePacksMapState, WeakMap<ImmutablePackState, ExportedPurposes>>`,
-  - `WeakMap<ImmutablePacksMapState, WeakMap<ImmutableActorState, EffectiveInlets>>`
-    (bottom-up on immutable states: subtracts local `propagateAs` and
-    overlay/pack exports at each node, merges explicit overrides/blocks, and
-    keeps O(edited spine) reuse while `packsSource` is unchanged; old
-    `packsSource` snapshots GC automatically).
+  re-declare slots, and `boundary.purposePorts` stores **only explicit
+  author overrides/blocks**. Because `PatchRef` resolves against
+  `patchesSource` by string key (so editing a referenced Patch leaves
+  referencing `Actor` and `CompositePatch` identities structurally shared),
+  effective ports and patch exports are cached with `patchesSource` as the
+  outer key:
+  - `WeakMap<ImmutableSimplePatchState, ReadonlySet<PropertyKey>>` (pure, never
+    stale across `patchesSource` edits),
+  - `WeakMap<ImmutablePatchesMapState, WeakMap<ImmutablePatchState, ExportedPurposes>>`,
+  - `WeakMap<ImmutablePatchesMapState, WeakMap<ImmutableActorState, EffectivePorts>>`
+    (bottom-up on immutable states: subtracts local `exportPurposes` and
+    overlay/patch exports at each node, merges explicit overrides/blocks, and
+    keeps O(edited spine) reuse while `patchesSource` is unchanged; old
+    `patchesSource` snapshots GC automatically).
 
 ### Metamodel Definitions
 
 ```js
+// NEW helpers proposed for Stage 3 (not yet in lib/):
+//   validateRegisteredPropertyId(key) -> [boolean, string | null]
+//       validateKeyFn for _AbstractOrderedMapModel (signature per
+//       lib/js/metamodel/ordered-map-model.ts); accepts only registered PropertyKey ids.
+//   dedupeListByKey(list, keyFn)
+//       CoherenceFunction helper removing later duplicates (first occurrence wins),
+//       generalizing the inline seen-Set dedupe in
+//       lib/js/components/type-spec/text-composition-models.mjs.
+
 /**
- * Controls whether a bound Pack writes to PropertyKey<T>, publishes typed
+ * Controls whether a bound Patch writes to PropertyKey<T>, publishes typed
  * PurposeKey(s), or both.
- *   'direct'      — apply to PropertyKey<T> only (exportAs preserved, inactive)
- *   'export-only' — publish PurposeKey(s) in exportAs; do not touch PropertyKey<T>
- *   'both'        — apply to PropertyKey<T> AND publish exportAs PurposeKey(s)
+ *   'direct'      — apply to PropertyKey<T> only (exportPurposes preserved, inactive)
+ *   'export-only' — publish PurposeKey(s) in exportPurposes; do not touch PropertyKey<T>
+ *   'both'        — apply to PropertyKey<T> AND publish exportPurposes PurposeKey(s)
  */
-export const PackApplyModeModel = _AbstractEnumModel.createClass(
-        "PackApplyModeModel",
+export const PatchApplyModeModel = _AbstractEnumModel.createClass(
+        "PatchApplyModeModel",
         ["direct", "export-only", "both"],
+        "direct",
+    ),
+    /**
+     * Fallback mode for Patch properties absent from PatchBindingModel.exportRules:
+     *   'direct' — apply unlisted properties directly to PropertyKey<T> (default)
+     *   'ignore' — drop unlisted properties; only explicit exportRules enter the layer
+     *              (opt-in cherry-picking from a generic central Patch)
+     */
+    PatchDefaultApplyModeModel = _AbstractEnumModel.createClass(
+        "PatchDefaultApplyModeModel",
+        ["direct", "ignore"],
         "direct",
     ),
     PurposeNameListModel = _AbstractListModel.createClass(
         "PurposeNameListModel",
         StringModel,
     ),
-    PackExportRuleModel = _AbstractStructModel.createClass(
-        "PackExportRuleModel",
-        // How this property from the bound Pack enters the overlay layer.
-        ["applyMode", PackApplyModeModel],
+    PatchExportRuleModel = _AbstractStructModel.createClass(
+        "PatchExportRuleModel",
+        // How this property from the bound Patch enters the overlay layer.
+        ["applyMode", PatchApplyModeModel],
         // Purpose names published under (prop.valueType, name) when applyMode !== 'direct'.
-        ["exportAs", PurposeNameListModel],
+        ["exportPurposes", PurposeNameListModel],
     ),
     // Keyed strictly by registered PropertyKey.id.
     // (NOTE: relaxing validateKeyFn could be an option later if lax missing-plugin tolerance is desired.)
-    // Properties absent from exportRules default to { applyMode: 'direct', exportAs: [] }.
-    PackExportRulesMapModel = _AbstractOrderedMapModel.createClass(
-        "PackExportRulesMapModel",
-        PackExportRuleModel,
+    // Properties absent from exportRules follow PatchBindingModel.defaultApplyMode ('direct' | 'ignore').
+    PatchExportRulesMapModel = _AbstractOrderedMapModel.createClass(
+        "PatchExportRulesMapModel",
+        PatchExportRuleModel,
         { validateKeyFn: validateRegisteredPropertyId },
     );
 
 /**
- * PackModel uses createDynamicModel with staticTypes = null (availablePackTypes
+ * PatchModel uses createDynamicModel with staticTypes = null (availablePatchTypes
  * injected via InternalizedDependency — same pattern as AxesMathItemModel in
  * lib/js/components/axes-math-models.mjs and dynamic-types-pattern.mjs).
- * Defining PackModel and PacksMapModel first avoids module-load circularity when
- * CompositePackModel contains OverlayStackModel → InlinePack → PackModel, and lets
- * Stage 4 register plugin Pack types into availablePackTypes dynamically.
+ * Unifies legacy StylePatchModel / StylePatchesMapModel with overlay Patches.
+ * Defining PatchModel and PatchesMapModel first avoids module-load circularity
+ * when CompositePatchModel contains OverlayStackModel → InlinePatch → PatchModel,
+ * and lets Stage 4 register plugin Patch types into availablePatchTypes dynamically.
  * (Stage 4 replaces the static moreDependencies list with the host-registry dependency.)
  */
-export const { PackModel, createPack, deserializePackModel } = createDynamicModel(
-        "Pack",
+export const { PatchModel, createPatch, deserializePatchModel } = createDynamicModel(
+        "Patch",
         null,
         [],
         ["font", "installedFonts"],
     ),
-    PacksMapModel = _AbstractOrderedMapModel.createClass(
-        "PacksMapModel",
-        PackModel,
+    PatchesMapModel = _AbstractOrderedMapModel.createClass(
+        "PatchesMapModel",
+        PatchModel,
     );
 
 /**
- * Overlay / CompositePack source variants (only two kinds):
- *   1. PackRef:    reference to a named Pack in packsSource via plain StringModel
- *                  (no InternalizedDependency("packsSource"): PacksMapModel cannot
- *                  depend on itself, and avoiding packsSource on actors preserves
- *                  structural sharing when Packs are edited — matching
- *                  stylePatchLinkModelMixin & CompositeStylePatchModel in
- *                  lib/js/components/type-spec/models.mjs). Resolved at runtime
- *                  against packsSource with a visited-keys Set to skip A → B → A
- *                  cycles (matching CompositeStylePatch in
- *                  lib/js/components/layouts/type-stage/live-properties.typeroof.jsx);
- *                  missing targets are tolerated at runtime and flagged in the
- *                  Provenance Inspector / UI.
- *   2. InlinePack: anonymous inline Domain Pack (e.g. on a Layer or KeyMoment)
+ * Overlay / CompositePatch source variants (only two kinds):
+ *   1. PatchRef:    reference to a named Patch in patchesSource via plain StringModel
+ *                   (no InternalizedDependency("patchesSource"): PatchesMapModel cannot
+ *                   depend on itself, and avoiding patchesSource on actors preserves
+ *                   structural sharing when Patches are edited — matching
+ *                   stylePatchLinkModelMixin & CompositeStylePatchModel in
+ *                   lib/js/components/type-spec/models.mjs). Resolved at runtime
+ *                   against patchesSource with a visited-keys Set to skip A → B → A
+ *                   cycles (matching CompositeStylePatch in
+ *                   lib/js/components/layouts/type-stage/live-properties.typeroof.jsx);
+ *                   missing targets are tolerated at runtime and flagged in the
+ *                   Provenance Inspector / UI.
+ *   2. InlinePatch: anonymous inline Domain Patch (e.g. on a Layer or KeyMoment)
  */
-const PackRefOverlaySourceModel = _AbstractStructModel.createClass(
-        "PackRefOverlaySourceModel",
-        ["packKey", StringModel],
+const PatchRefOverlaySourceModel = _AbstractStructModel.createClass(
+        "PatchRefOverlaySourceModel",
+        ["patchKey", StringModel],
     ),
-    InlinePackOverlaySourceModel = _AbstractStructModel.createClass(
-        "InlinePackOverlaySourceModel",
-        ["pack", PackModel], // Dynamic struct from availablePackTypes (SimplePack | CompositePack)
+    InlinePatchOverlaySourceModel = _AbstractStructModel.createClass(
+        "InlinePatchOverlaySourceModel",
+        ["patch", PatchModel], // Dynamic struct from availablePatchTypes (SimplePatch | CompositePatch)
     );
 
 export const { OverlaySourceModel } = createDynamicModel(
         "OverlaySource",
         [
-            ["PackRef", "Pack Reference", PackRefOverlaySourceModel],
-            ["InlinePack", "Inline Pack", InlinePackOverlaySourceModel],
+            ["PatchRef", "Patch Reference", PatchRefOverlaySourceModel],
+            ["InlinePatch", "Inline Patch", InlinePatchOverlaySourceModel],
         ],
         [],
-        // Forward dependencies needed by InlinePack through DynamicOverlaySourceModel
+        // Forward dependencies needed by InlinePatch through DynamicOverlaySourceModel
         // until Stage 4 replaces manual dynamic-struct dependency lists with a host registry.
-        ["availablePackTypes", "font", "installedFonts"],
+        ["availablePatchTypes", "font", "installedFonts"],
     );
 
 /**
- * Shared binding struct reused by BOTH CompositorConfigModel.overlays
- * and CompositePack.items — both ordered highest-precedence first
+ * Shared binding struct reused by BOTH scope `overlays` (OverlayStackModel)
+ * and CompositePatch.items — both ordered highest-precedence first
  * (matching CascadingMap).
  */
-export const PackBindingModel = _AbstractStructModel.createClass(
-        "PackBindingModel",
+export const PatchBindingModel = _AbstractStructModel.createClass(
+        "PatchBindingModel",
         // Human-readable label shown in overlay stack UI & Provenance Inspector.
         ["label", StringOrEmptyModel],
         // Non-destructive toggle for A/B comparison & QA passes.
         ["enabled", BooleanDefaultTrueModel],
-        // Concrete pack source (PackRef | InlinePack).
+        // Concrete patch source (PatchRef | InlinePatch).
         ["source", OverlaySourceModel],
-        // Single home for pack export routing; SimplePack stays pure domain properties.
-        // (NOTE: binding-level default applyMode is intentionally omitted for now —
-        // properties absent from exportRules default to 'direct'. Revisit if binding
-        // an entire Pack purely as 'export-only' without listing properties is needed.)
-        ["exportRules", PackExportRulesMapModel],
+        // How properties NOT listed in exportRules behave:
+        //   'direct' (default) — pass through directly (zero-config for Language/Typography Patches)
+        //   'ignore'           — cherry-pick only properties listed in exportRules
+        ["defaultApplyMode", PatchDefaultApplyModeModel],
+        // Single home for patch export routing; SimplePatch stays pure domain properties.
+        ["exportRules", PatchExportRulesMapModel],
     ),
     OverlayStackModel = _AbstractListModel.createClass(
         "OverlayStackModel",
-        PackBindingModel,
+        PatchBindingModel,
     ),
-    // CompositePackModel is registered into availablePackTypes alongside SimplePack
-    // models (TypographyPackModel, etc.) after OverlayStackModel is defined.
-    CompositePackModel = _AbstractStructModel.createClass(
-        "CompositePackModel",
+    // CompositePatchModel is registered into availablePatchTypes alongside SimplePatch
+    // models (TypographyPatchModel, etc.) after OverlayStackModel is defined.
+    CompositePatchModel = _AbstractStructModel.createClass(
+        "CompositePatchModel",
         ["items", OverlayStackModel],
     );
 
 /**
- * Per-property input & outbound propagation rule on a scope.
+ * Per-property inbound & outbound routing rule on a scope.
  */
 export const PropertyInputModeModel = _AbstractEnumModel.createClass(
         "PropertyInputModeModel",
-        ["eigen", "slot"],
-        "eigen",
+        ["slot", "local-only"],
+        "slot",
     ),
     PropertyInputModeOrEmptyModel =
         _AbstractSimpleOrEmptyModel.createClass(PropertyInputModeModel),
+    PropertyPropagationModel = _AbstractEnumModel.createClass(
+        "PropertyPropagationModel",
+        // 'eigen':   consume on this scope; do not pass PropertyKey to children (TOMBSTONE)
+        // 'inherit': pass settled PropertyKey to children (can override defaultPropagation: 'eigen')
+        ["eigen", "inherit"],
+        "eigen",
+    ),
+    PropertyPropagationOrEmptyModel =
+        _AbstractSimpleOrEmptyModel.createClass(PropertyPropagationModel),
     PropertyRoutingRuleModel = _AbstractStructModel.createClass(
         "PropertyRoutingRuleModel",
-        // empty   → follow scope's boundaryMode ('open' → inherit, 'sealed' → eigen)
-        // 'eigen' → block inheritance & overlays; local → fallback → default
-        // 'slot'  → local-first, then walk purposeChain on (prop.valueType, name)
+        // empty        → follow scope's boundary.mode ('open' → overlays + parent, 'sealed' → overlays only)
+        // 'slot'       → local-first, then walk slotPurposes on (prop.valueType, name)
+        // 'local-only' → ignore overlays & parent; local → fallback → default
         ["inputMode", PropertyInputModeOrEmptyModel],
         // Consulted when inputMode === 'slot'; preserved (not cleared) when toggled off.
-        ["purposeChain", PurposeNameListModel],
-        // Re-exports this scope's settled value to descendants via DEMARCATION_INHERITANCE.
-        ["propagateAs", PurposeNameListModel],
+        ["slotPurposes", PurposeNameListModel],
+        // empty     → follow scope policy (inheritancePolicyGen) / PropertyKey.defaultPropagation
+        // 'eigen'   → consume here; do not propagate PropertyKey to children
+        // 'inherit' → propagate settled PropertyKey to children
+        ["propagation", PropertyPropagationOrEmptyModel],
+        // Re-exports this scope's settled value to descendants as PurposeKey(s)
+        // via DEMARCATION_INHERITANCE (works even when propagation === 'eigen').
+        ["exportPurposes", PurposeNameListModel],
         // Opt-in partial merge for SubScope<T>; empty / false = inherit as a unit.
         ["partialOverride", BooleanOrEmptyModel],
     ),
@@ -383,138 +508,360 @@ export const TypedPurposeRefModel = _AbstractStructModel.createClass(
     );
 
 /**
- * Explicit author override or block for a typed purpose crossing a 'sealed' wall.
+ * Explicit author override or block for a typed purpose port crossing a 'sealed' wall.
  * Auto-discovered unbound child slots are NOT stored here — they are computed
- * lazily on read via WeakMap<ImmutablePacksMapState, WeakMap<ImmutableActorState, EffectiveInlets>>
- * (with pack exports cached in WeakMap<ImmutablePacksMapState, WeakMap<ImmutablePackState, ExportedPurposes>>
- * and pure SimplePack keys in WeakMap<ImmutableSimplePackState, ReadonlySet<PropertyKey>>)
+ * lazily on read via WeakMap<ImmutablePatchesMapState, WeakMap<ImmutableActorState, EffectivePorts>>
+ * (with patch exports cached in WeakMap<ImmutablePatchesMapState, WeakMap<ImmutablePatchState, ExportedPurposes>>
+ * and pure SimplePatch keys in WeakMap<ImmutableSimplePatchState, ReadonlySet<PropertyKey>>)
  * and merged with these explicit entries.
  */
-export const PurposeInletModel = _AbstractStructModel.createClass(
-        "PurposeInletModel",
+export const PurposePortModel = _AbstractStructModel.createClass(
+        "PurposePortModel",
         ["valueTypeId", StringModel],
         ["localPurposeName", StringModel],
-        // Explicitly seals off an auto-discovered child slot; hostPurposeChain preserved.
+        // Explicitly seals off an auto-discovered child slot; importPurposes preserved.
         ["blocked", BooleanModel],
-        // Host purposes consulted when blocked === false (e.g. ["display", "heading", "body"]).
-        ["hostPurposeChain", PurposeNameListModel],
+        // Outer/parent purposes consulted when blocked === false (e.g. ["display", "heading", "body"]).
+        ["importPurposes", PurposeNameListModel],
     ),
-    PurposeInletsListModel = _AbstractListModel.createClass(
-        "PurposeInletsListModel",
-        PurposeInletModel,
+    PurposePortsListModel = _AbstractListModel.createClass(
+        "PurposePortsListModel",
+        PurposePortModel,
     );
 
 export const BoundaryModeModel = _AbstractEnumModel.createClass(
         "BoundaryModeModel",
         // 'open':   normal inheritance + slots (default; zero-config parity)
-        // 'sealed': no automatic inheritance; explicit slots & effective purposeInlets only
+        // 'sealed': blocks parent inheritance; own overlays, explicit slots & effective purposePorts apply
         ["open", "sealed"],
         "open",
     ),
     /**
-     * Serializable routing & overlay configuration on a scope.
+     * Serializable inbound & outbound routing boundary on a scope (`scope.boundary`).
+     * Kept separate from `overlays: OverlayStackModel` (value sources, which may also
+     * appear on KeyMoments) so boundary routing stays strictly on the Scope itself.
      * Empty default state = zero-config parity.
      */
-    CompositorConfigModel = _AbstractStructModel.createClass(
-        "CompositorConfigModel",
-        ["boundaryMode", BoundaryModeModel],
-        ["overlays", OverlayStackModel],
+    ScopeBoundaryModel = _AbstractStructModel.createClass(
+        "ScopeBoundaryModel",
+        ["mode", BoundaryModeModel],
         ["propertyRules", PropertyRoutingRulesMapModel],
-        ["purposeInlets", PurposeInletsListModel],
+        ["purposePorts", PurposePortsListModel],
         ["withholdPurposes", WithholdPurposesListModel],
-        // Deduplicate purposeInlets on (valueTypeId, localPurposeName) and
+        // Deduplicate purposePorts on (valueTypeId, localPurposeName) and
         // withholdPurposes on (valueTypeId, purposeName).
         CoherenceFunction.create(
-            ["purposeInlets", "withholdPurposes"],
-            function dedupeTypedPurposeLists({ purposeInlets, withholdPurposes }) {
-                dedupeListByKey(purposeInlets, (item) =>
+            ["purposePorts", "withholdPurposes"],
+            function dedupeTypedPurposeLists({ purposePorts, withholdPurposes }) {
+                dedupeListByKey(purposePorts, (item) =>
                     `${item.get("valueTypeId").value}\0${item.get("localPurposeName").value}`);
                 dedupeListByKey(withholdPurposes, (item) =>
                     `${item.get("valueTypeId").value}\0${item.get("purposeName").value}`);
             },
         ),
     );
+
+// Reusable mixin attaching both value overlays and routing boundary to any scope model
+// (TypeSpecModel, Layer, Actor). KeyMoments only attach `ownProperties` (+ optional `overlays`).
+export const scopeCompositorMixin = [
+    ["overlays", OverlayStackModel],
+    ["boundary", ScopeBoundaryModel],
+];
 ```
 
-### Nested Sealed Actor Example (`WeakMap` Auto-Inlets)
+### Nested Sealed Actor Example (`WeakMap` Auto-Ports)
 
 ```
 Host Stage (exports: font:body = Garamond, font:heading = DisplaySans, color:accent = Red)
-  └─ Composite Actor Root [boundaryMode: "sealed"]
-       propertyRules: typeroof/font ← slot(["body"])           // inherited by all open children
-       auto-inlets (WeakMap):
+  └─ Composite Actor / Layer Root [boundary.mode: "sealed"]
+       ownProperties (ownLayer): typeroof/lineHeight = 1.2     // local-first, inside the sealed wall
+       boundary.propertyRules:   typeroof/font ← slot(["body"]) // inherited by all open children
+       auto-ports (WeakMap):
          font:heading ← ["heading"]                            // auto-discovered from Title
          color:accent ← ["accent"]                             // auto-discovered from Badge
-       (author can override hostPurposeChain or set blocked: true in purposeInlets)
-       └─ Intermediate Layer [boundaryMode: "open"]            // zero routing config needed
+       (author can override importPurposes or set blocked: true in boundary.purposePorts)
+       └─ Intermediate Layer [boundary.mode: "open"]           // zero routing config needed
             ├─ BodyText [open]                                 // zero config; inherits Garamond
             ├─ Title [open]: typeroof/font ← slot(["heading"]) // → DisplaySans
-            └─ Badge [open]: typeroof/bgColor ← slot(["accent"]) // → Red
+            └─ Badge [open]: typeroof/backgroundColor
+                   inputMode: "slot", slotPurposes: ["accent"] // → Red
+                   propagation: "eigen"                        // spent on Badge (children transparent)
 ```
 
 ---
 
-## 5. `DEMARCATION_INHERITANCE` & `TOMBSTONE` Unification
+## 5. Runtime Resolution Architecture
 
-Outbound projection (`getInheritableProperties()`) handles both built-in Runion
-policies and author `CompositorConfig` through the exact same
+This section specifies **where** purpose/slot routing lives and **how** a
+`Scope` constructs its layers, resolves `get()` / `peek()` / `explain()`, and
+projects outbound values to children.
+
+### 5.1 Module Boundaries (`lib/js/compositor/` vs. Metamodel Bridge)
+
+To keep the Compositor headless and standalone-capable (matching
+`lib/js/metamodel/`), the runtime engine consumes plain immutable TypeScript
+descriptors rather than Metamodel model classes:
+
+| Module | Responsibility |
+| :--- | :--- |
+| `lib/js/compositor/keys.ts` | `ValueType<T>`, `PropertyKey<T>`, `PurposeKey<T>`, `ScopeKey<T>`, `defineProperty`, `purposeKey` interning, `NO_VALUE`, `TOMBSTONE`, demarcations. |
+| `lib/js/compositor/cascading-map.ts` | Typed, labeled `CascadingMap<K, V>` with direct $O(\text{layers})$ walk on `get`/`has` (no eager `_indexCache`) and layer provenance metadata (`label`, `kind`). |
+| `lib/js/compositor/routing.ts` | Plain runtime interfaces (`RuntimeScopeBoundary`, `CompiledOverlayLayer`, `EffectivePort`), `compilePatchBinding` (flattening `SimplePatch` / `CompositePatch` with `defaultApplyMode`, `exportRules`, and cycle guard), and lazy `portLayer` construction for `sealed` scopes. |
+| `lib/js/compositor/scope.ts` | `Scope` implementation: unified `resolveKey` engine backing `get`/`has`/`peek`/`explain`/`declaredKeys`/`materializeAll`, per-scope `_synthCache` + cycle-detection `inProgress` set, lazy `getInheritableProperties()` outbound facade, opt-in read tracking. |
+| `lib/js/compositor/timeline.ts` | Temporal kernel (`getPropertyValue`, hot/cold classification — see [Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/)). |
+| `lib/js/components/compositor/` *(Metamodel bridge)* | Metamodel structs (`OverlayStackModel`, `PatchBindingModel`, `ScopeBoundaryModel`, `PatchesMapModel`), the three `WeakMap` auto-port/export caches keyed by `patchesSource`, and the adapter turning immutable Metamodel state into runtime overlays + `RuntimeScopeBoundary`. |
+
+### 5.2 Layer Stack & Two-Wall Construction inside a `Scope`
+
+When a `Scope` `S` is instantiated with `(ownEntries, fallbacks, overlays, boundary, parentScope?, effectivePorts?)`, it assembles its lookup layers once — **with zero special-casing inside `CascadingMap`**. Notice that **two** inbound boundaries frame `overlayLayers[]`:
+
+```
+  1. ownLayer           — local explicit values & SyntheticValues from S's ownProperties (SimplePatch) or TypeSpec fields
+  ──────────────────────── [ Wall A: per-property boundary.propertyRules[k].inputMode ("slot" | "local-only") ]
+  2. overlayLayers[]    — compiled PatchBindings from S.overlays (same Domain Patch structs), highest-precedence first
+  ──────────────────────── [ Wall B: whole-scope boundary.mode === "sealed" wall ]
+  3. parentOutbound     — parentScope?.getInheritableProperties()
+     • In "open" scopes:   attached directly below overlayLayers[] in S's cascade.
+     • In "sealed" scopes: NOT attached to S's general cascade!
+                           Instead, S builds a lazy `portLayer` (PurposeKey -> lazy parent lookup)
+                           from `effectivePorts` for S's children, and S's own explicit
+                           `inputMode: "slot"` rules read `[...overlayLayers, parentOutbound]`.
+  ════════════════════════ [ Wall C: outbound boundary (propagation: "eigen" | "inherit", exportPurposes, withholdPurposes) ]
+  4. child scopes
+
+Scope-local fallbacks (never inherited):
+  • fallbacks           — DEMARCATION_FALLBACK entries produced by S's own generators
+  • schema default      — PropertyKey.defaultValue (PropertyKey only; never PurposeKey)
+```
+
+Notice what this buys:
+- **Zero-config fast path:** When `overlays` is empty and `boundary` is absent or default (`mode: "open"`, no rules), `S` skips routing tables completely and resolves against `[ownLayer, parentOutbound] → fallbacks → defaultValue`.
+- **Generic central Patches adapt to specific consumers without modifying the Patch:** Because Wall A (`inputMode: "slot"`) sits *between* `ownLayer` and `overlayLayers[]`, a consumer can link a generic central Patch (`PatchRef`) with `defaultApplyMode: "ignore"` + `exportRules` (publishing e.g. `textColor` as `export-only` `color:"accent"`) and bind its own `strokeColor` via `boundary.propertyRules` (`slotPurposes: ["accent"]`) — adapting across property-name discrepancies cleanly at the binding site.
+- **Direct overlays on `"eigen"` properties work naturally:** Because `"eigen"` is enforced outbound at Wall C (`getInheritableProperties()` via `TOMBSTONE`), a `CalloutPatch` attached directly to `S` can set `BACKGROUND_COLOR` on `S`, while `S`'s children never see it.
+- **`ownProperties` and attached `overlays` inside `"sealed"` actors work naturally:** `ownProperties` sits in `ownLayer` (always winning local-first, even under `inputMode: "local-only"`), and `overlayLayers[]` sits directly beneath it inside Wall B (`sealed`) — both apply to the actor and propagate to its `open` children without leaking host properties in.
+
+### 5.3 Compiling `PatchBinding`s into Labeled `CascadingMap` Layers
+
+`compilePatchBinding(binding, resolvePatchByKey, visitedPatchKeys)` produces `CompiledOverlayLayer[]`:
+
+1. If `!binding.enabled`, return `[]`.
+2. Resolve `binding.source`:
+   - **`PatchRef`:** Check `visitedPatchKeys.has(patchKey)` (if cyclic, record diagnostic and return `[]`); look up `patch = resolvePatchByKey(patchKey)` (if missing, record missing-patch diagnostic for `explain()` and return `[]`); add `patchKey` to a copied `visitedPatchKeys` set.
+   - **`InlinePatch`:** Use `binding.source.patch` directly.
+3. Compile the resolved `patch`:
+   - **`SimplePatch`:** Run its property generators to obtain raw entries `Map<PropertyKey, value | SyntheticValue>`, then project each `[propKey, entry]` through `binding.exportRules` + `binding.defaultApplyMode`:
+     - rule absent & `defaultApplyMode === "direct"` → emit `[propKey, entry]`
+     - rule absent & `defaultApplyMode === "ignore"` → omit `propKey` (opt-in cherry-picking)
+     - rule present with `applyMode === "direct"` → emit `[propKey, entry]`
+     - rule present with `applyMode === "export-only"` → emit `[purposeKey(propKey.valueType, name), entry]` for each `name` in `rule.exportPurposes` (omit `propKey`)
+     - rule present with `applyMode === "both"` → emit both `[propKey, entry]` and `[purposeKey(propKey.valueType, name), entry]` for each `name` in `rule.exportPurposes`
+     Return `[labeledLayer(binding.label || patch.name, projectedMap)]`.
+   - **`CompositePatch`:** Recursively compile `patch.items` in order (highest-precedence first) into a flat list of labeled sub-layers. If the outer `PatchBinding` declares `defaultApplyMode === "ignore"` or non-empty `exportRules`, re-project `PropertyKey` entries across those sub-layers accordingly (while passing already-exported `PurposeKey`s through unless withheld downstream).
+4. **Evaluation scope of `SyntheticValue`s inside a `SimplePatch`:**
+   A `SimplePatch` does **not** create an isolated mini-scope. Its entries become
+   an overlay layer of the attaching scope `S`, so a `SyntheticValue` inside a
+   Patch evaluates against `S` (or against the reading descendant when marked
+   `evaluationScope: "reading"` / `late: true`).
+
+### 5.4 `sealed` `portLayer` Wiring (Consuming `EffectivePorts`)
+
+When `boundary.mode === "sealed"` and `parentScope` exists:
+
+1. The Metamodel bridge retrieves `effectivePorts` from the two-level `WeakMap`
+   (`WeakMap<ImmutablePatchesMapState, WeakMap<ImmutableActorState, EffectivePorts>>`)
+   and passes the non-blocked entries (`Map<PurposeKey, readonly string[]>`) to
+   `Scope`.
+2. `S` constructs a tiny lazy `portLayer` where each entry maps
+   `localPurposeKey = purposeKey(valueType, localPurposeName)` to a
+   **port thunk** `{ kind: "port", importPurposes, parentScope }`.
+3. Nothing evaluates eagerly at scope construction. Only when a descendant (or
+   `S`) requests `localPurposeKey` does `portLayer` walk `importPurposes`
+   against `parentScope` (`purposeKey(valueType, hostName)`), caching the
+   resolved value (or `ABSENT`) in `S._synthCache`.
+4. `S.getInheritableProperties()` includes `portLayer` below `S`'s own
+   `overlayLayers` (and below `S`'s own `exportPurposes`), so `open` children
+   inside the `sealed` actor inherit bridged host purposes transparently — while
+   `S`'s own `overlayLayers` / `exportPurposes` still win if `S` provides the
+   same purpose locally.
+
+### 5.5 Unified `resolveKey(scope, key, trace?)` Algorithm
+
+`get()`, `has()`, `peek()`, and `explain()` share **one** internal resolution
+walk so semantics can never drift (`get` returns on first hit with `trace = null`;
+`explain` collects `triedPurposes`, `shadowedByHigher`, and `blockedBy`;
+`peek` inspects the exact same layers without executing any `SyntheticValue`):
+
+```ts
+// Conceptual single-source resolution order for Scope S and key K:
+function resolveKey<T>(S: Scope, K: ScopeKey<T>, trace?: ProvenanceTrace): Resolved<T> {
+    // 0. Memoized fast path (get/has only; explain bypasses cache to collect shadowed layers)
+    if (!trace && S._resolvedCache.has(K)) return S._resolvedCache.get(K);
+    if (S._readTracking) S._readKeys!.add(K);
+
+    // ── Branch A: PurposeKey<T> ──────────────────────────────────────────────
+    if (K.kind === "purpose") {
+        // Walk [S.overlayLayers..., S.inboundLayer] where:
+        //   open   → inboundLayer = parentOutbound
+        //   sealed → inboundLayer = portLayer
+        // Stop on TOMBSTONE (record blockedBy: "tombstone").
+        // Evaluate SyntheticValue / port thunk lazily; if NO_VALUE, continue to lower layers.
+        return walkLayers(S, [ ...S.overlayLayers, S.inboundLayer ], K, trace);
+    }
+
+    // ── Branch B: PropertyKey<T> ─────────────────────────────────────────────
+    const rule = S.boundary.propertyRules.get(K);
+
+    // Step 1: Local value (universal local-first)
+    const localHit = evalEntry(S, S.ownLayer, K, trace); // NO_VALUE -> miss
+    if (localHit.found) return cacheAndReturn(S, K, localHit, trace);
+
+    // Step 2: Inbound / overlay lookup
+    const inputMode = rule?.inputMode ?? null;
+    if (inputMode === "local-only") {
+        trace?.markBlocked("local-only");
+    } else if (inputMode === "slot") {
+        // Walk slotPurposes in order against [S.overlayLayers..., parentOutbound]
+        // (even on a "sealed" root, an explicit slot on S crosses Wall B to parentOutbound).
+        const slotLayers = [ ...S.overlayLayers, S.parentOutbound ];
+        for (const purposeName of rule!.slotPurposes) {
+            const pKey = purposeKey(K.valueType, purposeName);
+            const hit = walkLayers(S, slotLayers, pKey, trace);
+            if (hit.found) {
+                trace?.markSlotMatch(purposeName);
+                return cacheAndReturn(S, K, hit, trace);
+            }
+            trace?.recordMissedPurpose(purposeName);
+        }
+    } else if (S.boundary.mode === "open") {
+        // Unlisted in "open": own overlays, then parentOutbound
+        // (parent "eigen" keys are already TOMBSTONE'd in parentOutbound).
+        const hit = walkLayers(S, [ ...S.overlayLayers, S.parentOutbound ], K, trace);
+        if (hit.found) return cacheAndReturn(S, K, hit, trace);
+    } else {
+        // Unlisted in "sealed": own overlays only; stop at Wall B (sealed wall).
+        const hit = walkLayers(S, S.overlayLayers, K, trace);
+        if (hit.found) return cacheAndReturn(S, K, hit, trace);
+        trace?.markBlocked("sealed");
+    }
+
+    // Step 3: Producer-side scope-local fallback (DEMARCATION_FALLBACK)
+    const fbHit = evalEntry(S, S.fallbacks, K, trace);
+    if (fbHit.found) return cacheAndReturn(S, K, fbHit, trace);
+
+    // Step 4: Schema default (PropertyKey only)
+    if (K.hasDefault) return cacheAndReturn(S, K, resolvedDefault(K.defaultValue), trace);
+    return cacheAndReturn(S, K, UNSET, trace);
+}
+```
+
+#### Key Runtime Invariants
+
+- **`SyntheticValue` re-entry:** When `evalEntry` executes a `SyntheticValue`
+  in scope `ownerScope` (either `S` for local/overlay/reading-scope synthetics
+  or an ancestor `A` for defining-scope inherited synthetics), every dependency
+  `depKey` is resolved by calling `ownerScope.get(depKey)` with an `inProgress`
+  cycle-detection set. A Runion depending on `[FONT]` therefore sees `FONT`
+  after `slotPurposes` resolution automatically — without knowing anything
+  about slots or overlays.
+- **Declining synthetics (`NO_VALUE`) along `slotPurposes`:** If a `PurposeKey`
+  is backed by a `mayDecline: true` `SyntheticValue` that returns `NO_VALUE`,
+  `walkLayers` treats that layer as absent and continues down the remaining
+  layers for that purpose, and if all layers miss, the `slotPurposes` loop
+  advances to the next purpose name.
+- **Tombstone vs. decline:** A `TOMBSTONE` on `PurposeKey` `p` stops the layer
+  walk for `p` (blocking lower layers from supplying `p`), and then lets
+  `slotPurposes` advance to the *next* purpose name in the list.
+- **Outbound `"eigen"` propagation & `DEMARCATION_INHERITANCE` facade:**
+  `S.getInheritableProperties()` returns a lazy, zero-copy outbound facade
+  layered as:
+  1. **Explicit outbound controls on `S`:**
+     - `withholdPurposes` → `TOMBSTONE` per `(valueType, purposeName)`
+     - `propertyRules[K].exportPurposes` → defining-scope `SyntheticValue(() => S.get(K))` per exported `PurposeKey`
+     - `propertyRules[K].propagation === "eigen"` → `TOMBSTONE` on `K`
+     - `propertyRules[K].propagation === "inherit"` → explicit pass-through of `S.get(K)` (overrides default `"eigen"` and `inheritancePolicyGen`)
+  2. **Scope/actor policy (`inheritancePolicyGen`):** yields `TOMBSTONE` (or re-routes) for scope-specific `"eigen"` keys (e.g. `layoutRootSeedsPolicyGen`).
+  3. **Key baseline (`PropertyKey.defaultPropagation === "eigen"`):** treated as `TOMBSTONE` outbound unless overridden by (1) or (2).
+  4. **Underlying pass-through:** `S.ownLayer` → `S.overlayLayers` → `S.inboundLayer` (`parentOutbound` for `"open"`, `portLayer` for `"sealed"`), omitting `S.fallbacks` (never inherited).
+
+  Because this facade is lazy and never copies `ownLayer`, a `SyntheticValue`
+  three scopes up stays `unevaluated` until a descendant actually calls `get()`.
+
+---
+
+## 6. `DEMARCATION_INHERITANCE` & `TOMBSTONE` Unification
+
+Outbound projection (`getInheritableProperties()`) handles built-in Runion
+policies, `PropertyKey.defaultPropagation: "eigen"`, and author
+`ScopeBoundaryModel` (`scope.boundary`) rules through the exact same
 `DEMARCATION_INHERITANCE` channel:
 
-1. **`propagateAs`:** For each rule with non-empty `propagateAs`, emit
+1. **`propagation: "eigen" | "inherit"`:**
+   - `"eigen"` (explicit rule, scope `inheritancePolicyGen`, or
+     `PropertyKey.defaultPropagation === "eigen"`) emits `[prop, TOMBSTONE,
+     DEMARCATION_INHERITANCE]` so `prop` is consumed locally on `S` and never
+     leaks to descendants.
+   - `"inherit"` on a `PropertyRoutingRule` overrides a baseline `"eigen"`
+     policy and exposes `S`'s settled value of `prop` to descendants.
+2. **`exportPurposes`:** For each rule with non-empty `exportPurposes`, emit
    `[purposeKey(prop.valueType, name), new SyntheticValue(identity, [prop]), DEMARCATION_INHERITANCE]`.
    - Re-exports the scope's settled own value to children **without
      self-clobbering** (e.g., a German block reads its parent's
      `metrics:host-reference` while publishing its own settled metrics as
      `metrics:host-reference` for an embedded Arabic blockquote).
-   - Explicit `CompositorConfig` controls override built-in policy generators
+   - Works even when `propagation === "eigen"` on the same property (e.g.,
+     consuming `backgroundColor` locally while exporting it as `color:"surface"`).
+   - Explicit `ScopeBoundaryModel` controls override built-in policy generators
      on the same key (matching existing `scope-resolution.mjs` semantics).
-2. **`withholdPurposes` (`TOMBSTONE`):** Each entry emits
+3. **`withholdPurposes` (`TOMBSTONE`):** Each entry emits
    `[purposeKey(valueType, purposeName), TOMBSTONE, DEMARCATION_INHERITANCE]`,
    removing that purpose from `getInheritableProperties()` so descendants fall
-   through to the next entry in their `purposeChain` (e.g., withholding an
+   through to the next entry in their `slotPurposes` (e.g., withholding an
    ancestor's `color:accent` or a lower Latin `font:heading`).
-3. **Clean inbound / outbound separation:** `boundaryMode: "sealed"` governs
-   inbound inheritance only; `DEMARCATION_INHERITANCE` (`propagateAs` +
-   `withholdPurposes` + Runion policies) governs outbound projection only.
-4. **Defining-scope vs. opt-in reading-scope (`late`) `SyntheticValue`s:**
-   - `propagateAs` synthetics are **always defining-scope** (never `late`): a
+4. **Clean inbound / outbound separation:** `boundary.mode: "sealed"` and
+   `inputMode` (`"slot"` / `"local-only"`) govern inbound reads only;
+   `DEMARCATION_INHERITANCE` (`propagation: "eigen" | "inherit"` +
+   `exportPurposes` + `withholdPurposes` + Runion policies) governs outbound
+   projection only.
+5. **Defining-scope vs. opt-in reading-scope (`late`) `SyntheticValue`s:**
+   - `exportPurposes` synthetics are **always defining-scope** (never `late`): a
      parent exporting `metrics:host-reference` must publish its own settled
      metrics, not re-evaluate against the child.
    - If an opt-in `late` (`evaluationScope: "reading"`) `SyntheticValue` is
      routed via a purpose or inherited across a **`sealed`** boundary, either
-     settle it at the `sealed` inlet boundary or restrict purpose-routed `late`
+     settle it at the `sealed` port boundary or restrict purpose-routed `late`
      synthetics to dependencies available in the reading scope (otherwise
-     bottom-up auto-inlet discovery cannot predict host-dependent formulas).
+     bottom-up auto-port discovery cannot predict host-dependent formulas).
      In `MotionStage`, any `late` synthetic inherited from a Cold ancestor
      whose dependency is Hot in a child must also be promoted into the child's
      `hotDependencyOrder`.
 
 ---
 
-## 6. Cold Routing vs. Hot Temporal Values & Lazy Provenance
+## 7. Cold Routing vs. Hot Temporal Values & Lazy Provenance
 
-### 6.1 Cold Routing Fast Path *(Cautionary Remark: Requires Further Review)*
+### 7.1 Cold Routing Fast Path *(Cautionary Remark: Requires Further Review)*
 
-- **Fast path (static routing):** When `CompositorConfig` and overlay Pack
-  types do not change across `keyMoments`, slot and inlet wiring resolves
+- **Fast path (static routing):** Because `ScopeBoundaryModel` lives strictly
+  on the Scope (never on individual `KeyMoment`s), when overlay Patch types and
+  `exportRules` do not change across `keyMoments`, slot and port wiring resolves
   **once in Cold build**:
   - If the bound upstream key is in `upstreamHotKeys` (e.g., a parent `Layer`
-    animates `textColor` with `propagateAs: ["accent"]`, or an animated
-    `InlinePack` on a `KeyMoment` exports an interpolated purpose track), the
+    animates `textColor` with `exportPurposes: ["accent"]`, or an animated
+    `InlinePatch` on a `KeyMoment` exports an interpolated purpose track), the
     local property is automatically marked **Hot** and reads live values at `t`
-    without re-walking `purposeChain` per frame.
+    without re-walking `slotPurposes` per frame.
   - If the bound upstream key is **Cold**, the slot settles directly into
     `coldLocalMap` with zero per-frame cost.
 - **Cautionary remark (*requires further review before Stage 3 implementation*):**
   If a `KeyMoment` swaps a **dynamic struct** during animation (for example,
-  switching an attached Pack type, `PackRef`, or Runion algorithm between
+  switching an attached Patch type, `PatchRef`, or Runion algorithm between
   KeyMoment 0 and KeyMoment 1 via discrete hold-and-step), the set of produced
   keys or exported purposes can vary with `t`. Stage 3 implementation must
   review this case explicitly — likely detecting `routingVariesWithT` during
   Cold analysis and falling back to per-`t` slot resolution only on scopes
-  where `keyMoments` actually swap routing or Pack types.
+  where `keyMoments` actually swap routing or Patch types.
 
-### 6.2 Scope Inspection API (`peek`, `declaredKeys`, `explain`, Read Tracking)
+### 7.2 Scope Inspection API (`peek`, `declaredKeys`, `explain`, Read Tracking)
 
 Because Stage 2 makes `Scope` evaluation **deeply demand-driven** across
 overlays and ancestors (via lazy outbound `DEMARCATION_INHERITANCE` facades and
@@ -544,9 +891,9 @@ export interface PeekResult<T> {
         | "fallback"
         | "default"
         | "unset";
-    readonly sourceLayer?: string;    // e.g. "overlay:Arabic Pack", "ancestor:article"
-    readonly matchedPurpose?: string; // for 'slot': first matching purposeChain entry (without forcing)
-    readonly blockedBy?: "eigen" | "sealed" | "tombstone";
+    readonly sourceLayer?: string;    // e.g. "overlay:Arabic Patch", "ancestor:article"
+    readonly matchedPurpose?: string; // for 'slot': first matching slotPurposes entry (without forcing)
+    readonly blockedBy?: "local-only" | "sealed" | "eigen" | "tombstone";
 }
 
 export interface PropertyProvenance<T> {
@@ -561,14 +908,14 @@ export interface PropertyProvenance<T> {
         | "fallback"          // DEMARCATION_FALLBACK
         | "default"           // PropertyKey.defaultValue (PropertyKey only)
         | "unset";
-    readonly sourceLayer?: string;        // e.g. "overlay:Arabic Pack", "parent:blockquote"
-    readonly matchedPurpose?: string;     // for 'slot': winning purposeChain entry
-    readonly triedPurposes?: string[];    // earlier purposeChain entries that missed
+    readonly sourceLayer?: string;        // e.g. "overlay:Arabic Patch", "parent:blockquote"
+    readonly matchedPurpose?: string;     // for 'slot': winning slotPurposes entry
+    readonly triedPurposes?: string[];    // earlier slotPurposes entries that missed
     readonly shadowedByHigher?: Array<{   // lower layers that also supplied this key/purpose
         readonly layer: string;
         readonly value: unknown;
     }>;
-    readonly blockedBy?: "eigen" | "sealed" | "tombstone";
+    readonly blockedBy?: "local-only" | "sealed" | "eigen" | "tombstone";
 }
 
 export interface Scope {
@@ -611,28 +958,43 @@ the ancestor's synthetic remained `unevaluated`.)*
 
 ---
 
-## 7. Zero-Config Fast Path & Verification Criteria
+## 8. Zero-Config Fast Path & Verification Criteria
 
-1. **Zero-config parity:** When `CompositorConfigModel` is at its default state
-   (`boundaryMode: "open"`, empty `overlays`, `propertyRules`, `purposeInlets`,
-   `withholdPurposes`), scope resolution bypasses routing lookups completely
-   and passes 100% of the Stage 0 golden parity suite unchanged.
+1. **Zero-config parity:** When `overlays` is empty and `ScopeBoundaryModel`
+   (`scope.boundary`) is at its default state (`mode: "open"`, empty
+   `propertyRules`, `purposePorts`, `withholdPurposes`), scope resolution
+   bypasses routing lookups completely and passes 100% of the Stage 0 golden
+   parity suite unchanged.
 2. **Core routing unit tests:**
    - Coexistence of `purposeKey(VALUE_FONT, "heading")` and
      `purposeKey(VALUE_COLOR, "heading")` with zero collision and arbitrary
      purpose strings (`"ar:heading"`, `"custom/accent"`).
-   - Composed `CascadingMap` + `purposeChain` first-hit precedence (including
-     multi-purpose `exportAs` and `CompositePack` multi-role composition).
-   - Universal `local-first` behavior across `open` / `sealed` / `eigen` / `slot`.
-   - `PackApplyModeModel`: `'direct'` vs. `'export-only'` vs. `'both'`, plus
+   - Composed `CascadingMap` + `slotPurposes` first-hit precedence (including
+     multi-purpose `exportPurposes`, `CompositePatch` multi-role composition,
+     and `mayDecline` / `NO_VALUE` continuation along `slotPurposes`).
+   - Universal `local-first` behavior across `open` / `sealed` / `local-only` /
+     `slot`, including `ownProperties` (`ownLayer`) winning over attached
+     `overlays` and both applying inside a `sealed` wall.
+   - Generic central Patch adaptation: `PatchBindingModel` with
+     `defaultApplyMode: "ignore"` + `exportRules` cherry-picking one property
+     as `export-only` to feed a consumer's differently-named `slot` without
+     leaking unlisted Patch properties.
+   - Orthogonal inbound + outbound composition: `backgroundColor` with
+     `inputMode: "slot"` (`slotPurposes: ["surface"]`) + `propagation: "eigen"`
+     (paints local box, spent locally, children stay transparent); direct overlay
+     setting an `"eigen"` property on `S`; overriding `defaultPropagation: "eigen"`
+     to `propagation: "inherit"` on a container.
+   - `PatchApplyModeModel`: `'direct'` vs. `'export-only'` vs. `'both'`, plus
      non-destructive toggling.
-   - Nested sealed actors with `WeakMap` auto-inlets, custom `hostPurposeChain`
-     override, and `blocked: true`.
-   - `propagateAs` non-self-clobbering & `withholdPurposes` `TOMBSTONE` fallback.
+   - Nested sealed actors with `WeakMap` auto-ports (`portLayer`), custom
+     `importPurposes` override, and `blocked: true`.
+   - `exportPurposes` non-self-clobbering & `withholdPurposes` `TOMBSTONE`
+     fallback.
+   - `SyntheticValue` re-entry reading a `slot`-resolved `PropertyKey`.
    - `scope.explain(propKey)` accuracy across local, overlay, slot, inherited,
      fallback, default, and blocked cases.
    - Deep lazy evaluation & non-forcing inspection: a `SyntheticValue` 3+ scopes
-     up re-exported via `propagateAs` stays `status: "unevaluated"` under
+     up re-exported via `exportPurposes` stays `status: "unevaluated"` under
      `declaredKeys()` and `peek()` until a descendant calls `get()`, memoizes
      once across siblings, and stays unevaluated when shadowed; opt-in
      `setReadTracking(true)` records touched keys with zero allocation when off.

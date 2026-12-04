@@ -7,7 +7,7 @@ eleventyNavigation:
   order: 13
 agent-created: true
 agent-model: google/gemini-4-neon
-date: 2026-11-27
+date: 2026-12-04
 ---
 
 # {{title}}
@@ -25,10 +25,10 @@ date: 2026-11-27
 ## Guiding Rules
 
 1. **Unify before extending:** Port `Animanion` (`MotionStage` / `Videoproof`)
-   onto `scope-resolution` *before* retiring PPS or adding `purposeChain` /
+   onto `scope-resolution` *before* retiring PPS or adding `slotPurposes` /
    overlays — never maintain or migrate two engines in parallel.
 2. **Zero-routing = identical behavior (machine-verified):** With no
-   `CompositorConfig` routing or extra overlays specified, every stage must
+   `ScopeBoundaryModel` routing or extra `overlays` specified, every stage must
    produce bit-identical / numerically identical resolved property maps against
    a checked-in golden parity suite.
 3. **Every stage leaves the codebase measurably better:** No multi-month
@@ -76,8 +76,8 @@ eliminate the lowest-hanging bugs and hacks before touching architecture.
      ([Runions: Conceptual Model]({{rootPath}}docs/planning/runions/conceptual-model/)).
 5. **Schema versioning, forward-porting & drift detection:**
    - Wrap external serialized payloads — state files, `#from-url:` /
-     `#from-hash:` URLs (`lib/js/utils/state-file.mjs`), and future Pack /
-     Actor bundles — in a versioned envelope `{ format, schemaVersion, data }`
+     `#from-hash:` URLs (`lib/js/utils/state-file.mjs`), and future standalone
+     Patches / portable Actors — in a versioned envelope `{ format, schemaVersion, data }`
      using canonical dict-keyed JSON (`structStoreKeys: true, structAsDict:
      true`, keeping in-code `DEFAULT_STATE` presets raw). Treat unversioned
      legacy payloads as `v0`, run sequential pure JSON → JSON migrators
@@ -192,14 +192,15 @@ duplicated `get*PPSMap` factories, and the fragmented `defaults.mjs` /
 `getDefaults` machinery — one property family per commit.
 
 **Why here (after Stage 1, before Stage 3):** Only one engine's generators
-exist now, and retiring PPS *before* building `purposeChain` / overlays avoids
+exist now, and retiring PPS *before* building `slotPurposes` / overlays avoids
 baking fragile `/`-split string conventions into routing.
 
 **Commit-sized steps:**
 1. **Introduce `PropertyKey<T>`, `SubScope<T>`, typed `SyntheticValue` & `NO_VALUE`:**
-   - `defineProperty<T>(id, { defaultValue, inherit, discrete, uiHints? })` as
-     the single source of truth for property identity, typing, inheritance, and
-     default value.
+   - `defineProperty<T>(id, { defaultValue, defaultPropagation, discrete, uiHints? })` as
+     the single source of truth for property identity, typing, baseline
+     outbound propagation (`"inherit" | "eigen"`, overridable per scope policy
+     or author rule), and optional default value.
    - `SubScope<T>` immutable unit-inherited containers (`ColorValue`,
      `AxisLocationsValue`, `Margins`) with explicit opt-in partial override.
    - Type `SyntheticValue` so callback parameters infer directly from the
@@ -265,15 +266,15 @@ baking fragile `/`-split string conventions into routing.
      synthetics.
    - **Opt-in reading-scope (`late`) `SyntheticValue`:** Default evaluation
      remains **defining-scope** (required for parent snapshots like
-     `propagateAs` / `metrics:host-reference` and compounding rules like `em`
+     `exportPurposes` / `metrics:host-reference` and compounding rules like `em`
      `relativeFontSize` or margin subtraction). With demand-driven
      `_synthCache`, `SyntheticValue` can optionally support `evaluationScope: "reading"`
      (`late: true`) so an inherited reactive formula (`autoOPSZ`, `AxesMath`
-     in pure `SimplePack`s, `AutoLinearLeading`, Dark-Mode `GRAD`) evaluates
+     in pure `SimplePatch`es, `AutoLinearLeading`, Dark-Mode `GRAD`) evaluates
      against the reading scope's own inputs and memoizes in `readingScope._synthCache`
      instead of re-emitting generators on every child. *(Stage 3 must account
      for `late` synthetics in child hot-key classification and `sealed`
-     boundary crossings — see `purpose-slot-routing.md` Section 5.)*
+     boundary crossings — see `purpose-slot-routing.md` Section 6.)*
    - Remove implicit `[Symbol.iterator]` / `entries()` / `values()` / `forEach()`
      / `size` from the hot `Scope` interface so consumers cannot accidentally
      defeat laziness: expose `get(key)`, `has(key)`, zero-eval
@@ -291,127 +292,145 @@ glue layer in the codebase.
 
 ---
 
-## Stage 3 — Author-Ordered Overlays, Purpose/Slot Routing & Language Packs
+## Stage 3 — Author-Ordered Overlays, Purpose/Slot Routing & Language Patches
 
 *(Full implementation specification: [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/).)*
 
-**Goal:** Add `CompositorConfigModel` (`PackBindingModel` overlays,
-`boundaryMode: 'open' | 'sealed'`, typed `PurposeKey<T>` / `purposeChain`,
-`propagateAs`, `withholdPurposes`, lazy `WeakMap` `purposeInlets`) and ship
-the first real domain payoffs — starting with multilingual **Language Packs**
-(`de` / `en` / `ar`).
+**Goal:** Merge `StylePatch` and overlay Patches into a single **`Patch`** concept
+(`SimplePatch` / `CompositePatch`), add `overlays: OverlayStackModel`
+(`PatchBindingModel` with `defaultApplyMode` + `exportRules`) and `boundary:
+ScopeBoundaryModel` (`mode: 'open' | 'sealed'`, typed `PurposeKey<T>` /
+`slotPurposes`, `propagation: 'eigen' | 'inherit'`, `exportPurposes`,
+`withholdPurposes`, lazy `WeakMap` `purposePorts`), and ship the first real
+domain payoffs — starting with multilingual **Language Patches** (`de` / `en` /
+`ar`).
 
 **Commit-sized steps:**
-1. **Typed `PurposeKey<T>`, overlay stack & `purposeChain` / `propagateAs` / `withholdPurposes` in `lib/js/compositor/`:**
+1. **Typed `PurposeKey<T>`, overlay stack & `slotPurposes` / `propagation: 'eigen' | 'inherit'` / `exportPurposes` / `withholdPurposes` in `lib/js/compositor/`:**
    - Extend scope construction with typed `ValueType<T>` / interned
      `PurposeKey<T>` keys inside one unified `CascadingMap` (no string-separator
-     parsing) and author-ordered `PackBinding` overlay layers, injecting
-     overlays **only where attached** so normal ancestor inheritance carries
-     them downward without clobbering intermediate `TypeSpec` overrides.
-   - Implement `boundaryMode: 'open' | 'sealed'` + universal local-first
-     resolution + first-hit `purposeChain` lookup across the composed
-     `CascadingMap` + `DEMARCATION_INHERITANCE` compilation for `propagateAs`
-     and `withholdPurposes` (`TOMBSTONE`), plus `packsSource`-keyed two-level
-     `WeakMap`-cached auto-inlet discovery for nested `'sealed'` subtrees.
+     parsing) and author-ordered `PatchBinding` overlay layers (supporting both
+     `defaultApplyMode: 'direct'` and `'ignore'` opt-in cherry-picking),
+     injecting overlays **only where attached** so normal ancestor inheritance
+     carries them downward without clobbering intermediate `TypeSpec` overrides.
+   - Implement `boundary.mode: 'open' | 'sealed'` (Wall B strictly between
+     `S`'s own layers/overlays and `parent`, with Wall A per-property
+     `inputMode` between `ownLayer` and `overlays`) + universal local-first
+     resolution + first-hit `slotPurposes` lookup across `[S.overlays,
+     parentOutbound]` + `DEMARCATION_INHERITANCE` compilation for
+     `propagation: 'eigen' | 'inherit'`, `exportPurposes`, and
+     `withholdPurposes` (`TOMBSTONE`), plus `patchesSource`-keyed two-level
+     `WeakMap`-cached auto-port discovery (`portLayer`) for nested `'sealed'`
+     subtrees.
    - Implement the lazy `scope.explain(propKey)` provenance API (winner,
      purpose-chain trace, and shadowed layers — zero allocation on normal
      `get()`).
-   - Verify **zero-config parity**: empty `CompositorConfig` passes the full
-     Stage 0 parity suite unchanged.
-2. **`CompositorConfigModel`, `PackBindingModel` & Domain Pack (`SimplePack` / `CompositePack`) Metamodel structs:**
-   - Define `availablePackTypes` via `createDynamicModel` with sparse (`OrEmpty`)
-     Domain Packs, starting by extracting `TypographyPack` from `TypeSpecModel`'s
-     flat property mixins (excluding `children`, `noStyler`,
-     `excludeFromFallback`) so `TypeSpecModel` and `TypographyPack` share the
-     same property surface, `CoherenceFunction`s, and editors (preserving
-     existing `TypeSpecModel` serialized paths during Stage 3).
-   - Reuse the single `PackBindingModel` (`OverlaySourceModel` = `PackRef |
-     InlinePack`, plus `exportRules` with per-property `PackApplyModeModel` =
-     `'direct' | 'export-only' | 'both'` and `exportAs`) identically for both
-     `CompositorConfigModel.overlays` and
-     `CompositePack` items (mirroring `CompositeStylePatchModel`'s cycle-safe
-     raw-layer composition; evaluate converging `StylePatch` into inline Pack
-     usage to avoid two parallel "patch vs. pack" concepts in the UI).
-   - Add `CompositorConfigModel` (`boundaryMode`, `overlays`, `propertyRules`,
-     `purposeInlets`, `withholdPurposes`) with non-destructive toggling,
+   - Verify **zero-config parity**: empty `overlays` + default `boundary` passes
+     the full Stage 0 parity suite unchanged.
+2. **Unified `Patch` (`SimplePatch` / `CompositePatch`, unifying `StylePatch`), `OverlayStackModel`, `PatchBindingModel`, & `ScopeBoundaryModel` Metamodel structs:**
+   - Evolve `StylePatchesMapModel` / `AvailableStylePatchTypesModel` directly
+     into `PatchesMapModel` (`patchesSource`) / `availablePatchTypes` via
+     `createDynamicModel` with sparse (`OrEmpty`) Domain Patches — starting by
+     extracting `TypographyPatch` from `TypeSpecModel`'s flat property mixins
+     (excluding `children`, `noStyler`, `excludeFromFallback`) and unifying
+     `SimpleStylePatchModel`, so `TypeSpecModel`, inline `Patch`es, and overlay
+     `TypographyPatch`es share one property surface, `CoherenceFunction`s, and
+     editors (preserving existing `TypeSpecModel` serialized paths during Stage
+     3).
+   - Reuse the single `PatchBindingModel` (`OverlaySourceModel` = `PatchRef |
+     InlinePatch`, `defaultApplyMode: 'direct' | 'ignore'`, plus `exportRules`
+     with per-property `PatchApplyModeModel` =
+     `'direct' | 'export-only' | 'both'` and `exportPurposes`) identically for
+     both scope `overlays` (`OverlayStackModel`) and `CompositePatch` items
+     (evolving `CompositeStylePatchModel`'s cycle-safe raw-layer composition
+     and reversing legacy `CompositeStylePatch`'s base → override order via a
+     Stage 0 schema migration so there is only one Patch concept and one
+     precedence order everywhere).
+   - Add `ScopeBoundaryModel` (`mode`, `propertyRules`, `purposePorts`,
+     `withholdPurposes`) separate from `overlays: OverlayStackModel` (via
+     shared `scopeCompositorMixin`) with non-destructive toggling,
      deduplicating `CoherenceFunction`s, strict key validation, and strictly
      declarative routing (no serialized JS closures).
-3. **Language Pack attachment (`LanguageTagModel` + `PackRef`) & Provenance Inspector UI:**
-   - Attach Language Packs explicitly via `PackRef` on document root / block
-     `TypeSpec`s and inline `StylePatch`es, keeping `LanguageTagModel` as the
+3. **Language Patch attachment (`LanguageTagModel` + `PatchRef`) & Provenance Inspector UI:**
+   - Attach Language Patches explicitly via `PatchRef` on document root / block
+     `TypeSpec`s and inline `Patch`es, keeping `LanguageTagModel` as the
      styler-owned source of truth for HTML `lang` (no content-side `lang`
      auto-selector), working seamlessly alongside existing relative
      `nodeSpecToTypeSpec` structural links in the single `TypeSpec` tree.
      - Preserve `PatchedScopeProperties` (`createPatched` +
-       `CONTAINING_FONT_SIZE`) on inline `StylePatch`es and the `typeSpecnion`
+       `CONTAINING_FONT_SIZE`) on inline `Patch`es and the `typeSpecnion`
        → `DocumentNodesMeta` two-channel cascade boundary where `TypeSpec`
        overlays meet per-node geometry (`available-width`, `host-reference`).
      - Extend `requireHyphenationPatternsCoherenceFn`
-       (`hyphenation-pattern-languages.mjs`) to walk `packsSource` / attached
-       `PackBinding`s so Language Packs trigger hyphenation pattern
-       `ResourceRequirement`s before Layer 3 runs.
+       (`hyphenation-pattern-languages.mjs`) to walk `patchesSource` / attached
+       `PatchBinding`s so Language Patches trigger hyphenation pattern
+       `ResourceRequirement`s before Property Derivation runs.
    - Ship the **Provenance Inspector UI** backed by `scope.explain(propKey)`
-     (showing which labeled `CascadingMap` layer / Pack / ancestor supplied
+     (showing which labeled `CascadingMap` layer / Patch / ancestor supplied
      each resolved property and which lower layers were shadowed) as a required
      deliverable of Stage 3 — not an afterthought.
-4. **Pilot 1 — Multilingual Language Packs (`de` over `Latn`, `ar` over `Arab`):**
-   - Author `Latn`, `de` (`CompositePack [de-deltas, Latn]`), `en`, and
-     `Arab`/`ar` (`CompositePack [ar-deltas, Arab]`) packs using `SimplePack` /
-     `CompositePack` + `CompositorConfig` (direct inheritance for
-     `languageTag`, `direction`, `horizontalLayout`, `leading`,
-     `markStyleLinks`; purpose exports strictly for `font` roles `"body"` /
-     `"heading"`).
+4. **Pilot 1 — Multilingual Language Patches (`de` over `Latn`, `ar` over `Arab`):**
+   - Author `Latn`, `de` (`CompositePatch [de-deltas, Latn]`), `en`, and
+     `Arab`/`ar` (`CompositePatch [ar-deltas, Arab]`) patches using
+     `SimplePatch` / `CompositePatch` + `overlays` / `ScopeBoundaryModel`
+     (direct inheritance for `languageTag`, `direction`, `horizontalLayout`,
+     `leading`, `markStyleLinks`; purpose exports strictly for `font` roles
+     `"body"` / `"heading"`).
    - Add a **Font Harmonization Runion** consuming `font:"body"` +
-     `propagateAs` `metrics:"host-reference"` for side-by-side multilingual
+     `exportPurposes` `metrics:"host-reference"` for side-by-side multilingual
      blocks/spans.
-5. **Pilot 2 — Non-language overlay proof (Dark-Mode `GRAD` Theme or Typeface Pack):**
+5. **Pilot 2 — Non-language overlay proof (Dark-Mode `GRAD` Theme or Typeface Patch):**
    - Validate author-controlled layer reordering (dragging Theme / Typeface /
-     Language Pack / Proofing Pack order in the overlay stack) and confirm no
+     Language Patch / Proofing Patch order in the overlay stack) and confirm no
      language-specific special cases leaked into the engine.
 
-**Positive change shipped at Stage 3:** Zero-duplication Language Packs,
+**Positive change shipped at Stage 3:** Language Patches without duplicated `TypeSpec` subtrees, one
+unified `Patch` system replacing separate StylePatches vs. overlays,
 multilingual side-by-side documents with optical harmonization, inspectable
 property provenance, and author-controlled overlays for themes, typeface
 comparisons, and proofing lenses.
 
 ---
 
-## Stage 4 — Slim `Layer`, `Shell + ownPack` Plugin Actors & Portable Actor Bundles
+## Stage 4 — Slim `Layer`, `Shell + ownProperties` Plugin Actors & Portable Actors
 
 **Goal:** Eliminate `LayerActorModel` bloat, enable plugin-extensible actors
-and Domain Packs, and prove reusable, shareable actor bundles with
-`boundaryMode: 'sealed'` + slot/inlet boundaries across host configurations.
+and Domain Patches, and prove reusable, shareable `Actor`s (both leaf actors
+and container `Layer` actors) with `boundary.mode: 'sealed'` + slot/port
+boundaries across host configurations.
 
 **Commit-sized steps:**
-1. **Actor boundary encapsulation (`boundaryMode: 'sealed'` + slots & auto-inlets):**
-   - Small vertical slice: 1 composite actor with ~5 core purpose slots
+1. **Actor boundary encapsulation (`boundary.mode: 'sealed'` + slots & auto-ports):**
+   - Small vertical slice: 1 composite actor / `Layer` with ~5 core purpose slots
      (`time:"playback-time"`, `font:"body"`, `length:"body"` for `fontSize`,
      `color:"foreground"`, `color:"background"`)
-     and nested child slots surfaced via `WeakMap` auto-inlets + explicit
-     `purposeInlets` overrides/blocks.
+     and nested child slots surfaced via `WeakMap` auto-ports + explicit
+     `purposePorts` overrides/blocks.
    - Metamodel-driven **Slot / Routing Inspector UI** for viewing active
-     bindings and rebinding any slot or inlet per instance.
-2. **Slim `Layer` & `Shell + ownPack` plugin-actor architecture:**
+     bindings and rebinding any slot or port per instance.
+2. **Slim `Layer` & `Shell + ownProperties` plugin-actor architecture:**
    - Refactor `LayerActorModel` off the monolithic `TypeSettingKeyMomentModel`
-     superset onto `Shell + LayerContainerPack (ownPack) + contextPacks`
-     (sparse inline or referenced Packs per Layer / `KeyMoment`, with UI
-     suggestions derived from child actors' Packs/slots).
-   - Provide a generic `Shell + ownPack` actor factory so new core and plugin
-     actors wrap a Domain Pack + renderer without boilerplate, backed by a
-     Stage 0 sequential schema migration (`vN → vN+1` rewriting legacy flat
-     `LayerActorModel` / actor `KeyMoment` fields into `ownPack` +
-     `contextPacks`, verified against frozen `v0` fixtures).
+     superset onto `Shell + LayerContainerPatch (ownProperties) + overlays`
+     (reusing the exact same Domain Patch `SimplePatch` structs for
+     `ownProperties` and `overlays`, either statically or per `KeyMoment`, with
+     UI suggestions derived from child actors' Patches/slots).
+   - Provide a generic `Shell + ownProperties` actor factory so new core and
+     plugin actors wrap a single fixed `SimplePatch` + renderer without
+     boilerplate, backed by a Stage 0 sequential schema migration (`vN → vN+1`
+     rewriting legacy flat `LayerActorModel` / actor `KeyMoment` fields into
+     `ownProperties` + `overlays`, verified against frozen `v0` fixtures).
    - Move `font` inheritance from Metamodel `InternalizedDependency('parentFont')`
      to Compositor `slot(["body"])` on `font` and replace `_AbstractDynamicStructModel`'s
      hardcoded dependency lists (`actors-base.mjs`, `main-model.mjs`) with a
-     uniform host-registry dependency so plugin actors and plugin Packs never
+     uniform host-registry dependency so plugin actors and plugin Patches never
      require global root edits.
-3. **Portable actor bundle serialization:**
-   - Load/save standalone actor bundles using the Stage 0 versioned envelope
-     (`format: "typeroof-actor"`, `schemaVersion`, `ownPack` / `contextPacks` +
-     `CompositorConfig` + `keyMoments`) so older shared actors forward-port
-     cleanly into newer hosts and adapt across at least two host contexts /
-     distributions.
+3. **Portable `Actor` serialization (leaf actors & composite `Layer`s):**
+   - Load/save standalone `Actor`s (including container `Layer` subtrees, since
+     `LayerActorModel` is itself an `Actor`) using the Stage 0 versioned
+     envelope (`format: "typeroof-actor"`, `schemaVersion`, `ownProperties` +
+     `overlays` + `boundary` + `keyMoments` + child actors) so older shared
+     actors forward-port cleanly into newer hosts and adapt across at least two
+     host contexts / distributions.
 
 **Positive change shipped at Stage 4:** Shareable actor libraries and
 plugin-extensible actors/layers that adapt cleanly to host typography,
@@ -419,12 +438,12 @@ palettes, and timelines without `Layer` bloat or global root edits.
 
 ---
 
-## Stage 5 — Cross-Stage Host Embedding & Super-Proof Composition *(Layer 4 + Layer 3)*
+## Stage 5 — Cross-Stage Host Embedding & Super-Proof Composition *(Output Surfaces + Scope Compositor)*
 
 **Goal:** Combine previously separate layouts (`TypeStage`, `MotionStage`,
 `TypeToolsGrid`, `Ramp`) inside one document or Super-Proof — explicitly
-acknowledged as a **Layer 4 host/renderer/scheduling** effort built on top of
-the finished Stage 3–4 Compositor boundary (not pure Layer 3 work).
+acknowledged as a **host/renderer/scheduling** effort built on top of
+the finished Stage 3–4 Compositor boundary (not pure Scope Compositor work).
 
 **Commit-sized steps:**
 1. **Expose `TypeToolsGrid` and `Ramp` as slot-bound Actors:**
@@ -433,11 +452,11 @@ the finished Stage 3–4 Compositor boundary (not pure Layer 3 work).
      combinations and 3rd-axis animated grids inside `MotionStage`.
 2. **Embed animated actors inside `TypeStage` documents:**
    - Host an animated actor inside a ProseMirror / `TypeStage` block (slots
-     inherit document typography/palette; Layer 4 schedules hot `t` frames
+     inherit document typography/palette; the host renderer schedules hot `t` frames
      without re-running cold text composition or ProseMirror layout).
 3. **Embed `TypeStage` composed text inside `MotionStage` scenes:**
    - Host HarfBuzz-composed `TypeStage` blocks inside `MotionStage` (continuous
-     properties lerp; discrete properties hold-and-step; Layer 4 coordinates
+     properties lerp; discrete properties hold-and-step; the host renderer coordinates
      async HarfBuzz composition against frame playback).
 
 **Positive change shipped at Stage 5:** True cross-stage composition — live
@@ -453,15 +472,15 @@ composed typography inside motion scenes.
 | **0. Safety Net & Hygiene** | Golden parity suite (`TypeStage`, `MotionStage`, `Videoproof`, `TypeToolsGrid`, `Ramp`), `DEMARCATION_FALLBACK`, Runion contract tests, schema versioning + drift-detection CI | PPS bugs H & I, styler `getDefault` hacks | Baseline + schema drift guard established |
 | **1. Unify Engine & Port `Animanion`** | Strict-TS `lib/js/compositor/`, temporal hot/cold eval *(spike first)*, `Videoproof` + `MotionStage` + aux callers ported, per-cell Grid scope eval | `LocalScopeAnimanion`, `HierarchicalScopeAnimanion`, `DependentValue`, manual `dependencyDepth`, `_applyDimensions` `autoOPSZ` hack | 100% Stage 0 parity (all layouts) |
 | **2. Retire PPS & Fix Defaults** | Typed `PropertyKey<T>`, `SubScope<T>`, typed `SyntheticValue` + `NO_VALUE`, 4-step default lookup, demand-driven memoized `Scope` (`declaredKeys()` / `materializeAll()`) | ~9 `get*PPSMap` factories (incl. `TypeToolsGrid`), `ProcessedPropertiesSystemRecord`, duplicated `getDefaults` & primal-draft hacks, `return null` drop-semantics, implicit whole-scope iteration | 100% Stage 0 parity + `tsc --strict` |
-| **3. Overlays, Language Packs & Provenance** | Typed `PurposeKey<T>`, `PackBindingModel` overlays, `CompositorConfigModel` (`boundaryMode`, `purposeChain`, `propagateAs`, `withholdPurposes`, lazy `WeakMap` auto-inlets), `SimplePack`/`CompositePack`, `de`/`en`/`ar` Language Packs, **Provenance Inspector UI** (`scope.explain()`) | — | Zero-config = 100% Stage 0 parity + multilingual, provenance & overlay tests |
-| **4. Slim `Layer`, Plugin Actors & Bundles** | `Shell + ownPack` plugin actors, slim `Layer` (`LayerContainerPack + contextPacks`), `'sealed'` actor bundles & Slot Inspector UI | `TypeSettingKeyMomentModel` superset bloat on `Layer`, Metamodel `parentFont` wiring, hardcoded `_AbstractDynamicStructModel` root deps | Same serialized actor works in 2+ host contexts; plugin actor needs zero `Layer`/root edits |
-| **5. Cross-Stage Embedding & Super-Proof** | `TypeToolsGrid` / `Ramp` as Actors, `TypeStage` ↔ `MotionStage` Layer-4 host/scheduler embedding | `_styleBackgroundElsewhereFN` hack | 60fps hot actor in `TypeStage` without cold relayout; Super-Proof composition |
+| **3. Overlays, Language Patches & Provenance** | Typed `PurposeKey<T>`, `overlays: OverlayStackModel` (`PatchBindingModel` w/ `defaultApplyMode` + `exportRules`), `boundary: ScopeBoundaryModel` (`mode`, `slotPurposes`, `propagation: 'eigen' \| 'inherit'`, `exportPurposes`, `withholdPurposes`, lazy `WeakMap` auto-ports), unified `SimplePatch`/`CompositePatch` (unifying `StylePatch`), `de`/`en`/`ar` Language Patches, **Provenance Inspector UI** (`scope.explain()`) | Separate `StylePatch` vs. overlay split | Zero-config = 100% Stage 0 parity + multilingual, provenance & overlay tests |
+| **4. Slim `Layer`, Plugin Actors & Portable Actors** | `Shell + ownProperties` plugin actors, slim `Layer` (`LayerContainerPatch + overlays`), `'sealed'` portable `Actor`s (incl. `Layer`s) & Slot Inspector UI | `TypeSettingKeyMomentModel` superset bloat on `Layer`, Metamodel `parentFont` wiring, hardcoded `_AbstractDynamicStructModel` root deps | Same serialized actor works in 2+ host contexts; plugin actor needs zero `Layer`/root edits |
+| **5. Cross-Stage Embedding & Super-Proof** | `TypeToolsGrid` / `Ramp` as Actors, `TypeStage` ↔ `MotionStage` host-renderer/scheduler embedding | `_styleBackgroundElsewhereFN` hack | 60fps hot actor in `TypeStage` without cold relayout; Super-Proof composition |
 
 ## Related Documents
 
-- [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/) — Target conceptual design for overlays, Language Packs, and shared actors.
+- [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/) — Target conceptual design for overlays, Language Patches, and shared actors.
 - [Compositor: Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/) — Stage 1 Step 3 specification for `getPropertyValue`, cold/hot classification, and `LAST_T`.
-- [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/) — Stage 3 implementation specification for typed `PurposeKey<T>`, `boundaryMode`, `PackBindingModel`, `CompositorConfigModel`, `DEMARCATION_INHERITANCE`, and `scope.explain()`.
+- [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/) — Stage 3 implementation specification for typed `PurposeKey<T>`, unified `Patch`, `OverlayStackModel` / `PatchBindingModel`, `ScopeBoundaryModel` (`mode`, `purposePorts`, `propertyRules`, `withholdPurposes`), runtime resolution architecture, `DEMARCATION_INHERITANCE`, and `scope.explain()`.
 - [Compositor: Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/) & [Compositor: Roadmap]({{rootPath}}docs/planning/compositor/roadmap/) — Earlier Compositor roadmaps and Stage 6 deferred horizon items.
 - [Subsystem Maturity Map]({{rootPath}}docs/planning/overview/maturity-map/) — Overall subsystem maturity across TypeRoof.
 - [PPS: Second Analysis]({{rootPath}}docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/) — PPS fixes H, I, and G.
