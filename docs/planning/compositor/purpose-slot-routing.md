@@ -112,7 +112,7 @@ export function purposeKey<T>(valueType: ValueType<T>, name: string): PurposeKey
      always propagates (unless tombstoned/sealed) and has **no `defaultValue`**
      (so a miss advances `slotPurposes`, and `applyMode: "export-only"` never
      clobbers real properties).
-   - **Unified `ScopeKey<T>` engine:** Below routing, `CascadingMap`, lazy
+   - **Unified `ScopeKey<T>` engine:** Below routing, `CascadingMap`, per-scope
      `_synthCache`, `SyntheticValue.dependencies`, `DEMARCATION_INHERITANCE`,
      `TOMBSTONE` withholding, and `Scope` read/inspection methods (`get`,
      `has`, `declaredKeys`, `peek`, `explain`) all accept `ScopeKey<T>`
@@ -682,8 +682,8 @@ Notice what this buys:
 4. **Evaluation scope of `SyntheticValue`s inside a `SimplePatch`:**
    A `SimplePatch` does **not** create an isolated mini-scope. Its entries become
    an overlay layer of the attaching scope `S`, so a `SyntheticValue` inside a
-   Patch evaluates against `S` (or against the reading descendant when marked
-   `evaluationScope: "reading"` / `late: true`).
+   Patch evaluates against `S` (or against each consuming descendant when
+   defined with `evaluationScope: "consuming"`).
 5. **Generators & `hasParentProperty()` for overlay `SimplePatch`es:**
    Overlay `SimplePatch`es run the same TypeSpec property generators
    (`TYPE_SPEC_PROPERTIES_GENERATORS`) as `S.ownProperties`. Their entries merge
@@ -722,6 +722,13 @@ When `boundary.mode === "sealed"` and `parentScope` exists:
 walk so semantics can never drift (`get` returns on first hit with `trace = null`;
 `explain` collects `triedPurposes`, `shadowedByHigher`, and `blockedBy`;
 `peek` inspects the exact same layers without executing any `SyntheticValue`):
+
+*(Evaluation timing: `resolveKey` serves both strategies. Until Roadmap 3
+Stage 3 step 6, each scope settles its own synthetics eagerly at construction
+through this same walk; afterwards `evalEntry` evaluates on first read and
+memoizes. The switch changes **when** entries evaluate, never the resolution
+rules or results. Evaluation **scope** — `"defining"` vs. `"consuming"` — is a
+separate, per-`SyntheticValue` option; see §6.5.)*
 
 ```ts
 // Conceptual single-source resolution order for Scope S and key K:
@@ -789,12 +796,20 @@ function resolveKey<T>(S: Scope, K: ScopeKey<T>, trace?: ProvenanceTrace): Resol
 #### Key Runtime Invariants
 
 - **`SyntheticValue` re-entry:** When `evalEntry` executes a `SyntheticValue`
-  in scope `ownerScope` (either `S` for local/overlay/reading-scope synthetics
-  or an ancestor `A` for defining-scope inherited synthetics), every dependency
+  in scope `ownerScope` (either `S` for local/overlay synthetics and inherited
+  `evaluationScope: "consuming"` synthetics, or an ancestor `A` for inherited
+  `"defining"` synthetics), every dependency
   `depKey` is resolved by calling `ownerScope.get(depKey)` with an `inProgress`
   cycle-detection set. A Runion depending on `[FONT]` therefore sees `FONT`
   after `slotPurposes` resolution automatically — without knowing anything
   about slots or overlays.
+- **Always-on structural validation:** At scope construction — with zero
+  `SyntheticValue` evaluation, in every build, under both timing strategies —
+  a required synthetic whose declared dependency is absent from every
+  reachable layer (including keys withheld via `TOMBSTONE`) throws
+  `UnresolvableDependenciesError`, and cycles over declared dependency names
+  throw. `optional: true` implies `mayDecline` (a dropped optional synthetic
+  lets lower layers show through).
 - **Declining synthetics (`NO_VALUE`) along `slotPurposes`:** If a `PurposeKey`
   is backed by a `mayDecline: true` `SyntheticValue` that returns `NO_VALUE`,
   `walkLayers` treats that layer as absent and continues down the remaining
@@ -829,7 +844,10 @@ function resolveKey<T>(S: Scope, K: ScopeKey<T>, trace?: ProvenanceTrace): Resol
   4. **Underlying pass-through:** `S.ownLayer` → `S.overlayLayers` → `S.inboundLayer` (`parentOutbound` for `"open"`, `portLayer` for `"sealed"`), omitting `S.fallbacks` (never inherited).
 
   Because this facade is lazy and never copies `ownLayer`, a `SyntheticValue`
-  three scopes up stays `unevaluated` until a descendant actually calls `get()`.
+  three scopes up stays `unevaluated` until a descendant actually calls `get()`
+  (with demand-driven timing, Roadmap 3 Stage 3 step 6; under Stage 2's eager
+  settlement the facade still avoids the copy but its entries are already
+  settled).
 
 ---
 
@@ -867,16 +885,16 @@ policies, `PropertyKey.defaultPropagation: "eigen"`, and author
    `DEMARCATION_INHERITANCE` (`propagation: "eigen" | "inherit"` +
    `exportPurposes` + `withholdPurposes` + Runion policies) governs outbound
    projection only.
-5. **Defining-scope vs. opt-in reading-scope (`late`) `SyntheticValue`s:**
-   - `exportPurposes` synthetics are **always defining-scope** (never `late`): a
-     parent exporting `metrics:host-reference` must publish its own settled
-     metrics, not re-evaluate against the child.
-   - If an opt-in `late` (`evaluationScope: "reading"`) `SyntheticValue` is
+5. **Defining-scope vs. opt-in consuming-scope `SyntheticValue`s (`evaluationScope`):**
+   - `exportPurposes` synthetics are **always `"defining"`** (never
+     `"consuming"`): a parent exporting `metrics:host-reference` must publish
+     its own settled metrics, not re-evaluate against the child.
+   - If an opt-in `evaluationScope: "consuming"` `SyntheticValue` is
      routed via a purpose or inherited across a **`sealed`** boundary, either
-     settle it at the `sealed` port boundary or restrict purpose-routed `late`
-     synthetics to dependencies available in the reading scope (otherwise
-     bottom-up auto-port discovery cannot predict host-dependent formulas).
-     In `MotionStage`, any `late` synthetic inherited from a Cold ancestor
+     settle it at the `sealed` port boundary or restrict purpose-routed
+     `"consuming"` synthetics to dependencies available in the consuming scope
+     (otherwise bottom-up auto-port discovery cannot predict host-dependent
+     formulas). In `MotionStage`, any `"consuming"` synthetic inherited from a Cold ancestor
      whose dependency is Hot in a child must also be promoted into the child's
      `hotDependencyOrder`.
 
@@ -908,11 +926,13 @@ policies, `PropertyKey.defaultPropagation: "eigen"`, and author
 
 ### 7.2 Scope Inspection API (`peek`, `declaredKeys`, `explain`, Read Tracking)
 
-Because Stage 2 makes `Scope` evaluation **deeply demand-driven** across
-overlays and ancestors (via lazy outbound `DEMARCATION_INHERITANCE` facades and
-direct `CascadingMap` walks) and removes implicit whole-scope iteration
-(`[Symbol.iterator]`, `entries()`, `values()`, `forEach()`, `size`), the hot
-and inspection surface of `Scope` is explicitly separated:
+Because Stage 2 removes implicit whole-scope iteration (`[Symbol.iterator]`,
+`entries()`, `values()`, `forEach()`, `size`) and Stage 3 step 6 makes `Scope`
+evaluation **deeply demand-driven** across overlays and ancestors (via lazy
+outbound `DEMARCATION_INHERITANCE` facades and direct `CascadingMap` walks),
+the hot and inspection surface of `Scope` is explicitly separated. (Until the
+switch, eagerly settled entries report `resolved` / `absent`, never
+`unevaluated`.)
 
 ```ts
 export type PeekStatus =
@@ -1038,7 +1058,17 @@ the ancestor's synthetic remained `unevaluated`.)*
    - `SyntheticValue` re-entry reading a `slot`-resolved `PropertyKey`.
    - `scope.explain(propKey)` accuracy across local, overlay, slot, inherited,
      fallback, default, and blocked cases.
-   - Deep lazy evaluation & non-forcing inspection: a `SyntheticValue` 3+ scopes
+   - Structural validation: a required synthetic with a missing or
+     `TOMBSTONE`-withheld dependency, and a declared dependency cycle, throw at
+     scope construction without executing any `SyntheticValue`.
+   - Evaluation scope: an `autoOPSZ`-style `evaluationScope: "consuming"`
+     synthetic follows each child's own `fontSize`, while `"defining"` keeps
+     the parent's settled value; both give identical results under eager and
+     demand-driven timing.
+   - Evaluation-count probe (wikipedia fixture, executed-`SyntheticValue`
+     counts): Stage 2 records the eager baseline; Stage 3 step 6 reports the
+     reduction.
+   - *(Stage 3 step 6)* Deep lazy evaluation & non-forcing inspection: a `SyntheticValue` 3+ scopes
      up re-exported via `exportPurposes` stays `status: "unevaluated"` under
      `declaredKeys()` and `peek()` until a descendant calls `get()`, memoizes
      once across siblings, and stays unevaluated when shadowed; opt-in

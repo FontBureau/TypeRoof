@@ -353,7 +353,7 @@ non-ambiguous lookup order that works for both inheriting and non-inheriting
 properties (`x`, `y`, `backgroundColor`, `relativeFontSize`):
 
 ```
-1. Local value (explicitly set or demand-evaluated local SyntheticValue)
+1. Local value (explicitly set or evaluated local SyntheticValue)
 2. Purpose / inheritance lookup (for a declared slot: first hit along
    slotPurposes across [ownOverlays, parentOutbound]; for an unlisted property
    in an 'open' scope: [ownOverlays, parentOutbound] where parent 'eigen'
@@ -378,21 +378,39 @@ that shadow or never read them — **even across arbitrary ancestor depth** (for
 example, a `SyntheticValue` three scopes up re-exported via `exportPurposes` /
 `DEMARCATION_INHERITANCE`):
 
+- **Two independent dimensions — do not conflate them:**
+  - **Evaluation scope (where; per `SyntheticValue` definition):**
+    `evaluationScope: "defining"` (default, today's behavior — evaluates in the
+    scope that yields it; descendants inherit the settled value) or
+    `"consuming"` (descendants inherit the formula, which evaluates against
+    each consuming scope's own inputs, e.g. `autoOPSZ` following a child's own
+    `fontSize`). This changes results by design; it is an option next to
+    `optional` and works with eager evaluation (Roadmap 3, Stage 2 step 6).
+  - **Evaluation timing (when; engine-wide strategy):** eager settlement at
+    scope construction (today, kept through Stage 2) or demand-driven on first
+    read (Roadmap 3, Stage 3 step 6). Timing never changes results — Stage 0
+    parity holds across the switch — only cost and which unread Runions
+    execute. It is never an option on a `SyntheticValue`.
+  - Scopes stay immutable snapshots replaced on change; memo caches live and
+    die with the instance (no per-key change notification — hot per-frame
+    values go through the hot/cold partition).
 - **Direct layer walk on `CascadingMap.get/has`:** Point lookups walk layers
   directly ($O(\text{layers})$, zero allocation) rather than eagerly building
   an `_indexCache` across all keys of all layers on the first `get()`.
-- **Deep lazy, memoized `SyntheticValue` evaluation:** Each scope stores its
+- **Deep lazy, memoized `SyntheticValue` evaluation (target strategy, Roadmap 3 Stage 3 step 6):** Each scope stores its
   plain entries, unevaluated `SyntheticValue`s, and a per-scope `_synthCache`
   (`RESOLVED(value) | ABSENT`). Calling `scope.get(key)` walks overlays and
   ancestors on demand and evaluates + memoizes **only** the winning
   `SyntheticValue` and its transitive dependencies in the scope that owns it.
   Shadowed or unread Runions anywhere in the ancestor chain never execute;
   multi-output Runions (`_geometry`, `_runion`) still compute once per scope;
-  sibling reads hit the ancestor's cache in $O(1)$. Runtime in-progress cycle
-  tracking catches dependency cycles on read, and a cheap structural
-  key-presence check (zero synthetic evaluation) validates missing required
-  dependencies (`UnresolvableDependenciesError`) in dev/test builds while
-  `get()` throws on missing required deps at runtime.
+  sibling reads hit the ancestor's cache in $O(1)$. A structural check at
+  scope construction (zero synthetic evaluation, **always on** in every build,
+  from Stage 2 onward) validates missing required dependencies
+  (`UnresolvableDependenciesError`, `TOMBSTONE`-aware) and cycles over the
+  declared dependency names; `get()` additionally throws on required
+  dependencies that decline at runtime, and an in-progress set catches cycles
+  through inherited `"consuming"` synthetics.
   - **Retire `localDependencies === 0` silent drop:** Legacy
     `LocalScopeProperties.resolveSyntheticProperties` (`scope-resolution.mjs`)
     dropped synthetics whose dependencies lived solely in the parent unless
@@ -455,8 +473,11 @@ Deep lazy evaluation breaks silently if any of these four traps slip back in:
      `inputCascade.get()` on parent-derived `layout/width` / `layout/height`
      and must be refactored to emit a `SyntheticValue` dependency instead.
 3. **Implicit whole-scope scans & prefix loops:** Any `for (const [k, v] of map)`
-   consumer (`getAxesLocations`, `actorApplyCssProperties`, prefix-based
-   `inheritancePolicyGen`) forces every key in the scope. Stage 2 eliminates
+   consumer (`setTypographicPropertiesToSample`, `getAxesLocations`,
+   `getStyleLinks`, the property listings in `processed-properties.mjs` /
+   `animation-animanion.mjs` / `motion-stage.mjs`, `axes-parameters.mjs`,
+   prefix-based `inheritancePolicyGen`) forces every key in the scope
+   (`actorApplyCssProperties` already uses point lookups). Stage 2 eliminates
    these via `SubScope<T>`, `PropertyKey.defaultPropagation` metadata, and removing
    `[Symbol.iterator]` from `Scope`.
 4. **Unmarked declining synthetics forcing `has(key)`:** If any `SyntheticValue`
