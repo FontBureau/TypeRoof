@@ -245,58 +245,75 @@ baking fragile `/`-split string conventions into routing.
      implementations (`type-stage/defaults.mjs`, `Ramp`'s `getTypeSpecDefaultsMap`
      usage, and `TypeToolsGrid`'s `typeToolsGridGetDefaults` /
      `_getGridPropertiesDefaultsMap`).
-5. **Switch `Scope` to deep demand-driven `SyntheticValue` evaluation & remove implicit whole-scope iteration:**
-   - Once prefix-scanning `for..of` loops (`getAxesLocations`, `actorApplyCssProperties`,
-     prefix-based `inheritancePolicyGen`) and `hasParentProperty()` null-patching
-     hacks (`languageTagGen`, `blockMarginsGen`, `inlineMarginsGen`) are gone,
-     replace eager per-scope `topologicalSortKahn` evaluation with deep
-     demand-driven, memoized `SyntheticValue` resolution on read:
-     - Preserve cycle detection via an in-progress set and keep
-       `UnresolvableDependenciesError` fail-fast via a cheap zero-eval
-       structural key-presence check in dev/test builds plus runtime throw on
-       `get()` (keeping `type-specnion.test.mjs`'s required-dependency tests
-       green).
-     - Retire `scope-resolution.mjs`'s `localDependencies === 0` drop rule so
-       parent/overlay-only Runions (needed in Stage 3 for Font Harmonization
-       and Dark-Mode `GRAD`) evaluate cleanly instead of being silently dropped.
-   - **Avoid the outbound-copy & generator-read traps:** Rewrite
-     `getInheritableProperties()` from copying `new Map(ownProperties)` into a
-     **lazy, memoized outbound projection facade** over
-     `[tombstones, outboundControls, ownLayer]` (zero copy, zero iteration,
-     preserving object identity for `StateComparison`) so a `SyntheticValue`
-     three scopes up stays unevaluated until a descendant reads it. Keep
-     generator-time `inputCascade.get()` strictly limited to plain
+5. **Lazy-ready `Scope` API & always-on structural validation (evaluation stays eager):**
+   - Remove implicit `[Symbol.iterator]` / `entries()` / `values()` / `forEach()`
+     / `size` from the hot `Scope` interface and expose `get(key)`, `has(key)`,
+     zero-eval `declaredKeys()` / `peek(key)`, opt-in read tracking
+     (`compositor.setReadTracking(bool)` + `scope.getReadKeys()`, zero cost when
+     disabled), and an explicit `materializeAll()` escape hatch for tests,
+     snapshots, and debug tools.
+   - Move the whole-scope scan consumers onto point lookups, `SubScope<T>`, or
+     `declaredKeys()`: `setTypographicPropertiesToSample` (OpenType features +
+     axes) and `getAxesLocations` (`actors/properties-util.mjs`), `getStyleLinks`
+     (`registered-properties-definitions.mjs`, 4 callers), the property listings
+     in `processed-properties.mjs`, `animation-animanion.mjs`, and
+     `motion-stage.mjs`, plus `axes-parameters.mjs` and
+     `dev-layouts/example-key-moments.mjs`. (`actorApplyCssProperties` already
+     uses point lookups over fixed property descriptions.)
+   - One `resolveKey` algorithm (see `purpose-slot-routing.md` §5.5) backs every
+     read, while each scope still **settles its own synthetics eagerly at
+     construction** — identical results (Stage 0 parity), so the later switch
+     to demand-driven evaluation (Stage 3 step 6) stays internal to `Scope`.
+   - **Always-on structural validation at construction (zero evaluation):**
+     missing required dependencies (key presence, `TOMBSTONE`/withheld-aware —
+     today's `UnresolvableDependenciesError` pre-pass) and dependency cycles
+     (Kahn over the *declared* dependency names) fail loudly in every build,
+     keeping `type-specnion.test.mjs`'s required-dependency tests green.
+   - Retire `scope-resolution.mjs`'s `localDependencies === 0` drop rule so
+     parent/overlay-only Runions (needed in Stage 3 for Font Harmonization and
+     Dark-Mode `GRAD`) evaluate cleanly instead of being silently dropped.
+   - Mark declining synthetics explicitly (`SyntheticValue<T | typeof NO_VALUE>`
+     / `{ mayDecline: true }`); `optional: true` implies `mayDecline` (a dropped
+     optional synthetic lets lower layers show through).
+   - Keep generator-time `inputCascade.get()` strictly limited to plain
      config/algorithm selectors (never derived Runion outputs — refactor
      `availableSizesGen` in `node-properties-generators.mjs:58` off
      `inputCascade.get()` onto a `SyntheticValue` dependency).
-   - Mark declining synthetics explicitly (`SyntheticValue<T | typeof NO_VALUE>`
-     / `{ mayDecline: true }`) so `has(key)` never forces non-declining
-     synthetics.
-   - **Opt-in reading-scope (`late`) `SyntheticValue`:** Default evaluation
-     remains **defining-scope** (required for parent snapshots like
-     `exportPurposes` / `metrics:host-reference` and compounding rules like `em`
-     `relativeFontSize` or margin subtraction). With demand-driven
-     `_synthCache`, `SyntheticValue` can optionally support `evaluationScope: "reading"`
-     (`late: true`) so an inherited reactive formula (`autoOPSZ`, `AxesMath`
-     in pure `SimplePatch`es, `AutoLinearLeading`, Dark-Mode `GRAD`) evaluates
-     against the reading scope's own inputs and memoizes in `readingScope._synthCache`
-     instead of re-emitting generators on every child. *(Stage 3 must account
-     for `late` synthetics in child hot-key classification and `sealed`
-     boundary crossings — see `purpose-slot-routing.md` Section 6.)*
-   - Remove implicit `[Symbol.iterator]` / `entries()` / `values()` / `forEach()`
-     / `size` from the hot `Scope` interface so consumers cannot accidentally
-     defeat laziness: expose `get(key)`, `has(key)`, zero-eval
-     `declaredKeys()` / `peek(key)` (deep non-forcing inspection), opt-in
-     read tracking (`compositor.setReadTracking(bool)` + `scope.getReadKeys()`
-     to flag hungry consumers with zero cost when disabled), and an explicit
-     `materializeAll()` escape hatch for tests, snapshots, and debug tools.
+   - **Snapshot model (unchanged):** scopes remain immutable snapshots replaced
+     on change (as `TypeSpecLiveProperties.update` does today), with memo caches
+     living and dying with the instance; there is no per-key change
+     notification — hot per-frame values go through Stage 1's hot/cold
+     partition instead.
+   - Add an **evaluation-count probe** (vitest on the wikipedia fixture counting
+     executed `SyntheticValue`s; deterministic, no timing) and record its
+     baseline for Stage 3 step 6.
+6. **`SyntheticValue` evaluation scope (`evaluationScope: "defining" | "consuming"`):**
+   - Add an option on the `SyntheticValue` definition (next to `optional`):
+     - `"defining"` (default, today's behavior): evaluates in the scope that
+       yields it; descendants inherit the settled value.
+     - `"consuming"`: descendants inherit the formula, which evaluates against
+       each consuming scope's own inputs (until a scope overrides the key) —
+       e.g. `autoOPSZ` following a child's own `fontSize` instead of
+       re-yielding `axisLocationsGen` in every `TypeSpec` scope.
+   - Independent of evaluation timing: works with Stage 2's eager settlement
+     (each consuming scope evaluates the inherited formula at construction).
+   - `exportPurposes` synthetics and compounding rules (`em`
+     `relativeFontSize`, margin subtraction) stay `"defining"`. For `sealed`
+     boundary crossings and `MotionStage` hot-key promotion of inherited
+     `"consuming"` synthetics, see `purpose-slot-routing.md` §6.5.
+   - Candidates: `autoOPSZ`, `AxesMath` in pure `SimplePatch`es,
+     `AutoLinearLeading`, Dark-Mode `GRAD`. Today's "transport raw inputs,
+     re-derive at the consumer" workarounds (`CONTAINING_FONT_SIZE` in
+     `fontSizePatchGen`, `axisMathLocationsGen`, consuming-node em/en
+     conversion in `node-properties-generators.mjs`) may migrate one at a
+     time, each verified against Stage 0 parity.
 
 **Positive change shipped at Stage 2:** End-to-end compile-time typing across
 `CascadingMap` and `SyntheticValue` Runions, single-source-of-truth defaults
-(including non-inheriting properties), demand-driven memoized evaluation
-(unused/shadowed Runions never execute, no accidental full-scope scans),
-explicit `NO_VALUE` absence semantics, and removal of the highest-friction
-glue layer in the codebase.
+(including non-inheriting properties), a lazy-ready `Scope` API with no
+accidental full-scope scans, always-on structural dependency validation,
+opt-in consuming-scope `SyntheticValue`s, explicit `NO_VALUE` absence
+semantics, and removal of the highest-friction glue layer in the codebase.
 
 ---
 
@@ -395,12 +412,37 @@ domain payoffs — starting with multilingual **Language Patches** (`de` / `en` 
    - Validate author-controlled layer reordering (dragging Theme / Typeface /
      Language Patch / Proofing Patch order in the overlay stack) and confirm no
      language-specific special cases leaked into the engine.
+6. **Switch `Scope` to deep demand-driven `SyntheticValue` evaluation:**
+   - Replace Stage 2's eager per-scope settlement with demand-driven, memoized
+     evaluation behind the same `resolveKey` (per-scope `_synthCache`): only
+     the winning `SyntheticValue` and its transitive dependencies execute, in
+     the scope that owns the evaluation (`"defining"` or `"consuming"`).
+     Results stay identical; only *when* entries evaluate changes.
+   - Rewrite `getInheritableProperties()` from copying `new Map(ownProperties)`
+     into a **lazy, memoized outbound projection facade** over
+     `[tombstones, outboundControls, ownLayer]` (zero copy, zero iteration,
+     preserving object identity for `StateComparison`) so a `SyntheticValue`
+     three scopes up stays unevaluated until a descendant reads it.
+   - Keep Stage 2's always-on structural validation; add a runtime throw on
+     `get()` for required dependencies that decline at runtime (`mayDecline` /
+     `optional`) and an in-progress set for cycles through inherited
+     `"consuming"` synthetics.
+   - **Why:** forward-looking, not driven by today's consumers (the TypeStage
+     styler reads nearly every key anyway): Patch/overlay Runions (Font
+     Harmonization, Dark-Mode `GRAD`, Proofing Lenses) and inherited
+     `"consuming"` formulas pay only where read, plugin/portable actors don't
+     pay for unread ports, and the Provenance Inspector gains a truthful
+     `unevaluated` status.
+   - Scheduled after Pilots 1–2 so the switch is verified against real
+     overlay-heavy documents: Stage 0 parity, Pilot tests, and the
+     evaluation-count probe compared against its Stage 2 baseline.
 
 **Positive change shipped at Stage 3:** Language Patches without duplicated `TypeSpec` subtrees, scope
 Patches sharing one mechanism and one precedence order with StylePatches,
 multilingual side-by-side documents with optical harmonization, inspectable
-property provenance, and author-controlled overlays for themes, typeface
-comparisons, and proofing lenses.
+property provenance, author-controlled overlays for themes, typeface
+comparisons, and proofing lenses, and demand-driven evaluation (unread or
+shadowed Runions never execute).
 
 ---
 
@@ -483,8 +525,8 @@ composed typography inside motion scenes.
 | :--- | :--- | :--- | :--- |
 | **0. Safety Net & Hygiene** | Golden parity suite (`TypeStage`, `MotionStage`, `Videoproof`, `TypeToolsGrid`, `Ramp`), `DEMARCATION_FALLBACK`, Runion contract tests, schema versioning + drift-detection CI | PPS bugs H & I, styler `getDefault` hacks | Baseline + schema drift guard established |
 | **1. Unify Engine & Port `Animanion`** | Strict-TS `lib/js/compositor/`, temporal hot/cold eval *(spike first)*, `Videoproof` + `MotionStage` + aux callers ported, per-cell Grid scope eval | `LocalScopeAnimanion`, `HierarchicalScopeAnimanion`, `DependentValue`, manual `dependencyDepth`, `_applyDimensions` `autoOPSZ` hack | 100% Stage 0 parity (all layouts) |
-| **2. Retire PPS & Fix Defaults** | Typed `PropertyKey<T>`, `SubScope<T>`, typed `SyntheticValue` + `NO_VALUE`, 4-step default lookup, demand-driven memoized `Scope` (`declaredKeys()` / `materializeAll()`) | ~9 `get*PPSMap` factories (incl. `TypeToolsGrid`), `ProcessedPropertiesSystemRecord`, duplicated `getDefaults` & primal-draft hacks, `return null` drop-semantics, implicit whole-scope iteration | 100% Stage 0 parity + `tsc --strict` |
-| **3. Overlays, Language Patches & Provenance** | Typed `PurposeKey<T>`, `overlays: OverlayStackModel` (`PatchBindingModel` w/ `defaultApplyMode` + `exportRules`), `boundary: ScopeBoundaryModel` (`mode`, `slotPurposes`, `propagation: 'eigen' \| 'inherit'`, `exportPurposes`, `withholdPurposes`, lazy `WeakMap` auto-ports), scope Patches `SimplePatch`/`CompositePatch` (`scopePatchesSource`), `de`/`en`/`ar` Language Patches, **Provenance Inspector UI** (`scope.explain()`) | — | Zero-config = 100% Stage 0 parity + multilingual, provenance & overlay tests |
+| **2. Retire PPS & Fix Defaults** | Typed `PropertyKey<T>`, `SubScope<T>`, typed `SyntheticValue` + `NO_VALUE`, 4-step default lookup, lazy-ready `Scope` API (`declaredKeys()` / `peek()` / `materializeAll()`) with eager settlement + always-on structural validation, `evaluationScope: "defining" \| "consuming"` | ~9 `get*PPSMap` factories (incl. `TypeToolsGrid`), `ProcessedPropertiesSystemRecord`, duplicated `getDefaults` & primal-draft hacks, `return null` drop-semantics, implicit whole-scope iteration | 100% Stage 0 parity + `tsc --strict` |
+| **3. Overlays, Language Patches & Provenance** | Typed `PurposeKey<T>`, `overlays: OverlayStackModel` (`PatchBindingModel` w/ `defaultApplyMode` + `exportRules`), `boundary: ScopeBoundaryModel` (`mode`, `slotPurposes`, `propagation: 'eigen' \| 'inherit'`, `exportPurposes`, `withholdPurposes`, lazy `WeakMap` auto-ports), scope Patches `SimplePatch`/`CompositePatch` (`scopePatchesSource`), `de`/`en`/`ar` Language Patches, **Provenance Inspector UI** (`scope.explain()`), demand-driven `Scope` evaluation | Eager per-scope settlement, copying `getInheritableProperties()` | Zero-config = 100% Stage 0 parity + multilingual, provenance & overlay tests + evaluation-count probe vs. Stage 2 baseline |
 | **4. Slim `Layer`, Plugin Actors & Portable Actors** | `Shell + ownProperties` plugin actors, slim `Layer` (`LayerContainerPatch + overlays`), `'sealed'` portable `Actor`s (incl. `Layer`s) & Slot Inspector UI | `TypeSettingKeyMomentModel` superset bloat on `Layer`, Metamodel `parentFont` wiring, hardcoded `_AbstractDynamicStructModel` root deps | Same serialized actor works in 2+ host contexts; plugin actor needs zero `Layer`/root edits |
 | **5. Cross-Stage Embedding & Super-Proof** | `TypeToolsGrid` / `Ramp` as Actors, `TypeStage` ↔ `MotionStage` host-renderer/scheduler embedding | `_styleBackgroundElsewhereFN` hack | 60fps hot actor in `TypeStage` without cold relayout; Super-Proof composition |
 
