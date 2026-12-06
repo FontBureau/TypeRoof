@@ -277,8 +277,106 @@ ported or retired in Stage 1 Steps 4–5 before deleting `animation-animanion.mj
    invoked for Cold tracks during `getPropertiesFromGlobalT`, and static
    `TypeStage` scopes return identical `===` map references across ticks.
 
+---
+
+## 8. Momentary KeyMoment Properties (Stage 2 Extension)
+
+*Roadmap 3, Stage 2 step 7. Builds on typed property keys and the 4-step
+default chain (Stage 2 steps 1–2); Stage 1 keeps `getPropertyValue` verbatim.*
+
+### 8.1 Problem
+
+A KeyMoment property is sparse: `getPropertyValue` interpolates between the
+nearest KeyMoments that set it and clamps (non-loop) or wraps (loop) beyond
+them. A value meant for one KeyMoment therefore leaks: set only on KM 1, it
+holds for the whole timeline; with a pinned value on KM 0, it fades back
+across every later KeyMoment of a loop. The `Styles` Layer in
+`docs/states-library/demos/decovar-specimen.json` (19 KeyMoments, one Decovar
+style each) therefore sets all 15 axes on every KeyMoment: 285 axis values,
+33 of them non-zero.
+
+### 8.2 Modes & Configuration
+
+| Mode | Meaning |
+| :--- | :--- |
+| `sustained` (default, today) | The value belongs to the property's `propertyData`: interpolate to the adjacent KeyMoments that set the property, clamp or wrap beyond them. |
+| `momentary` | The value applies at its KeyMoment only; adjacent KeyMoments read the **baseline** unless they set the property themselves. |
+
+```js
+export const PropertyModeModel = _AbstractEnumModel.createClass(
+        "PropertyModeModel",
+        ["sustained", "momentary"],
+        "sustained",
+    ),
+    // Keyed by property name ("axesLocations/BLDA", "colors/textColor/L") or by a
+    // property-name prefix ending at "/" ("axesLocations", "colors/textColor").
+    PropertyModesModel = _AbstractOrderedMapModel.createClass(
+        "PropertyModesModel",
+        PropertyModeModel,
+    );
+// KeyMoment: ["propertyModes", PropertyModesModel]
+// Actor:     ["defaultPropertyModes", PropertyModesModel] // default for all of its KeyMoments
+```
+
+- **Resolution per property name:** KeyMoment full name → KeyMoment prefix
+  (longest first) → actor full name → actor prefix → `sustained`.
+- Keys use today's property names; after Stage 2 they become `PropertyKey`s
+  (plus a `SubScope` part). Unknown keys are ignored and flagged in the UI,
+  not rejected (axis tags depend on the font).
+- Modes apply to a KeyMoment scope's whole contribution, including properties
+  from its `overlays`
+  ([Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/) §7.1).
+
+### 8.3 Baseline
+
+The baseline of property `p` at `t` is what the actor scope resolves for `p`
+without its momentary values:
+
+1. `p`'s `sustained` values on other KeyMoments, sampled at `t` by
+   `getPropertyValue` (unchanged);
+2. otherwise the rest of the cascade at `t` (overlays, parent) →
+   `DEMARCATION_FALLBACK` → `PropertyKey.defaultValue`; for axes, the font's
+   default location (`axisRanges[tag].default`).
+
+Because step 2 ends at a default, every registered property has a baseline.
+The baseline is sampled at the current `t`, not baked at `momentT`, so an
+animated parent value works as a baseline (no conflict with §2.1).
+
+### 8.4 Evaluation
+
+Between adjacent KeyMoments `KM j` and `KM j+1`, each side contributes its
+momentary value for `p` if it has one, otherwise `baseline(t)`; the two are
+combined with today's `interpolate` and `KM j+1`'s easing. If neither side is
+momentary, `p` is `baseline(t)`.
+
+- Edges are continuous; consecutive momentary values interpolate directly
+  (decovar "Flared" → "Flared Open", both `TRMB = 1000`).
+- Discrete values (`textRun`, enums) keep today's hold: the momentary value
+  shows from its KeyMoment until the next one.
+- Adjacency follows KeyMoment order, wrapping in loops; zero-duration
+  KeyMoments keep today's `.at(0)` / `.at(-1)` step semantics.
+- Sub-properties stay independent: a momentary `axesLocations/BLDA` leaves the
+  other axes on their own values (`SubScope` merge `"entries"`).
+
+### 8.5 Implementation & Verification
+
+- `getPropertyValue` stays verbatim and samples only `sustained` values;
+  momentary values are collected per property (`momentT` → value, like
+  `propertyData`) and combined by a thin wrapper.
+- A property with any momentary value is Hot (§3).
+- Default `sustained` is today's behavior: no schema migration, no Stage 0
+  drift.
+- Unit tests (`timeline.test.ts`): rise and fall against a constant and an
+  animated baseline, consecutive momentary values, discrete hold, loop wrap,
+  zero-duration KeyMoments, and precedence of full names vs. prefixes between
+  KeyMoment and actor.
+- Pilot fixture: a copy of `decovar-specimen.json` whose `Styles` Layer sets
+  `defaultPropertyModes: { axesLocations: "momentary" }` and keeps only the
+  33 non-zero axis values renders frame-identical to the original (provided
+  Decovar's default axis locations are 0; verify against the font).
+
 ## Related Documents
 
-- [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/) — Full staged execution plan (Stage 1 Steps 1–7).
+- [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/) — Full staged execution plan (Stage 1 Steps 1–7; Stage 2 step 7 for §8).
 - [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/) — Target overlay, Domain Patch, and shared-actor architecture.
 - [Compositor: Roadmap]({{rootPath}}docs/planning/compositor/roadmap/) — Original hot/cold and `ValueSpace` design notes.
