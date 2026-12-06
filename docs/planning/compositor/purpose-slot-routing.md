@@ -154,8 +154,8 @@ precedence; higher layer wins per `ScopeKey<T>`).
   lookup advances to the *next* name in `slotPurposes` (see §5.5, Key Runtime
   Invariants).
 - **Multi-purpose patches work in two ways:**
-  1. One property on a `SimplePatch` exports to multiple purposes (e.g., `ar`'s
-     `font` sets `exportPurposes: ["body", "heading"]`), or
+  1. One Patch property is published under multiple purposes by its binding's
+     `exportRules` (e.g., `ar`'s `font` with `asPurposes: ["body", "heading"]`), or
   2. A `CompositePatch` composes separate `SimplePatch`es exporting different
      properties to different purposes (e.g., `[NaskhPatch (→ body),
      KufiPatch (→ heading)]`).
@@ -164,7 +164,7 @@ precedence; higher layer wins per `ScopeKey<T>`).
   when painting a box), a `CalloutPatch` attached directly to a box paints that
   box without leaking to its children, while a `DarkModePatch` can distribute a
   surface color downward without painting intermediate containers by setting
-  `applyMode: "export-only", exportPurposes: ["surface"]`. Any card/box that
+  `applyMode: "export-only", asPurposes: ["surface"]`. Any card/box that
   wants it binds `BACKGROUND_COLOR ← slot(["surface"])` and still spends
   `BACKGROUND_COLOR` locally (`propagation: "eigen"`).
 - **Overlays inject only where attached:** Overlays are **not** re-stacked on
@@ -213,6 +213,21 @@ scope so authors test live slot binding directly. Because both `ownLayer`
 reusable actor's `ownProperties` and attached overlays apply cleanly to the
 actor itself while remaining insulated from the host stage.)*
 
+### Two Ways to Publish a Purpose (`asPurposes` vs. `exportPurposes`)
+
+| | `PatchBinding.exportRules[k].asPurposes` | `boundary.propertyRules[k].exportPurposes` |
+| :--- | :--- | :--- |
+| **Publishes** | the bound Patch's raw entry for `k` (synthetics evaluate against `S`, §5.3) | `S`'s settled value of `k` (`"defining"`, §6) |
+| **Emitted into** | `S.overlayLayers` (cascade level 2, inbound) | `S`'s outbound facade (Wall C) |
+| **Visible to `S`** | yes (feeds `S`'s own slots) | no (never clobbers `S`) |
+| **Visible to children** | yes, via pass-through | yes |
+| **Active when** | `applyMode` is `"export-only"` or `"both"` | list non-empty |
+| **Typical use** | `DarkModePatch` → `color:"surface"`; badge `strokeColor ← slot(["accent"])` | `metrics:"host-reference"` for an embedded blockquote |
+
+If both publish the same purpose on `S`, `S` reads the `asPurposes` value and
+its children read the `exportPurposes` value, because outbound controls sit
+above pass-through in the facade (§5.5).
+
 ---
 
 ## 4. Metamodel Implementation Proposal
@@ -239,7 +254,7 @@ actor itself while remaining insulated from the host stage.)*
   the Scope itself (backing Section 7.1's Cold Routing Fast Path).
 - **Non-destructive toggling:** Toggling `inputMode`, `propagation`,
   `applyMode`, `defaultApplyMode`, `blocked`, or `boundary.mode` **never
-  clears** `slotPurposes`, `exportPurposes`, `importPurposes`, or
+  clears** `slotPurposes`, `asPurposes`, `importPurposes`, or
   `purposePorts`. Inactive lists are preserved in state (dimmed in UI, ignored
   at runtime) so authors can A/B toggle without losing configuration.
 - **Two attachment positions, two Patch kinds (same mechanism, different semantics):**
@@ -314,6 +329,20 @@ actor itself while remaining insulated from the host stage.)*
     keeps O(edited spine) reuse while `scopePatchesSource` is unchanged; old
     `scopePatchesSource` snapshots GC automatically).
 
+### Author-Facing Settings & UI Tiers
+
+| Tier | Settings | Typical use |
+| :--- | :--- | :--- |
+| **1. Overlay stack** | `source`, `enabled`, `label`, order | Attach and reorder Language, Typeface, and Theme Patches |
+| **2. Routing** | `inputMode: "slot"` + `slotPurposes`, `propagation`, `exportPurposes`, `withholdPurposes` | Multi-role fonts and colors, `color:"surface"`, `metrics:"host-reference"` |
+| **3. Advanced** | `defaultApplyMode: "ignore"` + `exportRules` (`applyMode`, `asPurposes`), `inputMode: "local-only"`, `mergeMode` | Cherry-picking from central Patches, CSS-`initial`-like resets, `unit` merges |
+| **4. Sealed actors** | `mode: "sealed"`, `purposePorts` (`blocked`, `importPurposes`) | Portable `Actor`s and `Layer`s |
+
+Tiers order disclosure in the UI, not scheduling: the Metamodel-driven editing
+UI for `overlays` and `boundary` ships in the same step that instantiates these
+models on a scope. Tier 1 is shown by default; higher tiers are disclosed
+progressively and flagged when set.
+
 ### Metamodel Definitions
 
 ```js
@@ -329,9 +358,9 @@ actor itself while remaining insulated from the host stage.)*
 /**
  * Controls whether a bound Patch writes to PropertyKey<T>, publishes typed
  * PurposeKey(s), or both.
- *   'direct'      — apply to PropertyKey<T> only (exportPurposes preserved, inactive)
- *   'export-only' — publish PurposeKey(s) in exportPurposes; do not touch PropertyKey<T>
- *   'both'        — apply to PropertyKey<T> AND publish exportPurposes PurposeKey(s)
+ *   'direct'      — apply to PropertyKey<T> only (asPurposes preserved, inactive)
+ *   'export-only' — publish PurposeKey(s) in asPurposes; do not touch PropertyKey<T>
+ *   'both'        — apply to PropertyKey<T> AND publish asPurposes PurposeKey(s)
  */
 export const PatchApplyModeModel = _AbstractEnumModel.createClass(
         "PatchApplyModeModel",
@@ -357,8 +386,10 @@ export const PatchApplyModeModel = _AbstractEnumModel.createClass(
         "PatchExportRuleModel",
         // How this property from the bound Patch enters the overlay layer.
         ["applyMode", PatchApplyModeModel],
-        // Purpose names published under (prop.valueType, name) when applyMode !== 'direct'.
-        ["exportPurposes", PurposeNameListModel],
+        // Purpose names this Patch property is published as, under (prop.valueType, name),
+        // into S's overlay layer when applyMode !== 'direct' (visible to S and its children;
+        // contrast PropertyRoutingRuleModel.exportPurposes, §3).
+        ["asPurposes", PurposeNameListModel],
     ),
     // Keyed strictly by registered PropertyKey.id.
     // (NOTE: relaxing validateKeyFn could be an option later if lax missing-plugin tolerance is desired.)
@@ -498,7 +529,8 @@ export const PropertyInputModeModel = _AbstractEnumModel.createClass(
         // 'inherit' → propagate settled PropertyKey to children
         ["propagation", PropertyPropagationOrEmptyModel],
         // Re-exports this scope's settled value to descendants as PurposeKey(s)
-        // via DEMARCATION_INHERITANCE (works even when propagation === 'eigen').
+        // via DEMARCATION_INHERITANCE (works even when propagation === 'eigen';
+        // not visible to S itself; contrast PatchExportRuleModel.asPurposes, §3).
         ["exportPurposes", PurposeNameListModel],
         // SubScope<T> keys only. empty → PropertyKey.defaultMerge ?? valueType.defaultMerge;
         // 'unit' on S masks inherited entries for S and its children (see §5.5).
@@ -675,8 +707,8 @@ Notice what this buys:
      - rule absent & `defaultApplyMode === "direct"` → emit `[propKey, entry]`
      - rule absent & `defaultApplyMode === "ignore"` → omit `propKey` (opt-in cherry-picking)
      - rule present with `applyMode === "direct"` → emit `[propKey, entry]`
-     - rule present with `applyMode === "export-only"` → emit `[purposeKey(propKey.valueType, name), entry]` for each `name` in `rule.exportPurposes` (omit `propKey`)
-     - rule present with `applyMode === "both"` → emit both `[propKey, entry]` and `[purposeKey(propKey.valueType, name), entry]` for each `name` in `rule.exportPurposes`
+     - rule present with `applyMode === "export-only"` → emit `[purposeKey(propKey.valueType, name), entry]` for each `name` in `rule.asPurposes` (omit `propKey`)
+     - rule present with `applyMode === "both"` → emit both `[propKey, entry]` and `[purposeKey(propKey.valueType, name), entry]` for each `name` in `rule.asPurposes`
      Return `[labeledLayer(binding.label || patch.name, projectedMap)]`.
    - **`CompositePatch`:** Recursively compile `patch.items` in order (highest-precedence first) into a flat list of labeled sub-layers. If the outer `PatchBinding` declares `defaultApplyMode === "ignore"` or non-empty `exportRules`, re-project `PropertyKey` entries across those sub-layers accordingly (while passing already-exported `PurposeKey`s through unless withheld downstream).
 4. **Evaluation scope of `SyntheticValue`s inside a `SimplePatch`:**
@@ -1035,7 +1067,7 @@ the ancestor's synthetic remained `unevaluated`.)*
      `purposeKey(VALUE_COLOR, "heading")` with zero collision and arbitrary
      purpose strings (`"ar:heading"`, `"custom/accent"`).
    - Composed `CascadingMap` + `slotPurposes` first-hit precedence (including
-     multi-purpose `exportPurposes`, `CompositePatch` multi-role composition,
+     multi-purpose `asPurposes`, `CompositePatch` multi-role composition,
      and `mayDecline` / `NO_VALUE` continuation along `slotPurposes`).
    - Universal `local-first` behavior across `open` / `sealed` / `local-only` /
      `slot`, including `ownProperties` (`ownLayer`) winning over attached
@@ -1055,6 +1087,10 @@ the ancestor's synthetic remained `unevaluated`.)*
      `importPurposes` override, and `blocked: true`.
    - `exportPurposes` non-self-clobbering & `withholdPurposes` `TOMBSTONE`
      fallback.
+   - `asPurposes` vs. `exportPurposes` on the same purpose: a binding
+     publishing `color:"accent"` via `asPurposes` plus a rule exporting `S`'s
+     settled `textColor` as `color:"accent"`; `S`'s slots read the
+     `asPurposes` value, its children read the `exportPurposes` value.
    - `SyntheticValue` re-entry reading a `slot`-resolved `PropertyKey`.
    - `scope.explain(propKey)` accuracy across local, overlay, slot, inherited,
      fallback, default, and blocked cases.
@@ -1086,6 +1122,6 @@ the ancestor's synthetic remained `unevaluated`.)*
 ## Related Documents
 
 - [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/) — Target conceptual design and the six capabilities unlocked.
-- [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/) — Staged execution plan (Stage 3 Steps 1–5).
+- [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/) — Staged execution plan (Stage 3 Steps 1–6).
 - [Compositor: Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/) — Stage 1 Step 3 hot/cold temporal engine specification.
 - [DEMARCATION_FALLBACK]({{rootPath}}docs/planning/DEMARCATION_FALLBACK/) — Producer-side scope-local fallbacks.
