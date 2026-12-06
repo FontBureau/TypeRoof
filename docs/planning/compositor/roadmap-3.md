@@ -307,13 +307,27 @@ baking fragile `/`-split string conventions into routing.
      `fontSizePatchGen`, `axisMathLocationsGen`, consuming-node em/en
      conversion in `node-properties-generators.mjs`) may migrate one at a
      time, each verified against Stage 0 parity.
+7. **Momentary KeyMoment properties (`sustained` | `momentary`) ([Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/) §8):**
+   - Add `propertyModes` on KeyMoments and `defaultPropertyModes` on actors
+     (keyed by property name or prefix, e.g. `axesLocations/BLDA`,
+     `axesLocations`); `momentary` values apply at their KeyMoment only, and
+     adjacent KeyMoments read the baseline (`sustained` values, else the
+     cascade → `DEMARCATION_FALLBACK` → default).
+   - Requires steps 1–2 (typed keys, 4-step default chain for the baseline);
+     `getPropertyValue` stays verbatim, a thin wrapper combines momentary
+     values.
+   - Default `sustained` = today's behavior (no migration, no parity drift);
+     pilot: `decovar-specimen.json`'s `Styles` Layer with only its 33
+     non-zero axis values renders frame-identical to the original 285.
 
 **Positive change shipped at Stage 2:** End-to-end compile-time typing across
 `CascadingMap` and `SyntheticValue` Runions, single-source-of-truth defaults
 (including non-inheriting properties), a lazy-ready `Scope` API with no
 accidental full-scope scans, always-on structural dependency validation,
 opt-in consuming-scope `SyntheticValue`s, explicit `NO_VALUE` absence
-semantics, and removal of the highest-friction glue layer in the codebase.
+semantics, momentary KeyMoment properties (no more pinning every property on
+every KeyMoment), and removal of the highest-friction glue layer in the
+codebase.
 
 ---
 
@@ -531,7 +545,7 @@ composed typography inside motion scenes.
 | :--- | :--- | :--- | :--- |
 | **0. Safety Net & Hygiene** | Golden parity suite (`TypeStage`, `MotionStage`, `Videoproof`, `TypeToolsGrid`, `Ramp`), `DEMARCATION_FALLBACK`, Runion contract tests, schema versioning + drift-detection CI | PPS bugs H & I, styler `getDefault` hacks | Baseline + schema drift guard established |
 | **1. Unify Engine & Port `Animanion`** | Strict-TS `lib/js/compositor/`, temporal hot/cold eval *(spike first)*, `Videoproof` + `MotionStage` + aux callers ported, per-cell Grid scope eval | `LocalScopeAnimanion`, `HierarchicalScopeAnimanion`, `DependentValue`, manual `dependencyDepth`, `_applyDimensions` `autoOPSZ` hack | 100% Stage 0 parity (all layouts) |
-| **2. Retire PPS & Fix Defaults** | Typed `PropertyKey<T>`, `SubScope<T>`, typed `SyntheticValue` + `NO_VALUE`, 4-step default lookup, lazy-ready `Scope` API (`declaredKeys()` / `peek()` / `materializeAll()`) with eager settlement + always-on structural validation, `evaluationScope: "defining" \| "consuming"` | ~9 `get*PPSMap` factories (incl. `TypeToolsGrid`), `ProcessedPropertiesSystemRecord`, duplicated `getDefaults` & primal-draft hacks, `return null` drop-semantics, implicit whole-scope iteration | 100% Stage 0 parity + `tsc --strict` |
+| **2. Retire PPS & Fix Defaults** | Typed `PropertyKey<T>`, `SubScope<T>`, typed `SyntheticValue` + `NO_VALUE`, 4-step default lookup, lazy-ready `Scope` API (`declaredKeys()` / `peek()` / `materializeAll()`) with eager settlement + always-on structural validation, `evaluationScope: "defining" \| "consuming"`, momentary KeyMoment properties (`propertyModes`) | ~9 `get*PPSMap` factories (incl. `TypeToolsGrid`), `ProcessedPropertiesSystemRecord`, duplicated `getDefaults` & primal-draft hacks, `return null` drop-semantics, implicit whole-scope iteration | 100% Stage 0 parity + `tsc --strict` |
 | **3. Overlays, Language Patches & Provenance** | Typed `PurposeKey<T>`, `overlays: OverlayStackModel` (`PatchBindingModel` w/ `defaultApplyMode` + `exportRules`), `boundary: ScopeBoundaryModel` (`mode`, `slotPurposes`, `propagation: 'eigen' \| 'inherit'`, `exportPurposes`, `withholdPurposes`, lazy `WeakMap` auto-ports), scope Patches `SimplePatch`/`CompositePatch` (`scopePatchesSource`), `de`/`en`/`ar` Language Patches, **Provenance Inspector UI** (`scope.explain()`), demand-driven `Scope` evaluation | Eager per-scope settlement, copying `getInheritableProperties()` | Zero-config = 100% Stage 0 parity + multilingual, provenance & overlay tests + evaluation-count probe vs. Stage 2 baseline |
 | **4. Slim `Layer`, Plugin Actors & Portable Actors** | `Shell + ownProperties` plugin actors, slim `Layer` (`LayerContainerPatch + overlays`), `'sealed'` portable `Actor`s (incl. `Layer`s) & Slot Inspector UI | `TypeSettingKeyMomentModel` superset bloat on `Layer`, Metamodel `parentFont` wiring, hardcoded `_AbstractDynamicStructModel` root deps | Same serialized actor works in 2+ host contexts; plugin actor needs zero `Layer`/root edits |
 | **5. Cross-Stage Embedding & Super-Proof** | `TypeToolsGrid` / `Ramp` as Actors, `TypeStage` ↔ `MotionStage` host-renderer/scheduler embedding | `_styleBackgroundElsewhereFN` hack | 60fps hot actor in `TypeStage` without cold relayout; Super-Proof composition |

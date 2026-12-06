@@ -971,8 +971,8 @@ policies, `PropertyKey.defaultPropagation: "eigen"`, and author
   shared keys interpolate (or hold, if discrete). This is ordinary sparse-track
   behaviour, the same as for plain KeyMoment fields today (cf. the `Styles`
   Layer in `decovar-specimen.json`, which pins all 15 axes on every
-  KeyMoment), not a routing problem; momentary KeyMoment entries (to be
-  specified) address it. A held dynamic-struct value (a Runion algorithm choice,
+  KeyMoment), not a routing problem; momentary KeyMoment properties
+  (`propertyModes`, Temporal KeyMoments Spike §8) address it. A held dynamic-struct value (a Runion algorithm choice,
   `template`) is likewise just a discrete value track.
 
 ### 7.2 Scope Inspection API (`peek`, `declaredKeys`, `explain`, Read Tracking)
