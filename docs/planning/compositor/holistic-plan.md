@@ -82,7 +82,7 @@ specification in [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/
   `PatchBinding` resolves a `PatchRef` or `InlinePatch` (plus
   `defaultApplyMode: 'direct' | 'ignore'` and optional per-property
   `exportRules` specifying `applyMode: 'direct' | 'export-only' | 'both'` and
-  `exportPurposes`) into labeled `CascadingMap` layer(s), so inspectors can
+  `asPurposes`) into labeled `CascadingMap` layer(s), so inspectors can
   explain *exactly* which layer supplied every resolved property — and generic
   central Patches can be cherry-picked/adapted at the binding site without
   modifying the Patch.

@@ -367,7 +367,7 @@ domain payoffs — starting with multilingual **Language Patches** (`de` / `en` 
    - Reuse the single `PatchBindingModel` (`OverlaySourceModel` = `PatchRef |
      InlinePatch`, `defaultApplyMode: 'direct' | 'ignore'`, plus `exportRules`
      with per-property `PatchApplyModeModel` =
-     `'direct' | 'export-only' | 'both'` and `exportPurposes`) identically for
+     `'direct' | 'export-only' | 'both'` and `asPurposes`) identically for
      both scope `overlays` (`OverlayStackModel`) and `CompositePatch` items
      (following `CompositeStylePatchModel`'s cycle-safe composition), and
      reverse legacy `CompositeStylePatch`'s base → override order via a schema
@@ -378,6 +378,10 @@ domain payoffs — starting with multilingual **Language Patches** (`de` / `en` 
      shared `scopeCompositorMixin`) with non-destructive toggling,
      deduplicating `CoherenceFunction`s, strict key validation, and strictly
      declarative routing (no serialized JS closures).
+   - Ship the Metamodel-driven editing UI for `overlays` and `boundary`
+     together with the models, on every scope model that gains
+     `scopeCompositorMixin`, grouped by settings tier
+     (`purpose-slot-routing.md` §4).
 3. **Language Patch attachment (`LanguageTagModel` + `PatchRef`) & Provenance Inspector UI:**
    - Attach Language Patches explicitly via `PatchRef` on document root / block
      `TypeSpec`s (inline spans keep using StylePatch links), keeping
@@ -461,7 +465,9 @@ boundaries across host configurations.
      and nested child slots surfaced via `WeakMap` auto-ports + explicit
      `purposePorts` overrides/blocks.
    - Metamodel-driven **Slot / Routing Inspector UI** for viewing active
-     bindings and rebinding any slot or port per instance.
+     bindings and rebinding any slot or port per instance, extending the
+     existing `overlays` / `boundary` editors with effective, auto-discovered
+     ports.
 2. **Slim `Layer` & `Shell + ownProperties` plugin-actor architecture:**
    - Refactor `LayerActorModel` off the monolithic `TypeSettingKeyMomentModel`
      superset onto `Shell + LayerContainerPatch (ownProperties) + overlays`
@@ -534,7 +540,7 @@ composed typography inside motion scenes.
 
 - [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/) — Target conceptual design for overlays, Language Patches, and shared actors.
 - [Compositor: Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/) — Stage 1 Step 3 specification for `getPropertyValue`, cold/hot classification, and `LAST_T`.
-- [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/) — Stage 3 implementation specification for typed `PurposeKey<T>`, unified `Patch`, `OverlayStackModel` / `PatchBindingModel`, `ScopeBoundaryModel` (`mode`, `purposePorts`, `propertyRules`, `withholdPurposes`), runtime resolution architecture, `DEMARCATION_INHERITANCE`, and `scope.explain()`.
+- [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/) — Stage 3 implementation specification for typed `PurposeKey<T>`, scope Patches, `OverlayStackModel` / `PatchBindingModel`, `ScopeBoundaryModel` (`mode`, `purposePorts`, `propertyRules`, `withholdPurposes`), runtime resolution architecture, `DEMARCATION_INHERITANCE`, and `scope.explain()`.
 - [Compositor: Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/) & [Compositor: Roadmap]({{rootPath}}docs/planning/compositor/roadmap/) — Earlier Compositor roadmaps and Stage 6 deferred horizon items.
 - [Subsystem Maturity Map]({{rootPath}}docs/planning/overview/maturity-map/) — Overall subsystem maturity across TypeRoof.
 - [PPS: Second Analysis]({{rootPath}}docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/) — PPS fixes H, I, and G.
