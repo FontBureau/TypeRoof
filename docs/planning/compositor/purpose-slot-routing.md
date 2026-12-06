@@ -934,27 +934,46 @@ policies, `PropertyKey.defaultPropagation: "eigen"`, and author
 
 ## 7. Cold Routing vs. Hot Temporal Values & Lazy Provenance
 
-### 7.1 Cold Routing Fast Path *(Cautionary Remark: Requires Further Review)*
+### 7.1 KeyMoment Scopes & Cold Routing Fast Path
 
-- **Fast path (static routing):** Because `ScopeBoundaryModel` lives strictly
-  on the Scope (never on individual `KeyMoment`s), when overlay Patch types and
-  `exportRules` do not change across `keyMoments`, slot and port wiring resolves
-  **once in Cold build**:
+- **Two scope levels (matching today's `Animanion`):**
+  1. **KeyMoment scope `K_i` at `momentT_i`:** `K_i.ownProperties` ▸
+     `K_i.overlays` yield `K_i`'s **own contribution only** (never inherited
+     values, so tracks stay sparse). Today
+     `LocalScopeAnimanion._propertiesGenerator` (`animation-animanion.mjs:475`)
+     yields these per KeyMoment; KeyMoment-baked synthetics (`DependentValue`,
+     e.g. `autoOPSZ`) resolve at `momentT` against the same actor's tracks only
+     (`_resolveLocalPropertyDependency`, l.513; reading parent scopes / overlays
+     is the TODO at l.521, planned in
+     [Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/) §2.1).
+  2. **Actor scope `S` at `t`:** `getKeyMomentsAnalysis` (l.69) turns the
+     contributions into per-key tracks; their values sampled at `t` form
+     `S.ownLayer` ▸ `S.overlays` ▸ `parentOutbound` (today
+     `HierarchicalScopeAnimanion.getPropertiesFromGlobalT`, l.794). KeyMoment
+     overlays therefore sit above `S`'s static overlays.
+- **Routing is constant in `t`:** A track exists at every `t` once any
+  KeyMoment sets its key (clamping outside its range, wrapping in loops), so
+  the key set — including `PurposeKey`s published by KeyMoment overlays via
+  `asPurposes` — is the union over all KeyMoments. Routing is not animated:
+  `S.overlays` and `S.boundary` belong to `S` (KeyMoments carry no
+  `boundary`), and `S` passes its scope at `t` to its children. Slot and port
+  wiring therefore resolves **once in Cold build**:
   - If the bound upstream key is in `upstreamHotKeys` (e.g., a parent `Layer`
-    animates `textColor` with `exportPurposes: ["accent"]`, or an animated
-    `InlinePatch` on a `KeyMoment` exports an interpolated purpose track), the
-    local property is automatically marked **Hot** and reads live values at `t`
+    animates `textColor` with `exportPurposes: ["accent"]`, or a KeyMoment
+    overlay publishes an animated purpose via `asPurposes`), the local
+    property is automatically marked **Hot** and reads live values at `t`
     without re-walking `slotPurposes` per frame.
   - If the bound upstream key is **Cold**, the slot settles directly into
     `coldLocalMap` with zero per-frame cost.
-- **Cautionary remark (*requires further review before Stage 3 implementation*):**
-  If a `KeyMoment` swaps a **dynamic struct** during animation (for example,
-  switching an attached Patch type, `PatchRef`, or Runion algorithm between
-  KeyMoment 0 and KeyMoment 1 via discrete hold-and-step), the set of produced
-  keys or exported purposes can vary with `t`. Stage 3 implementation must
-  review this case explicitly — likely detecting `routingVariesWithT` during
-  Cold analysis and falling back to per-`t` slot resolution only on scopes
-  where `keyMoments` actually swap routing or Patch types.
+- **Different Patches on different KeyMoments mix rather than swap:** With
+  `PatchRef('de')` on `K_0` and `PatchRef('ar')` on `K_1`, `ar`-only keys
+  apply from `t = 0` (clamping), `de`-only keys persist after `K_1`, and
+  shared keys interpolate (or hold, if discrete). This is ordinary sparse-track
+  behaviour, the same as for plain KeyMoment fields today (cf. the `Styles`
+  Layer in `decovar-specimen.json`, which pins all 15 axes on every
+  KeyMoment), not a routing problem; momentary KeyMoment entries (to be
+  specified) address it. A held dynamic-struct value (a Runion algorithm choice,
+  `template`) is likewise just a discrete value track.
 
 ### 7.2 Scope Inspection API (`peek`, `declaredKeys`, `explain`, Read Tracking)
 
