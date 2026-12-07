@@ -92,7 +92,9 @@ eliminate the lowest-hanging bugs and hacks before touching architecture.
      validation: promote `strict?: boolean` onto `SerializationOptions`
      (`struct-model.ts` checks unknown struct keys) and assert no silent
      `ForeignKey.SET_NULL` drops on dynamic-struct `typeKey`s so renamed/moved
-     fields or types can never silently vanish.
+     fields or types can never silently vanish. Fixtures also assert no
+     unknown-property-id diagnostics (`propertyRules` / `exportRules` /
+     `propertyModes` load leniently, see `purpose-slot-routing.md` §4).
 
 **Positive change shipped at Stage 0:** Real bugs fixed, consumer fallback
 hacks deleted, Runion contracts pinned by tests, automated schema-drift &
@@ -201,6 +203,9 @@ baking fragile `/`-split string conventions into routing.
      the single source of truth for property identity, typing, baseline
      outbound propagation (`"inherit" | "eigen"`, overridable per scope policy
      or author rule), optional `SubScope` merge override, and optional default value.
+     `id`s are flat (`font`, `textColor`, `axesLocations`) and must pass
+     `_AbstractOrderedMapModel.validateKey` (no `/`), because they key
+     Metamodel maps (`propertyRules`, `exportRules`, `propertyModes`).
    - `SubScope<T>` immutable typed composites (`ColorValue`,
      `AxisLocationsValue`, `LanguageTag`, `Margins`): `get(key)` returns one
      merged value. They merge **per entry** by default (today's per-channel /
@@ -309,8 +314,8 @@ baking fragile `/`-split string conventions into routing.
      time, each verified against Stage 0 parity.
 7. **Momentary KeyMoment properties (`sustained` | `momentary`) ([Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/) §8):**
    - Add `propertyModes` on KeyMoments and `defaultPropertyModes` on actors
-     (keyed by property name or prefix, e.g. `axesLocations/BLDA`,
-     `axesLocations`); `momentary` values apply at their KeyMoment only, and
+     (keyed by `PropertyKey.id`, with optional per-entry modes, e.g.
+     `axesLocations` → `BLDA`); `momentary` values apply at their KeyMoment only, and
      adjacent KeyMoments read the baseline (`sustained` values, else the
      cascade → `DEMARCATION_FALLBACK` → default).
    - Requires steps 1–2 (typed keys, 4-step default chain for the baseline);
@@ -505,6 +510,11 @@ boundaries across host configurations.
      `overlays` + `boundary` + `keyMoments` + child actors) so older shared
      actors forward-port cleanly into newer hosts and adapt across at least two
      host contexts / distributions.
+   - Missing plugins never lose data: unknown property ids are kept and
+     ignored with a diagnostic (`purpose-slot-routing.md` §4), and a dynamic
+     struct whose plugin type is unregistered keeps its raw serialized data as
+     a placeholder instead of `ForeignKey.SET_NULL`, so load → save
+     round-trips it unchanged.
 
 **Positive change shipped at Stage 4:** Shareable actor libraries and
 plugin-extensible actors/layers that adapt cleanly to host typography,

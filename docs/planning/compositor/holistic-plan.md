@@ -528,7 +528,9 @@ To keep this powerful without becoming an unreadable tangle:
    fast when `schemaVersion > CURRENT`. A CI **Metamodel schema-snapshot
    test** diffs static struct metadata to classify additive vs. breaking schema
    changes automatically, backed by frozen per-version fixtures deserialized
-   with strict unknown-key rejection.
+   with strict unknown-key rejection. Property-id keys (routing rules,
+   `propertyModes`) are the exception: unknown ids load, round-trip, and
+   surface as diagnostics, so portable Actors survive missing plugins.
 
 ## Related Documents
 

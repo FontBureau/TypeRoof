@@ -51,7 +51,7 @@ export type PropertyPropagation = "inherit" | "eigen";
 export interface PropertyKey<T, HasDefault extends boolean = boolean>
     extends ScopeKeyBase<T> {
     readonly kind: "property";
-    readonly id: string;                           // canonical serialized id, e.g. "typeroof/font"
+    readonly id: string;                           // canonical serialized id, e.g. "font"; no "/" (keys Metamodel maps)
     readonly discrete: boolean;
     // Baseline outbound convention — overridable per scope/actor policy
     // (inheritancePolicyGen) or per author PropertyRoutingRule.propagation:
@@ -86,7 +86,7 @@ export function purposeKey<T>(valueType: ValueType<T>, name: string): PurposeKey
    is interned by `(valueType, name)`:
    - `purposeKey(VALUE_FONT, "heading")` and `purposeKey(VALUE_COLOR, "heading")`
      are **distinct keys** and coexist cleanly in the same `CascadingMap`.
-   - `FONT` (`PropertyKey`) and `purposeKey(VALUE_FONT, "typeroof/font")`
+   - `FONT` (`PropertyKey`) and `purposeKey(VALUE_FONT, "font")`
      (`PurposeKey`) are also distinct keys.
    - Multiple properties share a `ValueType<T>` (`textColor`, `backgroundColor`,
      `strokeColor`, `fillColor` all share `VALUE_COLOR`), so any color property
@@ -293,10 +293,14 @@ above pass-through in the facade (§5.5).
   `defaultApplyMode: "ignore"` + `exportRules` (e.g. borrowing only `textColor`
   from a central theme Patch as `color:"accent"` for a badge's `strokeColor`
   without letting 11 unrelated theme properties bleed in).
-- **Key validation & lax `PatchRef` links:** Keys in `propertyRules` and
-  `exportRules` validate strictly against registered `PropertyKey`s via
-  `validateKeyFn` so typos or missing plugins fail early *(relaxable later if
-  missing-plugin tolerance is desired)*. By contrast, `PatchRef.patchKey` uses
+- **Lax property-id keys & `PatchRef` links:** Keys in `propertyRules` and
+  `exportRules` are `PropertyKey.id`s, validated for syntax only, so a
+  portable Actor loads in a host that lacks one of its plugins. Unknown ids
+  are preserved in state and round-trip unchanged; the runtime ignores their
+  rules and records an unknown-id diagnostic (shown dimmed in the UI, like
+  inactive lists). Typos are prevented at edit time: the editor offers only
+  registered ids. Stage 0 preset validation tests fail on any unknown-id
+  diagnostic. Likewise, `PatchRef.patchKey` uses
   a plain `StringModel` resolved against `scopePatchesSource` at runtime (matching
   `stylePatchLinkModelMixin` and `CompositeStylePatchModel` in
   `lib/js/components/type-spec/models.mjs`):
@@ -347,9 +351,11 @@ progressively and flagged when set.
 
 ```js
 // NEW helpers proposed for Stage 3 (not yet in lib/):
-//   validateRegisteredPropertyId(key) -> [boolean, string | null]
+//   validatePropertyIdSyntax(key) -> [boolean, string | null]
 //       validateKeyFn for _AbstractOrderedMapModel (signature per
-//       lib/js/metamodel/ordered-map-model.ts); accepts only registered PropertyKey ids.
+//       lib/js/metamodel/ordered-map-model.ts); accepts any non-empty string
+//       (validateKey already rejects "/"). Registration is checked at runtime
+//       (unknown id → diagnostic), never on load.
 //   dedupeListByKey(list, keyFn)
 //       CoherenceFunction helper removing later duplicates (first occurrence wins),
 //       generalizing the inline seen-Set dedupe in
@@ -391,13 +397,12 @@ export const PatchApplyModeModel = _AbstractEnumModel.createClass(
         // contrast PropertyRoutingRuleModel.exportPurposes, §3).
         ["asPurposes", PurposeNameListModel],
     ),
-    // Keyed strictly by registered PropertyKey.id.
-    // (NOTE: relaxing validateKeyFn could be an option later if lax missing-plugin tolerance is desired.)
+    // Keyed by PropertyKey.id; unknown ids are preserved and ignored with a diagnostic (§4 Design Rules).
     // Properties absent from exportRules follow PatchBindingModel.defaultApplyMode ('direct' | 'ignore').
     PatchExportRulesMapModel = _AbstractOrderedMapModel.createClass(
         "PatchExportRulesMapModel",
         PatchExportRuleModel,
-        { validateKeyFn: validateRegisteredPropertyId },
+        { validateKeyFn: validatePropertyIdSyntax },
     );
 
 /**
@@ -536,12 +541,11 @@ export const PropertyInputModeModel = _AbstractEnumModel.createClass(
         // 'unit' on S masks inherited entries for S and its children (see §5.5).
         ["mergeMode", PropertyMergeModeOrEmptyModel],
     ),
-    // Keyed strictly by registered PropertyKey.id.
-    // (NOTE: relaxing validateKeyFn could be an option later if lax missing-plugin tolerance is desired.)
+    // Keyed by PropertyKey.id; unknown ids are preserved and ignored with a diagnostic (§4 Design Rules).
     PropertyRoutingRulesMapModel = _AbstractOrderedMapModel.createClass(
         "PropertyRoutingRulesMapModel",
         PropertyRoutingRuleModel,
-        { validateKeyFn: validateRegisteredPropertyId },
+        { validateKeyFn: validatePropertyIdSyntax },
     );
 
 /**
@@ -628,16 +632,16 @@ export const scopeCompositorMixin = [
 ```
 Host Stage (exports: font:body = Garamond, font:heading = DisplaySans, color:accent = Red)
   └─ Composite Actor / Layer Root [boundary.mode: "sealed"]
-       ownProperties (ownLayer): typeroof/lineHeight = 1.2     // local-first, inside the sealed wall
-       boundary.propertyRules:   typeroof/font ← slot(["body"]) // inherited by all open children
+       ownProperties (ownLayer): lineHeight = 1.2              // local-first, inside the sealed wall
+       boundary.propertyRules:   font ← slot(["body"])         // inherited by all open children
        auto-ports (WeakMap):
          font:heading ← ["heading"]                            // auto-discovered from Title
          color:accent ← ["accent"]                             // auto-discovered from Badge
        (author can override importPurposes or set blocked: true in boundary.purposePorts)
        └─ Intermediate Layer [boundary.mode: "open"]           // zero routing config needed
             ├─ BodyText [open]                                 // zero config; inherits Garamond
-            ├─ Title [open]: typeroof/font ← slot(["heading"]) // → DisplaySans
-            └─ Badge [open]: typeroof/backgroundColor
+            ├─ Title [open]: font ← slot(["heading"])          // → DisplaySans
+            └─ Badge [open]: backgroundColor
                    inputMode: "slot", slotPurposes: ["accent"] // → Red
                    propagation: "eigen"                        // spent on Badge (children transparent)
 ```
