@@ -308,21 +308,33 @@ export const PropertyModeModel = _AbstractEnumModel.createClass(
         ["sustained", "momentary"],
         "sustained",
     ),
-    // Keyed by property name ("axesLocations/BLDA", "colors/textColor/L") or by a
-    // property-name prefix ending at "/" ("axesLocations", "colors/textColor").
+    PropertyModeOrEmptyModel = _AbstractSimpleOrEmptyModel.createClass(PropertyModeModel),
+    // Keyed by SubScope entry key (axis tag "BLDA", OKLCH channel "L").
+    EntryModesModel = _AbstractOrderedMapModel.createClass(
+        "EntryModesModel",
+        PropertyModeModel,
+    ),
+    PropertyModeRuleModel = _AbstractStructModel.createClass(
+        "PropertyModeRuleModel",
+        ["mode", PropertyModeOrEmptyModel], // empty: defer to the next level
+        ["entries", EntryModesModel],       // SubScope<T> properties only
+    ),
+    // Keyed by PropertyKey.id ("axesLocations", "textColor"; no "/").
     PropertyModesModel = _AbstractOrderedMapModel.createClass(
         "PropertyModesModel",
-        PropertyModeModel,
+        PropertyModeRuleModel,
     );
 // KeyMoment: ["propertyModes", PropertyModesModel]
 // Actor:     ["defaultPropertyModes", PropertyModesModel] // default for all of its KeyMoments
 ```
 
-- **Resolution per property name:** KeyMoment full name → KeyMoment prefix
-  (longest first) → actor full name → actor prefix → `sustained`.
-- Keys use today's property names; after Stage 2 they become `PropertyKey`s
-  (plus a `SubScope` part). Unknown keys are ignored and flagged in the UI,
-  not rejected (axis tags depend on the font).
+- **Resolution per property (and entry):** KeyMoment entry → KeyMoment
+  property → actor entry → actor property → `sustained`.
+- Today's flat names map onto the two levels (`axesLocations/BLDA` →
+  `axesLocations` › `BLDA`, `colors/textColor/L` → `textColor` › `L`), so map
+  keys never contain `/`. Unknown ids and entry keys are kept, ignored and
+  flagged in the UI, not rejected (axis tags depend on the font; see
+  [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/) §4).
 - Modes apply to a KeyMoment scope's whole contribution, including properties
   from its `overlays`
   ([Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/) §7.1).
@@ -355,7 +367,7 @@ momentary, `p` is `baseline(t)`.
   shows from its KeyMoment until the next one.
 - Adjacency follows KeyMoment order, wrapping in loops; zero-duration
   KeyMoments keep today's `.at(0)` / `.at(-1)` step semantics.
-- Sub-properties stay independent: a momentary `axesLocations/BLDA` leaves the
+- Entries stay independent: a momentary `BLDA` entry of `axesLocations` leaves the
   other axes on their own values (`SubScope` merge `"entries"`).
 
 ### 8.5 Implementation & Verification
@@ -368,10 +380,10 @@ momentary, `p` is `baseline(t)`.
   drift.
 - Unit tests (`timeline.test.ts`): rise and fall against a constant and an
   animated baseline, consecutive momentary values, discrete hold, loop wrap,
-  zero-duration KeyMoments, and precedence of full names vs. prefixes between
+  zero-duration KeyMoments, and precedence of entry vs. property modes between
   KeyMoment and actor.
 - Pilot fixture: a copy of `decovar-specimen.json` whose `Styles` Layer sets
-  `defaultPropertyModes: { axesLocations: "momentary" }` and keeps only the
+  `defaultPropertyModes: { axesLocations: { mode: "momentary" } }` and keeps only the
   33 non-zero axis values renders frame-identical to the original (provided
   Decovar's default axis locations are 0; verify against the font).
 
