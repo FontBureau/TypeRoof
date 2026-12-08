@@ -31,8 +31,9 @@ agent-created: true
 - **Remaining gaps (incremental, not structural):** compile-time schema
   inference for string-keyed consumers, static read/write distinction on
   `CoherenceFunction`, schema migration/versioning tooling (now scheduled in
-  [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/),
-  Stage 0), dynamic dependency collection on `_AbstractDynamicStructModel`
+  [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/):
+  drift test in Stage 0, envelope + migrators in Stage 3 step 0), dynamic
+  dependency collection on `_AbstractDynamicStructModel`
   (currently listed statically in `ApplicationModel`; addressed via
   host-registry dependencies in Roadmap 3, Stage 4), and optional standalone
   packaging
@@ -223,7 +224,7 @@ agent-created: true
   Stage 3.
 - **Ecosystem & Interop Horizon:** standalone packages
   (`@typeroof/metamodel`, `@typeroof/compositor`), Metamodel Undo/Redo
-  (schema migrations pulled forward to Roadmap 3, Stage 0), optional
+  (schema migrations pulled forward to Roadmap 3, Stage 3 step 0), optional
   node-graph editor for actor rigging, full `ValueSpace` unification, and a
   Rust/WASM Schema IR + `StateComparison` patch wire contract
   ([Compositor: Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/),

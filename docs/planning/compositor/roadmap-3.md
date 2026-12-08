@@ -47,15 +47,31 @@ eliminate the lowest-hanging bugs and hacks before touching architecture.
 
 **Commit-sized steps:**
 1. **Golden parity test suite (`TypeStage` + `MotionStage` + `Videoproof` + `TypeToolsGrid` + `Ramp`):**
-   - Pure-Node / headless behavioral harness capturing resolved property maps
-     (and SHA-256 digests where practical) for:
-     - `TypeStage` & `Ramp` fixtures (Wikipedia article scopes, manual & runion
-       horizontal layout, leading, block margins, inline style links, `TOMBSTONE`).
-     - `MotionStage` & `Videoproof` timelines sampled across
-       `t ∈ {0, 0.25, 0.5, 0.75, 1.0}`, `LAST_T`, nested `numericProperties/t`
-       remapping, and `getPropertyValuesMapForKeyMoment`.
-     - `TypeToolsGrid` fixtures (root dimension sequences and per-cell resolved
-       maps, including `fontSize` → `autoOPSZ` and axis range bounds).
+   - *Starting point:* no test exercises `Animanion` values today
+     (`videoproof-cell-keymoments.test.mjs` covers keyMoment ownership and
+     round-trips only); `TypeStage` has unit coverage but no golden maps; no
+     test uses snapshots or digests. Hence four commits:
+   - **1a Harness:** drive the real layout controllers in jsdom and capture
+     the values published on the protocol registries (`animationProperties@`,
+     `typeSpecProperties@`, `nodeProperties@`, `cellContent@`;
+     `SimpleProtocolHandler` is iterable), so capture needs no second actor
+     hierarchy and survives Stage 1 (Temporal KeyMoments Spike §5 keeps these
+     interfaces). Canonical JSON (sorted keys, rounded numbers, culori colors
+     as OKLCH, symbols such as `LAST_T` / `'[local t]'` as tags) compared as
+     file snapshots; SHA-256 digests only for the large Wikipedia maps. The
+     comparator applies a **key mapping** (legacy flat key → `PropertyKey.id`
+     › entry) that Stage 2 extends per family, so goldens keep today's keys
+     and are never regenerated.
+   - **1b `MotionStage` & `Videoproof`:** the `states-library` demos and
+     lessons sampled across `t ∈ {0, 0.25, 0.5, 0.75, 1.0}`, `LAST_T`, nested
+     `numericProperties/t` remapping, and
+     `getPropertyValuesMapForKeyMoment`, with a font stub providing
+     `axisRanges` (as in `videoproof-cell-keymoments.test.mjs`).
+   - **1c `TypeStage` & `Ramp`:** Wikipedia article scopes, manual & runion
+     horizontal layout, leading, block margins, inline style links,
+     `TOMBSTONE`.
+   - **1d `TypeToolsGrid`:** root dimension sequences and per-cell resolved
+     maps, including `fontSize` → `autoOPSZ` and axis range bounds.
    - Acts as the **zero-routing regression gate** for Stages 1–3.
 2. **PPS quick bugfixes (from PPS Second Analysis):**
    - **Commit H:** Fix nested-key lookup in `getFromRegistry` /
@@ -74,32 +90,24 @@ eliminate the lowest-hanging bugs and hacks before touching architecture.
      `ManualHorizontalLayoutModel` vs. `HorizontalLayoutRunionModel` and
      `ManualLeadingModel` vs. `AutoLinearLeadingModel`
      ([Runions: Conceptual Model]({{rootPath}}docs/planning/runions/conceptual-model/)).
-5. **Schema versioning, forward-porting & drift detection:**
-   - Wrap external serialized payloads — state files, `#from-url:` /
-     `#from-hash:` URLs (`lib/js/utils/state-file.mjs`), and future standalone
-     Patches / portable Actors — in a versioned envelope `{ format, schemaVersion, data }`
-     using canonical dict-keyed JSON (`structStoreKeys: true, structAsDict:
-     true`, keeping in-code `DEFAULT_STATE` presets raw). Treat unversioned
-     legacy payloads as `v0`, run sequential pure JSON → JSON migrators
-     `v0 → v1 → … → CURRENT` *before* `Model.createPrimalStateGen()`, and fail
-     fast with a clear message when `schemaVersion > CURRENT`.
+5. **Schema drift detection & frozen `v0` fixtures:**
    - Add a **Metamodel schema-snapshot CI test** walking `AppModel` (`fields`,
      `foreignKeys`, `Enum` variants, dynamic-struct type keys) to classify
-     changes automatically as *additive* (safe) vs. *breaking* (requires a
-     `schemaVersion` bump + migrator).
-   - Check in **frozen per-version historical fixtures** (`v0-typestage.json`,
-     `v0-motionstage.json`, `v0-grid.json`, …) deserialized with strict
-     validation: promote `strict?: boolean` onto `SerializationOptions`
-     (`struct-model.ts` checks unknown struct keys) and assert no silent
-     `ForeignKey.SET_NULL` drops on dynamic-struct `typeKey`s so renamed/moved
-     fields or types can never silently vanish. Fixtures also assert no
-     unknown-property-id diagnostics (`propertyRules` / `exportRules` /
-     `propertyModes` load leniently, see `purpose-slot-routing.md` §4).
+     changes automatically as *additive* (safe) vs. *breaking*. Stages 1–2
+     change no serialized schema (`propertyModes` is additive), so until
+     Stage 3 step 0 a breaking change simply fails the test.
+   - Check in **frozen `v0` fixtures** (`v0-typestage.json`,
+     `v0-motionstage.json`, `v0-grid.json`, …), also used as parity inputs.
+     Fixtures assert no unknown-property-id diagnostics once `propertyRules` /
+     `exportRules` / `propertyModes` exist (they load leniently, see
+     `purpose-slot-routing.md` §4).
+   - The versioned envelope, migrators, and strict deserialization follow in
+     Stage 3 step 0, right before the first breaking change.
 
 **Positive change shipped at Stage 0:** Real bugs fixed, consumer fallback
-hacks deleted, Runion contracts pinned by tests, automated schema-drift &
-forward-porting safety net in place, and a hard parity gate covering all
-layouts.
+hacks deleted, Runion contracts pinned by tests, an automated schema-drift
+alarm with frozen `v0` fixtures, and a hard parity gate covering all layouts
+that stays valid through Stage 2's key renames.
 
 ---
 
@@ -237,7 +245,9 @@ baking fragile `/`-split string conventions into routing.
      **`Generic` / `Numeric` / `3D`**.
    - Each commit moves one family's generator + UI consumers + defaults onto
      typed `PropertyKey<T>` / `SubScope<T>` and deletes its old `PPS_MAP` /
-     `getDefaults` branches, verified against Stage 0 parity tests.
+     `getDefaults` branches, verified against Stage 0 parity tests; the
+     same commit extends the parity key mapping (Stage 0 step 1a) for the
+     family's renamed keys.
      *(Note for **`Color`** and **`AxesLocations`**: today `colorsGen`
      decomposes colors into flat `oklch` component tracks and axes are
      per-tag keys, so numeric interpolation handles sparse component/axis
@@ -355,6 +365,23 @@ domain payoffs — starting with multilingual **Language Patches** (`de` / `en` 
 `ar`).
 
 **Commit-sized steps:**
+0. **Schema versioning & forward-porting (before the first breaking change):**
+   - Wrap external serialized payloads — state files, `#from-url:` /
+     `#from-hash:` URLs (`lib/js/utils/state-file.mjs`), and future standalone
+     Patches / portable Actors — in a versioned envelope `{ format, schemaVersion, data }`
+     using canonical dict-keyed JSON (`structStoreKeys: true, structAsDict:
+     true`, keeping in-code `DEFAULT_STATE` presets raw). Treat unversioned
+     legacy payloads as `v0`, run sequential pure JSON → JSON migrators
+     `v0 → v1 → … → CURRENT` *before* `Model.createPrimalStateGen()`, and fail
+     fast with a clear message when `schemaVersion > CURRENT`.
+   - From here on, a *breaking* change in the Stage 0 schema-snapshot test
+     requires a `schemaVersion` bump + migrator.
+   - Deserialize the frozen `v0` fixtures (and per-version successors) with
+     strict validation: promote `strict?: boolean` onto
+     `SerializationOptions` (`struct-model.ts` checks unknown struct keys) and
+     assert no silent `ForeignKey.SET_NULL` drops on dynamic-struct
+     `typeKey`s so renamed/moved fields or types can never silently vanish.
+   - First migrator: the `CompositeStylePatch` order reversal (step 2).
 1. **Typed `PurposeKey<T>`, overlay stack & `slotPurposes` / `propagation: 'eigen' | 'inherit'` / `exportPurposes` / `withholdPurposes` in `lib/js/compositor/`:**
    - Extend scope construction with typed `ValueType<T>` / interned
      `PurposeKey<T>` keys inside one unified `CascadingMap` (no string-separator
@@ -394,7 +421,7 @@ domain payoffs — starting with multilingual **Language Patches** (`de` / `en` 
      both scope `overlays` (`OverlayStackModel`) and `CompositePatch` items
      (following `CompositeStylePatchModel`'s cycle-safe composition), and
      reverse legacy `CompositeStylePatch`'s base → override order via a schema
-     migration (Stage 0 versioned envelope) so StylePatches and scope Patches
+     migration (step 0 versioned envelope) so StylePatches and scope Patches
      share one precedence order.
    - Add `ScopeBoundaryModel` (`mode`, `propertyRules`, `purposePorts`,
      `withholdPurposes`) separate from `overlays: OverlayStackModel` (via
@@ -499,7 +526,7 @@ boundaries across host configurations.
      UI suggestions derived from child actors' Patches/slots).
    - Provide a generic `Shell + ownProperties` actor factory so new core and
      plugin actors wrap a single fixed `SimplePatch` + renderer without
-     boilerplate, backed by a Stage 0 sequential schema migration (`vN → vN+1`
+     boilerplate, backed by a sequential schema migration (Stage 3 step 0, `vN → vN+1`
      rewriting legacy flat `LayerActorModel` / actor `KeyMoment` fields into
      `ownProperties` + `overlays`, verified against frozen `v0` fixtures).
    - Move `font` inheritance from Metamodel `InternalizedDependency('parentFont')`
@@ -509,7 +536,7 @@ boundaries across host configurations.
      require global root edits.
 3. **Portable `Actor` serialization (leaf actors & composite `Layer`s):**
    - Load/save standalone `Actor`s (including container `Layer` subtrees, since
-     `LayerActorModel` is itself an `Actor`) using the Stage 0 versioned
+     `LayerActorModel` is itself an `Actor`) using the Stage 3 step 0 versioned
      envelope (`format: "typeroof-actor"`, `schemaVersion`, `ownProperties` +
      `overlays` + `boundary` + `keyMoments` + child actors) so older shared
      actors forward-port cleanly into newer hosts and adapt across at least two
@@ -592,10 +619,10 @@ composed typography inside motion scenes.
 
 | Stage | Primary Deliverable | Key Deletions / Fixes | Risk Gate |
 | :--- | :--- | :--- | :--- |
-| **0. Safety Net & Hygiene** | Golden parity suite (`TypeStage`, `MotionStage`, `Videoproof`, `TypeToolsGrid`, `Ramp`), `DEMARCATION_FALLBACK`, Runion contract tests, schema versioning + drift-detection CI | PPS bugs H & I, styler `getDefault` hacks | Baseline + schema drift guard established |
+| **0. Safety Net & Hygiene** | Golden parity suite in four commits (jsdom harness on protocol registries + key mapping; `MotionStage`/`Videoproof`; `TypeStage`/`Ramp`; `TypeToolsGrid`), `DEMARCATION_FALLBACK`, Runion contract tests, schema-snapshot drift CI + frozen `v0` fixtures | PPS bugs H & I, styler `getDefault` hacks | Baseline + schema drift alarm established |
 | **1. Unify Engine & Port `Animanion`** | Strict-TS `lib/js/compositor/`, temporal hot/cold eval *(spike first)*, `Videoproof` + `MotionStage` + aux callers ported, per-cell Grid scope eval | `LocalScopeAnimanion`, `HierarchicalScopeAnimanion`, `DependentValue`, manual `dependencyDepth`, `_applyDimensions` `autoOPSZ` hack | 100% Stage 0 parity (all layouts) |
 | **2. Retire PPS & Fix Defaults** | Typed `PropertyKey<T>`, `SubScope<T>`, typed `SyntheticValue` + `NO_VALUE`, 4-step default lookup, lazy-ready `Scope` API (`declaredKeys()` / `peek()` / `materializeAll()`) with eager settlement + always-on structural validation, `evaluationScope: "defining" \| "consuming"`, momentary KeyMoment properties (`propertyModes`) | ~9 `get*PPSMap` factories (incl. `TypeToolsGrid`), `ProcessedPropertiesSystemRecord`, duplicated `getDefaults` & primal-draft hacks, `return null` drop-semantics, implicit whole-scope iteration | 100% Stage 0 parity + `tsc --strict` |
-| **3. Overlays, Language Patches & Provenance** | Typed `PurposeKey<T>`, `overlays: OverlayStackModel` (`PatchBindingModel` w/ `defaultApplyMode` + `exportRules`), `boundary: ScopeBoundaryModel` (`mode`, `slotPurposes`, `propagation: 'eigen' \| 'inherit'`, `exportPurposes`, `withholdPurposes`, lazy `WeakMap` auto-ports), scope Patches `SimplePatch`/`CompositePatch` (`scopePatchesSource`), `de`/`en`/`ar` Language Patches, **Provenance Inspector UI** (`scope.explain()`), demand-driven `Scope` evaluation | Eager per-scope settlement, copying `getInheritableProperties()` | Zero-config = 100% Stage 0 parity + multilingual, provenance & overlay tests + evaluation-count probe vs. Stage 2 baseline |
+| **3. Overlays, Language Patches & Provenance** | Schema versioning (envelope, `v0 → CURRENT` migrators, strict fixture loading), typed `PurposeKey<T>`, `overlays: OverlayStackModel` (`PatchBindingModel` w/ `defaultApplyMode` + `exportRules`), `boundary: ScopeBoundaryModel` (`mode`, `slotPurposes`, `propagation: 'eigen' \| 'inherit'`, `exportPurposes`, `withholdPurposes`, lazy `WeakMap` auto-ports), scope Patches `SimplePatch`/`CompositePatch` (`scopePatchesSource`), `de`/`en`/`ar` Language Patches, **Provenance Inspector UI** (`scope.explain()`), demand-driven `Scope` evaluation | Eager per-scope settlement, copying `getInheritableProperties()` | Zero-config = 100% Stage 0 parity + multilingual, provenance & overlay tests + evaluation-count probe vs. Stage 2 baseline |
 | **4. Slim `Layer`, Plugin Actors & Portable Actors** | `Shell + ownProperties` plugin actors, slim `Layer` (`LayerContainerPatch + overlays`), `'sealed'` portable `Actor`s (incl. `Layer`s) & Slot Inspector UI | `TypeSettingKeyMomentModel` superset bloat on `Layer`, Metamodel `parentFont` wiring, hardcoded `_AbstractDynamicStructModel` root deps | Same serialized actor works in 2+ host contexts; plugin actor needs zero `Layer`/root edits |
 | **5. Cross-Stage Embedding & Super-Proof** | Derivation hosts split from the widget tree (two-phase cold pass, `dependsOn` checks) + hot frame lane, `TypeToolsGrid` / `Ramp` as Actors, `TypeStage` ↔ `MotionStage` host-renderer/scheduler embedding | `_styleBackgroundElsewhereFN` hack, manual `resetUpdatedLog()` calls, comment-guarded widget ordering, per-frame `changeState(t)` | 60fps hot actor in `TypeStage` without cold relayout (0 diffs / 0 compositions per hot frame); Super-Proof composition |
 
