@@ -138,6 +138,9 @@ Renderers** update second.
   boilerplate.
 - Unblocks the headless / multi-tree `ShellController` boundary described in
   [System Architecture]({{rootPath}}docs/development/architecture/).
+- Scheduled as [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/)
+  Stage 5 step 1 (explicit ordered list with `dependsOn` checks, plus a hot
+  frame lane); until then the explicit widget order stays.
 
 ### 2. Tighten the Widget Contract Before Building a Recipe DSL
 - Replace variadic positional `...widgetArgs` with an explicit options/config
