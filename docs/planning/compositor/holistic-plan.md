@@ -222,8 +222,9 @@ actors, dictionaries, and patches):
     `PatchRef | InlinePatch` + `defaultApplyMode` + per-property `exportRules`),
     ordered **highest-precedence first** (matching scope `overlays` and
     `CascadingMap` — reversing legacy `CompositeStylePatch`'s base → override
-    order via a schema migration (Stage 0 versioned envelope) so StylePatches and
-    scope Patches share one ordering rule), composed as raw layers (`de = [de-deltas, Latn]`,
+    order via a schema migration (Roadmap 3 Stage 3 step 0 versioned
+    envelope) so StylePatches and scope Patches share one ordering rule),
+    composed as raw layers (`de = [de-deltas, Latn]`,
     `de-AT = [de-AT-deltas, de]`, `ar = [ar-deltas, Arab]`, or preset stacks
     like `[dark-grad, AmstelvarA2, de, Latn]`), so deltas feed directly into
     base Runions before a single `resolveSyntheticProperties` pass.
