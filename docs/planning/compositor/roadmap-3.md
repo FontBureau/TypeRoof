@@ -146,6 +146,10 @@ it early collapses two engines into one so Stages 2–4 only touch a single core
 4. **Port `Videoproof` onto the unified compositor:**
    - Smaller consumer surface than `MotionStage`; proves `AnimationLiveProperties`
      replacement end-to-end against Stage 0 parity tests.
+   - Host the new scopes through a thin `_BaseComponent` adapter over a
+     widget-free bridge in `lib/js/components/compositor/`
+     (`purpose-slot-routing.md` §5.1). The bridge never touches `widgetBus`,
+     so Stage 5 step 1 can move it out of the widget tree mechanically.
 5. **Port `MotionStage` & remaining `Animanion` callers onto the unified compositor:**
    - Replace `LocalScopeAnimanion` / `HierarchicalScopeAnimanion` in
      `MotionStage`; verify frame-by-frame numerical parity across the Stage 0
@@ -530,18 +534,53 @@ acknowledged as a **host/renderer/scheduling** effort built on top of
 the finished Stage 3–4 Compositor boundary (not pure Scope Compositor work).
 
 **Commit-sized steps:**
-1. **Expose `TypeToolsGrid` and `Ramp` as slot-bound Actors:**
+1. **Split derivation from the widget tree & add a hot frame lane:**
+   - *Why:* each frame today is `changeState(t)` (`animation-t-generator.mjs`)
+     → `StateComparison` → full `_ui.update()`. That is acceptable inside
+     `MotionStage`, but an actor embedded in a `TypeStage` document (step 3)
+     must not push every frame through a tree that also hosts
+     `DocumentNodesMeta` and `CompositionController`.
+   - **Two-phase cold pass:** `ShellController` updates the derivation hosts
+     (`TypeSpecMeta`, `StylePatchSourcesMeta`, `DocumentNodesMeta`,
+     `CompositionController`, the Stage 1 scope bridge) as an explicit ordered
+     list before the UI tree; widgets and renderers then read settled
+     `@`-protocols. Inputs such as `EnvironmentProvider` stay as they are. The
+     pass resets protocol logs once, deleting the layouts' manual
+     `resetUpdatedLog()` calls.
+   - **Order is declared, not just positional:** each host states
+     `dependsOn: [ids]` (e.g. the viewer bridge on `documentNodesMetaId`); the
+     list runner checks locally that every dependency already ran in this
+     pass and throws otherwise, so a reorder cannot silently reintroduce the
+     one-cycle lag (today guarded only by the `ORDERING` comment in
+     `type-stage/index.typeroof.jsx`). A topological sort can be added on top
+     if the list grows complex.
+   - **Hot lane:** a frame clock outside the Metamodel drives `t`. Hot
+     consumers read the current scope snapshot's hot values
+     ([Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/) §3):
+     no `changeState`, no `StateComparison`, no widget walk. Cold edits swap
+     the snapshot.
+   - **Composition:** hot frames never wait for `CompositionController`; they
+     render the last published composition (hold, like discrete properties).
+     Edge case: hot keys that are composition inputs (e.g. an animated `wght`
+     changing line widths) take an unoptimized route — such frames run the
+     cold pass including composition; optimizing it is out of scope.
+   - **Open:** when `t` is committed to state (per frame as today, or on
+     pause/seek/save, with time controls subscribing to the clock).
+   - **Verification (counters, no timing):** N frames played with an embedded
+     actor cause 0 `StateComparison`s, 0 `DocumentNodesMeta` walks and 0
+     compositions; Stage 0 parity unchanged.
+2. **Expose `TypeToolsGrid` and `Ramp` as slot-bound Actors:**
    - Bind `font`, `colors`, `sampleText`, and `lang` via `slot`s, deleting the
      `_styleBackgroundElsewhereFN` hack and unlocking **Super-Proof** specimen
      combinations and 3rd-axis animated grids inside `MotionStage`.
-2. **Embed animated actors inside `TypeStage` documents:**
+3. **Embed animated actors inside `TypeStage` documents:**
    - Host an animated actor inside a ProseMirror / `TypeStage` block (slots
-     inherit document typography/palette; the host renderer schedules hot `t` frames
-     without re-running cold text composition or ProseMirror layout).
-3. **Embed `TypeStage` composed text inside `MotionStage` scenes:**
+     inherit document typography/palette; hot `t` frames run on the hot lane
+     (step 1) without re-running cold text composition or ProseMirror layout).
+4. **Embed `TypeStage` composed text inside `MotionStage` scenes:**
    - Host HarfBuzz-composed `TypeStage` blocks inside `MotionStage` (continuous
-     properties lerp; discrete properties hold-and-step; the host renderer coordinates
-     async HarfBuzz composition against frame playback).
+     properties lerp; discrete properties hold-and-step; the hot lane (step 1)
+     renders the last published HarfBuzz composition during frame playback).
 
 **Positive change shipped at Stage 5:** True cross-stage composition — live
 animated specimens inside editorial documents, Super-Proof dashboards, and
@@ -558,7 +597,7 @@ composed typography inside motion scenes.
 | **2. Retire PPS & Fix Defaults** | Typed `PropertyKey<T>`, `SubScope<T>`, typed `SyntheticValue` + `NO_VALUE`, 4-step default lookup, lazy-ready `Scope` API (`declaredKeys()` / `peek()` / `materializeAll()`) with eager settlement + always-on structural validation, `evaluationScope: "defining" \| "consuming"`, momentary KeyMoment properties (`propertyModes`) | ~9 `get*PPSMap` factories (incl. `TypeToolsGrid`), `ProcessedPropertiesSystemRecord`, duplicated `getDefaults` & primal-draft hacks, `return null` drop-semantics, implicit whole-scope iteration | 100% Stage 0 parity + `tsc --strict` |
 | **3. Overlays, Language Patches & Provenance** | Typed `PurposeKey<T>`, `overlays: OverlayStackModel` (`PatchBindingModel` w/ `defaultApplyMode` + `exportRules`), `boundary: ScopeBoundaryModel` (`mode`, `slotPurposes`, `propagation: 'eigen' \| 'inherit'`, `exportPurposes`, `withholdPurposes`, lazy `WeakMap` auto-ports), scope Patches `SimplePatch`/`CompositePatch` (`scopePatchesSource`), `de`/`en`/`ar` Language Patches, **Provenance Inspector UI** (`scope.explain()`), demand-driven `Scope` evaluation | Eager per-scope settlement, copying `getInheritableProperties()` | Zero-config = 100% Stage 0 parity + multilingual, provenance & overlay tests + evaluation-count probe vs. Stage 2 baseline |
 | **4. Slim `Layer`, Plugin Actors & Portable Actors** | `Shell + ownProperties` plugin actors, slim `Layer` (`LayerContainerPatch + overlays`), `'sealed'` portable `Actor`s (incl. `Layer`s) & Slot Inspector UI | `TypeSettingKeyMomentModel` superset bloat on `Layer`, Metamodel `parentFont` wiring, hardcoded `_AbstractDynamicStructModel` root deps | Same serialized actor works in 2+ host contexts; plugin actor needs zero `Layer`/root edits |
-| **5. Cross-Stage Embedding & Super-Proof** | `TypeToolsGrid` / `Ramp` as Actors, `TypeStage` ↔ `MotionStage` host-renderer/scheduler embedding | `_styleBackgroundElsewhereFN` hack | 60fps hot actor in `TypeStage` without cold relayout; Super-Proof composition |
+| **5. Cross-Stage Embedding & Super-Proof** | Derivation hosts split from the widget tree (two-phase cold pass, `dependsOn` checks) + hot frame lane, `TypeToolsGrid` / `Ramp` as Actors, `TypeStage` ↔ `MotionStage` host-renderer/scheduler embedding | `_styleBackgroundElsewhereFN` hack, manual `resetUpdatedLog()` calls, comment-guarded widget ordering, per-frame `changeState(t)` | 60fps hot actor in `TypeStage` without cold relayout (0 diffs / 0 compositions per hot frame); Super-Proof composition |
 
 ## Related Documents
 
