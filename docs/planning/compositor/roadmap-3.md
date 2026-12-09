@@ -73,11 +73,19 @@ eliminate the lowest-hanging bugs and hacks before touching architecture.
    - **1d `TypeToolsGrid`:** root dimension sequences and per-cell resolved
      maps, including `fontSize` → `autoOPSZ` and axis range bounds.
    - Acts as the **zero-routing regression gate** for Stages 1–3.
-2. **PPS quick bugfixes (from PPS Second Analysis):**
-   - **Commit H:** Fix nested-key lookup in `getFromRegistry` /
-     `isInheritingPropertyFn` (eliminates silent `{ inherit: true }` misses).
-   - **Commit I:** Delete dead `_PPS_ENTRY_MARKER`, dead `parentPPSRecord`
-     stubs, and stray debug noise.
+2. **Quick bugfixes:**
+   - **Commit H (PPS Second Analysis):** Fix nested-key lookup in
+     `getFromRegistry` / `isInheritingPropertyFn` (eliminates silent
+     `{ inherit: true }` misses).
+   - **Commit I (PPS Second Analysis):** Delete dead `_PPS_ENTRY_MARKER`,
+     dead `parentPPSRecord` stubs, and stray debug noise.
+   - **Commit J (verify first):** `StylePatchSourceLiveProperties` passes
+     `hasParentProperty: () => false`, so every `SimpleStylePatch` yields
+     `language/language|script|region: null`. In `PatchedScopeProperties`
+     this null overrides a local `languageTag` of the origin scope
+     (suspected: `bold` inside a `la` scope loses `lang`). Fix: patches
+     yield only the subtags they set, plus a regression test. The change
+     lands as a reviewed golden diff.
 3. **Land `DEMARCATION_FALLBACK` in `scope-resolution.mjs`:**
    - Implement producer-side, scope-local, non-inheritable fallbacks per
      [DEMARCATION_FALLBACK]({{rootPath}}docs/planning/DEMARCATION_FALLBACK/)
@@ -100,9 +108,9 @@ eliminate the lowest-hanging bugs and hacks before touching architecture.
      `CompositeStylePatch` order reversal) needs a manual `schemaVersion` bump.
    - Check in **frozen `v0` fixtures** (`v0-typestage.json`,
      `v0-motionstage.json`, `v0-grid.json`, …), also used as parity inputs.
-     `v0-typestage.json` includes an order-sensitive composite:
-     `italic lang-la = ['serif italic', 'lang-la']` (every `SimpleStylePatch`
-     yields `language/*: null`, so later-wins order decides `la` vs. `null`).
+     `v0-typestage.json` includes a composite whose members both set the same
+     property with different values (e.g. two `textColor`s), so later-wins
+     order decides the result independent of Commit J.
      Fixtures assert no unknown-property-id diagnostics once `propertyRules` /
      `exportRules` / `propertyModes` exist (they load leniently, see
      `purpose-slot-routing.md` §4).
@@ -630,7 +638,7 @@ composed typography inside motion scenes.
 
 | Stage | Primary Deliverable | Key Deletions / Fixes | Risk Gate |
 | :--- | :--- | :--- | :--- |
-| **0. Safety Net & Hygiene** | Golden parity suite in four commits (jsdom harness on protocol registries + key mapping; `MotionStage`/`Videoproof`; `TypeStage`/`Ramp`; `TypeToolsGrid`), `DEMARCATION_FALLBACK`, Runion contract tests, schema-snapshot drift CI + frozen `v0` fixtures | PPS bugs H & I, styler `getDefault` hacks | Baseline + schema drift alarm established |
+| **0. Safety Net & Hygiene** | Golden parity suite in four commits (jsdom harness on protocol registries + key mapping; `MotionStage`/`Videoproof`; `TypeStage`/`Ramp`; `TypeToolsGrid`), `DEMARCATION_FALLBACK`, Runion contract tests, schema-snapshot drift CI + frozen `v0` fixtures | PPS bugs H & I, StylePatch `language/*: null` leak (J), styler `getDefault` hacks | Baseline + schema drift alarm established |
 | **1. Unify Engine & Port `Animanion`** | Strict-TS `lib/js/compositor/`, temporal hot/cold eval *(spike first)*, `Videoproof` + `MotionStage` + aux callers ported, per-cell Grid scope eval | `LocalScopeAnimanion`, `HierarchicalScopeAnimanion`, `DependentValue`, manual `dependencyDepth`, `_applyDimensions` `autoOPSZ` hack | 100% Stage 0 parity (all layouts) |
 | **2. Retire PPS & Fix Defaults** | Typed `PropertyKey<T>`, `SubScope<T>`, typed `SyntheticValue` + `NO_VALUE`, 4-step default lookup, lazy-ready `Scope` API (`declaredKeys()` / `peek()` / `materializeAll()`) with eager settlement + always-on structural validation, `evaluationScope: "defining" \| "consuming"`, momentary KeyMoment properties (`propertyModes`) | ~9 `get*PPSMap` factories (incl. `TypeToolsGrid`), `ProcessedPropertiesSystemRecord`, duplicated `getDefaults` & primal-draft hacks, `return null` drop-semantics, implicit whole-scope iteration | 100% Stage 0 parity + `tsc --strict` |
 | **3. Overlays, Language Patches & Provenance** | Schema versioning (envelope, `v0 → CURRENT` migrators, strict fixture loading), typed `PurposeKey<T>`, `overlays: OverlayStackModel` (`PatchBindingModel` w/ `defaultApplyMode` + `exportRules`), `boundary: ScopeBoundaryModel` (`mode`, `slotPurposes`, `propagation: 'eigen' \| 'inherit'`, `exportPurposes`, `withholdPurposes`, lazy `WeakMap` auto-ports), scope Patches `SimplePatch`/`CompositePatch` (`scopePatchesSource`), `de`/`en`/`ar` Language Patches, **Provenance Inspector UI** (`scope.explain()`), demand-driven `Scope` evaluation | Eager per-scope settlement, copying `getInheritableProperties()` | Zero-config = 100% Stage 0 parity + multilingual, provenance & overlay tests + evaluation-count probe vs. Stage 2 baseline |
