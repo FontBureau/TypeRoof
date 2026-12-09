@@ -122,6 +122,64 @@ export default function (eleventyConfig) {
     // `{...a, ...b, ...c}` and returns a new object, later keys win.
     eleventyConfig.addFilter('merge', (...objects)=>Object.assign({}, ...objects));
 
+    // Group pages under `basePrefix` by their first-level sub-directory.
+    // Returns `{ root: Entry[], dirs: { name: string, items: Entry[] }[] }`,
+    // where each Entry has `{ url, title, subPath, order, hasNav }`. Deeper
+    // paths beyond the first-level sub-directory are kept in `subPath` (with
+    // trailing slash, or empty string for direct children).
+    eleventyConfig.addFilter('groupPagesBySubdir', function(pages, basePrefix, excludePrefix=null) {
+        const root = []
+          , dirMap = new Map()
+          ;
+        for(const item of pages || []) {
+            const url = item?.page?.url;
+            if(!url || !url.startsWith(basePrefix))
+                continue;
+            if(excludePrefix && url.startsWith(excludePrefix))
+                continue;
+            const rel = url.slice(basePrefix.length).replace(/^\/+|\/+$/g, '');
+            if(!rel)
+                continue;
+            const segments = rel.split('/')
+              , dirSegments = segments.slice(0, -1)
+              , data = item.data || {}
+              , nav = data.eleventyNavigation || {}
+              , title = nav.title || data.title || data.topic || item.page.fileSlug
+              , order = typeof nav.order === 'number' ? nav.order : Infinity
+              , entry = {
+                    url,
+                    title,
+                    subPath: dirSegments.length > 1
+                        ? `${dirSegments.slice(1).join('/')}/`
+                        : '',
+                    order,
+                    hasNav: Boolean(data.eleventyNavigation),
+                }
+              ;
+            if(dirSegments.length === 0) {
+                root.push(entry);
+            }
+            else {
+                const topDir = `${dirSegments[0]}/`;
+                if(!dirMap.has(topDir))
+                    dirMap.set(topDir, []);
+                dirMap.get(topDir).push(entry);
+            }
+        }
+        const sortEntries = (a, b)=>
+            a.subPath.localeCompare(b.subPath)
+            || (a.order - b.order)
+            || a.title.localeCompare(b.title);
+        root.sort(sortEntries);
+        const dirs = Array.from(dirMap.entries())
+            .sort(([a], [b])=>a.localeCompare(b))
+            .map(([name, items])=>({
+                name,
+                items: items.slice().sort(sortEntries),
+            }));
+        return { root, dirs };
+    });
+
     // This creates directory listings for docs/states-library
     const libDir = 'docs/states-library'
    , directoryTemplate = `# States Library{% if page.url != "/${libDir}/" %}: {{page.url | remove: "/${libDir}" | remove_last: "/" }}{% endif %}
