@@ -30,8 +30,9 @@ rewritten from scratch. Lift the pure kernel directly into strict TypeScript
 - `binarySearch(values, target)`
 - `getKeyMomentsAnalysis(keyMoments, isLoop, keyMomentPropertyGenerator)`
 - `getEasingFunction(keyMoment, propertyName)`
-- `interpolate(t, a, b)` (numeric linear interpolation — including Stage 1's
-  flattened `oklch` color component tracks, retiring the dead `DEPRECATED`
+- `interpolate(t, a, b)` (numeric linear interpolation — including the
+  `oklch` color component tracks `colorPropertyGen` already flattens today,
+  hue linear without shortest arc; deleting the dead `DEPRECATED`
   `interpolateCuloriColors` branch in `animation-animanion.mjs`; discrete
   hold-until-endpoint `t < 1 ? a : b`; extensible per `ValueType<T>.interpolate`
   in Stage 2, e.g. typed `SubScope<ColorValue>` interpolation)
@@ -383,9 +384,9 @@ momentary, `p` is `baseline(t)`.
   zero-duration KeyMoments, and precedence of entry vs. property modes between
   KeyMoment and actor.
 - Pilot fixture: a copy of `decovar-specimen.json` whose `Styles` Layer sets
-  `defaultPropertyModes: { axesLocations: { mode: "momentary" } }` and keeps only the
-  33 non-zero axis values renders frame-identical to the original (provided
-  Decovar's default axis locations are 0; verify against the font).
+  `defaultPropertyModes: { axesLocations: { mode: "momentary" } }` and keeps
+  only the axis values that differ from the font's default locations (the
+  §8.3 baseline) renders frame-identical to the original.
 
 ## Related Documents
 
