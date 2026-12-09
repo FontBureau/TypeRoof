@@ -958,7 +958,8 @@ policies, `PropertyKey.defaultPropagation: "eigen"`, and author
 - **Routing is constant in `t`:** A track exists at every `t` once any
   KeyMoment sets its key (clamping outside its range, wrapping in loops), so
   the key set — including `PurposeKey`s published by KeyMoment overlays via
-  `asPurposes` — is the union over all KeyMoments. Routing is not animated:
+  `asPurposes` — is the union over all KeyMoments. Routing is not (yet)
+  animated (a possible future goal):
   `S.overlays` and `S.boundary` belong to `S` (KeyMoments carry no
   `boundary`), and `S` passes its scope at `t` to its children. Slot and port
   wiring therefore resolves **once in Cold build**:

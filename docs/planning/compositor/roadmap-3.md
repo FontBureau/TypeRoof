@@ -634,6 +634,20 @@ composed typography inside motion scenes.
 
 ---
 
+## Risks & Open Questions
+
+- **Commit J is unverified** (Stage 0 step 2): reproduce the
+  `language/*: null` leak before fixing it.
+- **Accepted:** JSON already in the new `CompositeStylePatch` order but
+  without an envelope (e.g. a copied preset) loads as `v0` and is reversed
+  again (Stage 3 step 0). Every new save writes an envelope.
+- **Open:** when `t` is committed to state (Stage 5 step 1).
+- **Accepted:** hot keys that are composition inputs take the unoptimized
+  cold route (Stage 5 step 1).
+- **Not yet planned:** animated routing (`purpose-slot-routing.md` §7.1).
+
+---
+
 ## Summary Table
 
 | Stage | Primary Deliverable | Key Deletions / Fixes | Risk Gate |
