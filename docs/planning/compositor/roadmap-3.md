@@ -95,9 +95,14 @@ eliminate the lowest-hanging bugs and hacks before touching architecture.
      `foreignKeys`, `Enum` variants, dynamic-struct type keys) to classify
      changes automatically as *additive* (safe) vs. *breaking*. Stages 1–2
      change no serialized schema (`propertyModes` is additive), so until
-     Stage 3 step 0 a breaking change simply fails the test.
+     Stage 3 step 0 a breaking change simply fails the test. The test sees
+     shape only: a semantic change with unchanged shape (e.g. the
+     `CompositeStylePatch` order reversal) needs a manual `schemaVersion` bump.
    - Check in **frozen `v0` fixtures** (`v0-typestage.json`,
      `v0-motionstage.json`, `v0-grid.json`, …), also used as parity inputs.
+     `v0-typestage.json` includes an order-sensitive composite:
+     `italic lang-la = ['serif italic', 'lang-la']` (every `SimpleStylePatch`
+     yields `language/*: null`, so later-wins order decides `la` vs. `null`).
      Fixtures assert no unknown-property-id diagnostics once `propertyRules` /
      `exportRules` / `propertyModes` exist (they load leniently, see
      `purpose-slot-routing.md` §4).
@@ -381,7 +386,12 @@ domain payoffs — starting with multilingual **Language Patches** (`de` / `en` 
      `SerializationOptions` (`struct-model.ts` checks unknown struct keys) and
      assert no silent `ForeignKey.SET_NULL` drops on dynamic-struct
      `typeKey`s so renamed/moved fields or types can never silently vanish.
-   - First migrator: the `CompositeStylePatch` order reversal (step 2).
+   - First migrator: the `CompositeStylePatch` order reversal (step 2), a
+     manual `schemaVersion` bump (same shape, new meaning). A parity test
+     asserts every composite in the `v0` fixtures and presets resolves to an
+     identical map (incl. `null` entries) under legacy later-wins on `v0` and
+     the new resolver on `v1`. The raw in-code presets are rewritten to the
+     new order in the same commit, as they bypass the migrators.
 1. **Typed `PurposeKey<T>`, overlay stack & `slotPurposes` / `propagation: 'eigen' | 'inherit'` / `exportPurposes` / `withholdPurposes` in `lib/js/compositor/`:**
    - Extend scope construction with typed `ValueType<T>` / interned
      `PurposeKey<T>` keys inside one unified `CascadingMap` (no string-separator
@@ -422,7 +432,8 @@ domain payoffs — starting with multilingual **Language Patches** (`de` / `en` 
      (following `CompositeStylePatchModel`'s cycle-safe composition), and
      reverse legacy `CompositeStylePatch`'s base → override order via a schema
      migration (step 0 versioned envelope) so StylePatches and scope Patches
-     share one precedence order.
+     share one precedence order. Missing composite members emit a diagnostic
+     instead of silently resolving to `[]`.
    - Add `ScopeBoundaryModel` (`mode`, `propertyRules`, `purposePorts`,
      `withholdPurposes`) separate from `overlays: OverlayStackModel` (via
      shared `scopeCompositorMixin`) with non-destructive toggling,
