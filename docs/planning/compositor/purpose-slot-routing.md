@@ -1141,7 +1141,7 @@ the ancestor's synthetic remained `unevaluated`.)*
      `PatchRef` / `ownProperties` reject `StylePatch`es; a `CompositeStylePatch`
      migrated from v0 (legacy base → override order reversed to
      highest-precedence first, see Roadmap 3 Stage 3) resolves identically,
-     incl. the order-sensitive `italic lang-la` (`la`, not `null`).
+     incl. an order-sensitive composite (members setting the same property).
 
 ## Related Documents
 
