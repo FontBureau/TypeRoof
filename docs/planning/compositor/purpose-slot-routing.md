@@ -1140,7 +1140,8 @@ the ancestor's synthetic remained `unevaluated`.)*
    - Patch kinds & migration: StyleLinks reject scope Patches and
      `PatchRef` / `ownProperties` reject `StylePatch`es; a `CompositeStylePatch`
      migrated from v0 (legacy base → override order reversed to
-     highest-precedence first, see Roadmap 3 Stage 3) resolves identically.
+     highest-precedence first, see Roadmap 3 Stage 3) resolves identically,
+     incl. the order-sensitive `italic lang-la` (`la`, not `null`).
 
 ## Related Documents
 
