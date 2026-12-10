@@ -1766,7 +1766,7 @@ collapsible
 
 .ui_type_tools_grid-cell-parameters,
 .ui-parameters-display /* as used with video-proof-array-v2 */ {
-    font-family: monospace !important;
+    font-family: SudoVariable, monospace !important;
     font-weight: bolder;
     font-size: 12pt;
     font-variation-settings: "opsz" 12;

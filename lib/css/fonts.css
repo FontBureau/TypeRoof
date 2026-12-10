@@ -31,6 +31,20 @@
   font-weight:100 900;
 }
 
+@font-face {
+  font-family: SudoVariable;
+  font-weight:200 700;
+  font-style: normal;
+  src:url("../assets/fonts/sudo/Webfonts/SudoVariable.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: SudoUIVariable;
+  font-weight:100 900;
+  font-style: normal;
+  src:url("../assets/fonts/sudo/Webfonts/SudoUIVariable.woff2") format("woff2");
+}
+
 /**
  * Documentation can be found here:
  * https://developers.google.com/fonts/docs/material_symbols
