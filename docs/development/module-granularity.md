@@ -4,7 +4,7 @@ eleventyNavigation:
   parent: Developer Kit
   key: Module Granularity
   title: Module Granularity
-  order: 20
+  order: 3
 agent-created: true
 ---
 

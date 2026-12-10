@@ -453,7 +453,7 @@ export class UIDocumentTypeSpecStyler extends _BaseComponent {
                             // a third demarcation yielding into a scope-local, non-inheritable
                             // cascade layer (local > inherited > fallback > defaults) — override
                             // by precedence, no resolver changes, never a style fact. See
-                            // docs/planning/DEMARCATION_FALLBACK.md. Delete this branch (and the
+                            // docs/planning/compositor/DEMARCATION_FALLBACK.md. Delete this branch (and the
                             // blockMargins one above) once implemented.
                             return [true, `0pt`];
                     }

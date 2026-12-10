@@ -1149,4 +1149,4 @@ the ancestor's synthetic remained `unevaluated`.)*
 - [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/) — Target conceptual design and the six capabilities unlocked.
 - [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/) — Staged execution plan (Stage 3 Steps 1–6).
 - [Compositor: Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/) — Stage 1 Step 3 hot/cold temporal engine specification.
-- [DEMARCATION_FALLBACK]({{rootPath}}docs/planning/DEMARCATION_FALLBACK/) — Producer-side scope-local fallbacks.
+- [DEMARCATION_FALLBACK]({{rootPath}}docs/planning/compositor/DEMARCATION_FALLBACK/) — Producer-side scope-local fallbacks.

@@ -23,7 +23,8 @@ Documentation for contributors, layout authors, tool/editor integrators, and mai
 
 ## Roadmaps, RFCs & Design Analyses
 
-- **[Planning]({{rootPath}}docs/development/planning/):** Unimplemented proposals, architectural analyses, and roadmaps (including the [Compositor]({{rootPath}}docs/planning/compositor/roadmap-2/), [Text Composition]({{rootPath}}docs/planning/text-composition/ROADMAP/), and [Processed Properties]({{rootPath}}docs/planning/pps-system/2026-09-19-initial-analysis/)). Keeping planning documents separate from the Developer Kit pages above draws a clear line between what runs in production today and where the system is heading.
+- **[Planning]({{rootPath}}docs/development/planning/):** Unimplemented proposals, architectural analyses, and roadmaps (including the [Compositor]({{rootPath}}docs/planning/compositor/roadmap-3/), [Subsystem Maturity Map]({{rootPath}}docs/planning/overview/maturity-map/), [Text Composition]({{rootPath}}docs/planning/text-composition/ROADMAP/), and [Processed Properties]({{rootPath}}docs/planning/pps-system/2026-09-19-initial-analysis/)). Keeping planning documents separate from the Developer Kit pages above draws a clear line between what runs in production today and where the system is heading.
+- **[Archive]({{rootPath}}docs/archive/):** Completed, superseded, and historical planning documents and agentic artefacts.
 
 ## Contributing & Community
 

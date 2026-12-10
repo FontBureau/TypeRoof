@@ -414,7 +414,7 @@ Recommended sequence (operator's call):
 - Sup-marks round: `84861807` (sup citations as marks),
   `bd129521` (tests), `499be3bd` (editor mark subscriptions: nested
   marks, declarations, bag leak).
-- Sibling planning: `docs/planning/type-spec-resolution/` (order 49) —
+- Sibling planning: `docs/archive/planning/type-spec-resolution/` (order 49) —
   relative typeSpec linking & silent typeSpecs.
 - Probes: `scripts/puppeteer-probes/qa-structure-marks.mjs`,
   `qa-editor-mark-styling.mjs`; runner

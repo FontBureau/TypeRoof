@@ -15,9 +15,9 @@ date: 2026-12-03
 *Starting-point notes on what already works well in TypeRoof's bespoke widget system, where demand-driven growth introduced structural friction, and the three highest-leverage cuts for polishing it without a rewrite.*
 
 > **Status:** Discussion note / starting point (December 2026). Companion to
-> [Widgets RFC 3: Composable]({{rootPath}}docs/planning/design-analysis-composable-widget-system/),
+> [Widgets RFC 3: Composable]({{rootPath}}docs/planning/widgets/design-analysis-composable-widget-system/),
 > [Subsystem Maturity Map]({{rootPath}}docs/planning/overview/maturity-map/), and
-> [Perf: Update Propagation (2026-11)]({{rootPath}}docs/planning/performance-investigation-viewer-update-propagation-261126/).
+> [Perf: Update Propagation (2026-11)]({{rootPath}}docs/planning/performance/performance-investigation-viewer-update-propagation-261126/).
 
 ---
 
@@ -82,7 +82,7 @@ reconciliation, and untyped positional configuration).
    `_defineGenericWidgets` assumes a flat 1:1 `field -> widget` list. Needing
    sections, separators, conditional visibility, or N:1 / 1:N controls drops
    straight back to full manual tuples (diagnosed in
-   [Widgets RFC 3: Composable]({{rootPath}}docs/planning/design-analysis-composable-widget-system/)).
+   [Widgets RFC 3: Composable]({{rootPath}}docs/planning/widgets/design-analysis-composable-widget-system/)).
 4. **Stringly-typed bindings and split update semantics:**
    Dependency mappings are unchecked string pairs, and
    `UPDATE_STRATEGY_COMPARE` containers ignore wrapper `dependencyMapping` for
@@ -147,7 +147,7 @@ Renderers** update second.
   convention and migrate `basics/component.mjs` to strict TypeScript (split
   into focused modules, following `lib/js/metamodel/`).
 - Adopt a lightweight typed-binding declaration (`static INTERFACE` from
-  [Widgets RFC 3]({{rootPath}}docs/planning/design-analysis-composable-widget-system/))
+  [Widgets RFC 3]({{rootPath}}docs/planning/widgets/design-analysis-composable-widget-system/))
   so bindings are checkable and discoverable.
 - Decouple `type-driven-ui` from PPS string prefixes once typed
   `PropertyKey<T>` lands in Compositor Stage 2.
@@ -166,7 +166,7 @@ clean at its natural granularity.
 
 - [System Architecture]({{rootPath}}docs/development/architecture/)
 - [Subsystem Maturity Map]({{rootPath}}docs/planning/overview/maturity-map/)
-- [Widgets RFC 3: Composable]({{rootPath}}docs/planning/design-analysis-composable-widget-system/)
+- [Widgets RFC 3: Composable]({{rootPath}}docs/planning/widgets/design-analysis-composable-widget-system/)
 - [PPS: Second Analysis (Fable-5.1)]({{rootPath}}docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/)
-- [Perf: Update Propagation (2026-11)]({{rootPath}}docs/planning/performance-investigation-viewer-update-propagation-261126/)
+- [Perf: Update Propagation (2026-11)]({{rootPath}}docs/planning/performance/performance-investigation-viewer-update-propagation-261126/)
 - [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/)

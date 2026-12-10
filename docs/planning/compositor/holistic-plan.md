@@ -15,8 +15,8 @@ date: 2026-12-04
 *One composable scope-overlay primitive unifying Language Patches, Typeface Patches, Dark-Mode Themes, Print/Screen Media, Proofing Lenses, and Reusable Shared Actors.*
 
 > **Status:** Target architectural design (November 2026). Builds on
-> [Compositor: Roadmap]({{rootPath}}docs/planning/compositor/roadmap/) and
-> [Compositor: Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/).
+> [Compositor: Roadmap]({{rootPath}}docs/archive/planning/compositor/roadmap/) and
+> [Compositor: Roadmap 2]({{rootPath}}docs/archive/planning/compositor/roadmap-2/).
 > For the step-by-step migration sequence and Stage-level implementation specs,
 > see [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/),
 > [Compositor: Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/),
@@ -538,8 +538,8 @@ To keep this powerful without becoming an unreadable tangle:
 - [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/) — Staged progression from today's codebase to this plan.
 - [Compositor: Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/) — Stage 1 Step 3 specification for `getPropertyValue`, cold/hot classification, and `LAST_T`.
 - [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/) — Stage 3 implementation specification for typed `PurposeKey<T>`, `OverlayStackModel` / `PatchBindingModel`, `ScopeBoundaryModel` (`mode`, `purposePorts`, `propertyRules`, `withholdPurposes`), runtime resolution architecture, `DEMARCATION_INHERITANCE`, and `scope.explain()`.
-- [Compositor: Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/) & [Compositor: Roadmap]({{rootPath}}docs/planning/compositor/roadmap/) — Prior Compositor roadmaps (`hot/cold` partitioning, `SubScope<T>`, `ValueSpace`).
+- [Compositor: Roadmap 2]({{rootPath}}docs/archive/planning/compositor/roadmap-2/) & [Compositor: Roadmap]({{rootPath}}docs/archive/planning/compositor/roadmap/) — Prior Compositor roadmaps (`hot/cold` partitioning, `SubScope<T>`, `ValueSpace`).
 - [Runions: Conceptual Model]({{rootPath}}docs/planning/runions/conceptual-model/) — Runion contracts and shared contract tests.
-- [DEMARCATION_FALLBACK]({{rootPath}}docs/planning/DEMARCATION_FALLBACK/) — Producer-side scope-local fallbacks.
+- [DEMARCATION_FALLBACK]({{rootPath}}docs/planning/compositor/DEMARCATION_FALLBACK/) — Producer-side scope-local fallbacks.
 - [PPS: Second Analysis]({{rootPath}}docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/) — PPS diagnosis and retirement directions.
 - [Subsystem Maturity Map]({{rootPath}}docs/planning/overview/maturity-map/) — Subsystem maturity across TypeRoof.
