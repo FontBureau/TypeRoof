@@ -123,19 +123,23 @@ export default function (eleventyConfig) {
     eleventyConfig.addFilter('merge', (...objects)=>Object.assign({}, ...objects));
 
     // Group pages under `basePrefix` by their first-level sub-directory.
+    // `excludePrefixes` may be a string, an array of strings, or null.
     // Returns `{ root: Entry[], dirs: { name: string, items: Entry[] }[] }`,
     // where each Entry has `{ url, title, subPath, order, hasNav }`. Deeper
     // paths beyond the first-level sub-directory are kept in `subPath` (with
     // trailing slash, or empty string for direct children).
-    eleventyConfig.addFilter('groupPagesBySubdir', function(pages, basePrefix, excludePrefix=null) {
-        const root = []
+    eleventyConfig.addFilter('groupPagesBySubdir', function(pages, basePrefix, excludePrefixes=null) {
+        const excludes = Array.isArray(excludePrefixes)
+            ? excludePrefixes.filter(Boolean)
+            : (excludePrefixes ? [excludePrefixes] : [])
+          , root = []
           , dirMap = new Map()
           ;
         for(const item of pages || []) {
             const url = item?.page?.url;
             if(!url || !url.startsWith(basePrefix))
                 continue;
-            if(excludePrefix && url.startsWith(excludePrefix))
+            if(excludes.some(prefix=>url.startsWith(prefix)))
                 continue;
             const rel = url.slice(basePrefix.length).replace(/^\/+|\/+$/g, '');
             if(!rel)

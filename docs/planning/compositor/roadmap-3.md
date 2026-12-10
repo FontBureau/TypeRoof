@@ -15,7 +15,7 @@ date: 2026-12-04
 *An incremental, commit-sized progression from today's codebase to [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/) — where every stage delivers concrete standalone value and zero-routing preserves 100% parity.*
 
 > **Status:** Authoritative execution roadmap (November 2026). **Supersedes the
-> stage ordering of [Compositor: Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/)**
+> stage ordering of [Compositor: Roadmap 2]({{rootPath}}docs/archive/planning/compositor/roadmap-2/)**
 > by **unifying `MotionStage` (`Animanion`) onto `scope-resolution` first**
 > before retiring PPS or introducing overlay/slot routing, so all downstream
 > cleanup and new capabilities happen once against a single typed engine.
@@ -88,7 +88,7 @@ eliminate the lowest-hanging bugs and hacks before touching architecture.
      lands as a reviewed golden diff.
 3. **Land `DEMARCATION_FALLBACK` in `scope-resolution.mjs`:**
    - Implement producer-side, scope-local, non-inheritable fallbacks per
-     [DEMARCATION_FALLBACK]({{rootPath}}docs/planning/DEMARCATION_FALLBACK/)
+     [DEMARCATION_FALLBACK]({{rootPath}}docs/planning/compositor/DEMARCATION_FALLBACK/)
      (surviving optional-synthetic pruning, never leaking to children, never
      faking configured style inputs).
    - Remove the consumer-side `getDefault` hacks for `inlineMargins/*` and
@@ -197,12 +197,12 @@ it early collapses two engines into one so Stages 2–4 only touch a single core
      re-evaluate per cell against `[cellDimensionValues, coldRootMap]` (no
      per-cell Metamodel nodes or widgets), deleting the hardcoded `autoOPSZ`
      workaround and establishing a concrete bridge toward
-     [Compositor: Roadmap]({{rootPath}}docs/planning/compositor/roadmap/)'s
+     [Compositor: Roadmap]({{rootPath}}docs/archive/planning/compositor/roadmap/)'s
      unified `ValueSpace` (discrete grid sampling vs. continuous `t` animation).
 7. **Delete `Animanion` (`LocalScopeAnimanion`, `HierarchicalScopeAnimanion`, `DependentValue`):**
    - *(Optional adjacent cleanup)* Split monolithic `motion-stage.mjs` into a
      folder mirroring `type-stage/`
-     ([Large File Investigation]({{rootPath}}docs/planning/large-file-investigation-260723/)).
+     ([Large File Investigation]({{rootPath}}docs/archive/planning/large-file-investigation-260723/)).
 
 **Positive change shipped at Stage 1:** One strict-TypeScript derivation engine
 across the entire app; `Animanion` and manual `dependencyDepth` gone;
@@ -664,8 +664,8 @@ composed typography inside motion scenes.
 - [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/) — Target conceptual design for overlays, Language Patches, and shared actors.
 - [Compositor: Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/) — Stage 1 Step 3 specification for `getPropertyValue`, cold/hot classification, and `LAST_T`.
 - [Compositor: Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/) — Stage 3 implementation specification for typed `PurposeKey<T>`, scope Patches, `OverlayStackModel` / `PatchBindingModel`, `ScopeBoundaryModel` (`mode`, `purposePorts`, `propertyRules`, `withholdPurposes`), runtime resolution architecture, `DEMARCATION_INHERITANCE`, and `scope.explain()`.
-- [Compositor: Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/) & [Compositor: Roadmap]({{rootPath}}docs/planning/compositor/roadmap/) — Earlier Compositor roadmaps and Stage 6 deferred horizon items.
+- [Compositor: Roadmap 2]({{rootPath}}docs/archive/planning/compositor/roadmap-2/) & [Compositor: Roadmap]({{rootPath}}docs/archive/planning/compositor/roadmap/) — Earlier Compositor roadmaps and Stage 6 deferred horizon items.
 - [Subsystem Maturity Map]({{rootPath}}docs/planning/overview/maturity-map/) — Overall subsystem maturity across TypeRoof.
 - [PPS: Second Analysis]({{rootPath}}docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/) — PPS fixes H, I, and G.
-- [DEMARCATION_FALLBACK]({{rootPath}}docs/planning/DEMARCATION_FALLBACK/) — Producer-side fallback specification.
+- [DEMARCATION_FALLBACK]({{rootPath}}docs/planning/compositor/DEMARCATION_FALLBACK/) — Producer-side fallback specification.
 - [Runions: Conceptual Model]({{rootPath}}docs/planning/runions/conceptual-model/) — Runion contracts and contract testing.

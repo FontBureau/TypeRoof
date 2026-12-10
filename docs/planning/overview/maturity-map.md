@@ -24,7 +24,7 @@ agent-created: true
 
 - **Why it is mature:** All 22 modules pass strict TypeScript (`strict: true`,
   `noUncheckedIndexedAccess`, 0 errors — see
-  [Metamodel: Post-Typing]({{rootPath}}docs/planning/metamodel/assessment-post-typing/)),
+  [Metamodel: Post-Typing]({{rootPath}}docs/archive/planning/metamodel/assessment-post-typing/)),
   backed by a behavioral test suite, an 8× optimization pass with V8 fast
   properties and a SHA-256 verification harness (`scripts/bench-metamodel.mjs`),
   and a clean Sans-I/O `metamorphoseGen` / `ResourceRequirement` protocol.
@@ -66,16 +66,16 @@ agent-created: true
   at Wikipedia-article scale.
 - **Still settling:**
   - Producer-side fallbacks
-    ([DEMARCATION_FALLBACK]({{rootPath}}docs/planning/DEMARCATION_FALLBACK/))
+    ([DEMARCATION_FALLBACK]({{rootPath}}docs/planning/compositor/DEMARCATION_FALLBACK/))
     to remove consumer-side `getDefault` hacks in the document styler.
   - Explicit Runion output contracts and shared parameterized contract tests
     ([Runions: Conceptual Model]({{rootPath}}docs/planning/runions/conceptual-model/)).
   - Upgrading untyped string keys in `CascadingMap` to typed `PropertyKey<T>`
     tokens ([Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/),
-    Stage 2; see also [Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/)).
+    Stage 2; see also [Roadmap 2]({{rootPath}}docs/archive/planning/compositor/roadmap-2/)).
   - Remaining inline-node and fresh-attach wake-up seams
     ([Inline Node Refinements: ROADMAP]({{rootPath}}docs/planning/inline-node-refinements/ROADMAP/)
-    and [TypeSpec Resolution]({{rootPath}}docs/planning/type-spec-resolution/2026-08-24-implementation-plan_Fable-5/)).
+    and [TypeSpec Resolution]({{rootPath}}docs/archive/planning/type-spec-resolution/2026-08-24-implementation-plan_Fable-5/)).
 
 ## Tier 3 — Transitional / Form Still Being Searched
 
@@ -91,15 +91,15 @@ agent-created: true
 - **Tracked in:**
   [PPS: Initial Analysis]({{rootPath}}docs/planning/pps-system/2026-09-19-initial-analysis/),
   [PPS: Second Analysis]({{rootPath}}docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/),
-  and [Widgets RFC 3: Composable]({{rootPath}}docs/planning/design-analysis-composable-widget-system/).
+  and [Widgets RFC 3: Composable]({{rootPath}}docs/planning/widgets/design-analysis-composable-widget-system/).
 
 ### Component System, `@`-Protocol Bus & Framework Bridges (`basics/component.mjs`, `react-integration.jsx`, `prosemirror/`)
 
 - **Progress made:** `basics/component.mjs` has been cleanly separated from
   the legacy widget monolith
-  ([Large File Investigation]({{rootPath}}docs/planning/large-file-investigation-260723/)),
+  ([Large File Investigation]({{rootPath}}docs/archive/planning/large-file-investigation-260723/)),
   and recent propagation fixes addressed major bottlenecks
-  ([Perf: Update Propagation (2026-11)]({{rootPath}}docs/planning/performance-investigation-viewer-update-propagation-261126/)).
+  ([Perf: Update Propagation (2026-11)]({{rootPath}}docs/planning/performance/performance-investigation-viewer-update-propagation-261126/)).
 - **Still transitional:**
   - Inter-component ordering across `@`-protocol producers and consumers
     relies on implicit widget-array order and per-layout `resetUpdatedLog()`
@@ -132,7 +132,7 @@ agent-created: true
   instead of per-scope `topologicalSortKahn`, and `isInheritingPropertyFn`
   instead of `CascadingMap` + `TOMBSTONE`. `motion-stage.mjs` (~2.9k lines)
   remains a monolithic layout file
-  ([Large File Investigation]({{rootPath}}docs/planning/large-file-investigation-260723/)).
+  ([Large File Investigation]({{rootPath}}docs/archive/planning/large-file-investigation-260723/)).
 - **Exit path:** Unify onto the Compositor
   ([Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/),
   Stage 1) and split `motion-stage.mjs` into a folder mirroring `type-stage/`.
@@ -146,8 +146,8 @@ agent-created: true
   [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/),
   [Temporal KeyMoments Spike]({{rootPath}}docs/planning/compositor/temporal-keymoments-spike/),
   [Purpose & Slot Routing]({{rootPath}}docs/planning/compositor/purpose-slot-routing/),
-  [Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/),
-  [Roadmap]({{rootPath}}docs/planning/compositor/roadmap/)):
+  [Roadmap 2]({{rootPath}}docs/archive/planning/compositor/roadmap-2/),
+  [Roadmap]({{rootPath}}docs/archive/planning/compositor/roadmap/)):
   - Unifies static cascading, `TypeToolsGrid` per-cell evaluation, and
     temporal `keyMoments` interpolation (preserving `getPropertyValue` as the
     central timeline kernel) with hot/cold partitioning, typed
@@ -175,15 +175,15 @@ agent-created: true
     closures), and validate with vertical slices (`MotionStage` parity →
     `de`/`ar` Language Patches → one shared actor across two host contexts).
 - **Composable Widget System**
-  ([Widgets RFC 3: Composable]({{rootPath}}docs/planning/design-analysis-composable-widget-system/)):
+  ([Widgets RFC 3: Composable]({{rootPath}}docs/planning/widgets/design-analysis-composable-widget-system/)):
   widget-centric recipes supporting 1:1, 1:N, and N:1 field cardinalities.
 - **`DEMARCATION_FALLBACK`**
-  ([DEMARCATION_FALLBACK]({{rootPath}}docs/planning/DEMARCATION_FALLBACK/)):
+  ([DEMARCATION_FALLBACK]({{rootPath}}docs/planning/compositor/DEMARCATION_FALLBACK/)):
   producer-side, scope-local, non-inheritable fallbacks.
 - **Formalized Runion Contracts & Shared Contract Tests**
   ([Runions: Conceptual Model]({{rootPath}}docs/planning/runions/conceptual-model/)).
 - **Central CSS per `typeSpec` / `stylePatch` path**
-  ([Perf: Update Propagation (2026-11)]({{rootPath}}docs/planning/performance-investigation-viewer-update-propagation-261126/)).
+  ([Perf: Update Propagation (2026-11)]({{rootPath}}docs/planning/performance/performance-investigation-viewer-update-propagation-261126/)).
 - **Text Composition Next Capabilities**
   ([Text Composition: Roadmap]({{rootPath}}docs/planning/text-composition/ROADMAP/)):
   missing-glyph diagnostics, per-character font-fallback measurement,
@@ -192,7 +192,7 @@ agent-created: true
   architecture proven in `actors/videoproof-contextual/layout.mjs` to
   `actors/videoproof-array.mjs` to support large CJK fonts without DOM bloat.
 - **Built-in Contextual Templates as Serialized Data**
-  ([VP-Contextual: Rewrite Plan]({{rootPath}}docs/planning/videoproof-contextual/rewrite-plan/),
+  ([VP-Contextual: Rewrite Plan]({{rootPath}}docs/archive/planning/videoproof-contextual/rewrite-plan/),
   Phase 10).
 
 ### 5b. Deferred / Horizon (Build When Earned)
@@ -227,7 +227,7 @@ agent-created: true
   (schema migrations pulled forward to Roadmap 3, Stage 3 step 0), optional
   node-graph editor for actor rigging, full `ValueSpace` unification, and a
   Rust/WASM Schema IR + `StateComparison` patch wire contract
-  ([Compositor: Roadmap 2]({{rootPath}}docs/planning/compositor/roadmap-2/),
+  ([Compositor: Roadmap 2]({{rootPath}}docs/archive/planning/compositor/roadmap-2/),
   Stage 6).
 
 ## Practical Rules for Contributors & Agents

@@ -392,4 +392,4 @@ momentary, `p` is `baseline(t)`.
 
 - [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/) — Full staged execution plan (Stage 1 Steps 1–7; Stage 2 step 7 for §8).
 - [Compositor: Holistic Plan]({{rootPath}}docs/planning/compositor/holistic-plan/) — Target overlay, Domain Patch, and shared-actor architecture.
-- [Compositor: Roadmap]({{rootPath}}docs/planning/compositor/roadmap/) — Original hot/cold and `ValueSpace` design notes.
+- [Compositor: Roadmap]({{rootPath}}docs/archive/planning/compositor/roadmap/) — Original hot/cold and `ValueSpace` design notes.

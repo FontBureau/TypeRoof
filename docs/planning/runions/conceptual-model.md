@@ -200,4 +200,4 @@ reliable interchangeability as more implementations and cultures are added:
 - [TypeRoof System Architecture]({{rootPath}}docs/development/architecture/) — Where Property Derivation (Scope Compositor) sits in the Property Delivery Engine.
 - [Architectural Overview — Vision to Software]({{rootPath}}docs/planning/overview/architectural-overview/) — Original Mantra & Runions framing.
 - [Compositor: Roadmap 3]({{rootPath}}docs/planning/compositor/roadmap-3/) — Planned unification of `TypeStage` scope resolution with `MotionStage` `Animanion`.
-- [Column Layout Report]({{rootPath}}docs/planning/columns/REPORT/) — Derivation and proofs for `horizontal-layout-runion.mjs`.
+- [Column Layout Report]({{rootPath}}docs/archive/planning/columns/REPORT/) — Derivation and proofs for `horizontal-layout-runion.mjs`.
