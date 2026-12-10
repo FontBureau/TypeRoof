@@ -9,7 +9,7 @@ advanced methods of resource loading (i.e. fonts, data files) saving and
 restoring state etc. -- features which ad-hoc developed tools
 typically miss out, as they are hard to do right on limited time.
 
-TypeRoof is Free/Libre Open Source Software and web based, build mainly with
+TypeRoof is Free/Libre Open Source Software and web based, built mainly with
 vanilla JavaScript and a few specialized dependencies. We are looking for
 a community of users and developers who are interested in shaping its future.
 
@@ -23,7 +23,7 @@ a community of users and developers who are interested in shaping its future.
 
 The shell provides infrastructure to enable all types of type centered
 tooling for proofing, specimen creation, type setting and it features
-animation capabilities build with variable fonts in mind.
+animation capabilities built with variable fonts in mind.
 
 ### [TypeRoof Legacy](/legacy) (Video Proof and Variable Type Tools)
 

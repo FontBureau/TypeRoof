@@ -57,7 +57,7 @@ the browser with a specific implementation to receive data from the Source.
 ### Connect `Adapter` and `Receiver`
 
 The principal mechanism to connect the `Adapter` to the `Receiver` is the
-web standard [`window.postMessage`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage]).
+web standard [`window.postMessage`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage).
 
 In order to establish a connection between `Adapter` and `Receiver` the
 `Adapter` has to create the `window` of the `Receiver` in the example
@@ -66,13 +66,13 @@ for this **pop-up/new tab** and **iframe**.
 
 #### pop-up/new tab
 
- * Uses the [`window.open`](https://developer.mozilla.org/en-US/docs/Web/API/Window/open]) method to load the `Receiver`.
+ * Uses the [`window.open`](https://developer.mozilla.org/en-US/docs/Web/API/Window/open) method to load the `Receiver`.
  * In the `Receiver` the `Adapter` is accessed using the [`window.opener`](https://developer.mozilla.org/en-US/docs/Web/API/Window/opener) property.
  * The `Adapter` stays open as an extra tab, it could implement a user interface e.g. to spawn and manage different `Receivers` for the same `Source`.
 
 #### iframe
 
-  * Creates an [`iframe`](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/iframe]) to load the `Receiver`.
+  * Creates an [`iframe`](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/iframe) to load the `Receiver`.
   * In the `Receiver` the `Adapter` is accessed using the [`window.parent`](https://developer.mozilla.org/en-US/docs/Web/API/Window/parent) property.
   * The `Adapter` can create a seamless user experience, disappearing visually by displaying the `iframe` full screen in the foreground.
 
@@ -155,11 +155,11 @@ window.addEventListener('message', event=> {
 The message is an object with three keys `{type, metaData, fontBuffer}`;
 
 * **`type`** the string `"font-update"`
-* **`metData`** is an object with three keys `{name, version, fullName}`
-    * **`metData.name`** a string with the name of the font to be displayed
+* **`metaData`** is an object with three keys `{name, version, fullName}`
+    * **`metaData.name`** a string with the name of the font to be displayed
       to the user. It should have a reasonable length for user interfaces,
       but so far there are no explicit restrictions.
-    * **`metData.version`** a string with the version of the font to be
+    * **`metaData.version`** a string with the version of the font to be
       displayed to the user. It should have a reasonable length for user interfaces,
       but so far there are no explicit restrictions.
     * **`metaData.fullName`** a string acting as a key, It must be unique
@@ -180,13 +180,13 @@ The means on how the `Adapter` collects the data for the message are not
 part of this protocol.
 
 ```js
-const expectedOriginURL = 'https://app.typeroof.org';
+const expectedOriginURL = 'https://app.typeroof.org'
   , message = {
         type: 'font-update'
-      , metData: {
+      , metaData: {
             name: 'Creepster Flex'
           , version: 'Live'
-          , fullName: 'Creepster FLex Live'
+          , fullName: 'Creepster Flex Live'
         }
       , fontBuffer: creepsterFlexBinaryData
     }
@@ -214,7 +214,7 @@ window.addEventListener('message', event=> {
         return;
     }
     loadFontFromMessage(fontBuffer, metaData);
-}
+});
 ```
 
 ## About Adapters
@@ -241,7 +241,7 @@ server running; they visit a malicious website that covertly connects to
 the WebSocket in order to obtain copies of e.g. a private/commercial/in
 progress font project. The data would have been leaked.
 
-Our [WebSocket server example](live/README/#websocket-part-1-server) **is
+Our [WebSocket server example](/live/README/#websocket-part-1-server) **is
 safe** against this kind of attack: accepted local origins with any port
 combination are `http://localhost`, `http://127.0.0.1` and `http://0.0.0.0`;
 we also accept the origin of the project website `https://app.typeroof.org/`

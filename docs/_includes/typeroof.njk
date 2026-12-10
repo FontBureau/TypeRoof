@@ -78,7 +78,7 @@
                 <button class="toggle-menu toggle-menu-bottom">Menu</button>
             </div>
             <div class="typeroof-main">
-                <article class='typeroof-docs_content'>{% if agentCreated %}<p class="agent-created-note">** This file was created with an agent. **</p>{% endif %}{{ content | safe }}</article>
+                <article class='typeroof-docs_content'>{{ content | safe }}{% if agentCreated %}<hr /><small class="agent-created-note">This file was created with an agent.</small>{% endif %}</article>
             </div>
         </div> <!-- wrapper -->
     </body>

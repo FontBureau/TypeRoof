@@ -26,7 +26,7 @@ advanced methods of resource loading (i.e. fonts, data files) saving and
 restoring state etc. -- features which ad-hoc developed tools
 typically miss out, as they are hard to do right on limited time.
 
-TypeRoof is Free/Libre Open Source Software and web based, build mainly with
+TypeRoof is Free/Libre Open Source Software and web based, built mainly with
 vanilla JavaScript and a few specialized dependencies. We are looking for
 a community of users and developers who are interested in shaping its future.
 
@@ -42,7 +42,7 @@ a community of users and developers who are interested in shaping its future.
 
 The shell provides infrastructure to enable all types of type centered
 tooling for proofing, specimen creation, type setting and it features
-animation capabilities build with variable fonts in mind.
+animation capabilities built with variable fonts in mind.
 
 On the first visit a short tour introduces the user interface. It can be
 started again from the menu with **Help › Take the tour**, or by opening
@@ -77,7 +77,7 @@ the mouse is not moved, but it is always visible when paused.
 * `no-chrome` turns off the visibility of the user interface with no way
  to turn it back on. This is intended for automated video generation, e.g.
  have a look at [`/scripts/create-clip-frames`](https://github.com/FontBureau/TypeRoof/blob/main/scripts/create-clip-frames)
- (and then [`/scripts/create-clip-frames`](https://github.com/FontBureau/TypeRoof/blob/main/scripts/frames-to-video)).
+ (and then [`/scripts/frames-to-video`](https://github.com/FontBureau/TypeRoof/blob/main/scripts/frames-to-video)).
 
 * `autoplay` plays the video regardless of the setting in the loaded state.
 The default is to use the loaded state value for playing.
