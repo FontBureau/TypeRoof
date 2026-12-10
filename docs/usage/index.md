@@ -156,7 +156,3 @@ defines other property defaults.
 *Duration **20:29** m:s*
 
  https://youtu.be/XFk47ceAPZU
-
-### Time Control
-
-## Layout: Videoproof

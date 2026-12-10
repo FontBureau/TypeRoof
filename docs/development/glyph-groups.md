@@ -7,10 +7,10 @@ eleventyNavigation:
   order: 2
 ---
 
-# How To: {{title}}
+# {{title}}
 
 The Glyphs selection UI-widget has some entries that are curated via a
-YAML formated text file [lib/assets/glyph-groups.yaml](https://github.com/FontBureau/TypeRoof/blob/main/lib/assets/glyph-groups.yaml).
+YAML formatted text file [lib/assets/glyph-groups.yaml](https://github.com/FontBureau/TypeRoof/blob/main/lib/assets/glyph-groups.yaml).
 The data is however loaded by the application from a JSON formatted file
 [lib/assets/glyph-groups.json](https://github.com/FontBureau/TypeRoof/blob/main/lib/assets/glyph-groups.json).
 The main reason for YAML as human input is that YAML can contain comments, which
@@ -31,7 +31,7 @@ Two ways of handling "extended" character sets:
     These will be expanded "in place" automatically whenever that character is encountered in a character set.
 2. For custom extensions (e.g. currency symbols) include "_default" and "_extended" strings under each label
 
-Here's an excerpt from the file, .
+Here's an excerpt from the file:
 
 ```yaml
 Latin:
@@ -875,11 +875,11 @@ U+00FF: LATIN SMALL LETTER Y WITH DIAERESIS" style="padding:1px;"><a href="https
 <link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r981673959"><div class="legend"><span class="legend-color mw-no-invert" style="background-color:#EFD; color:black;">&nbsp;&nbsp;&nbsp;</span>&nbsp;Undefined in the first release of ECMA-94 (1985).<sup id="cite_ref-ECMA_1985_ECMA94_R1_18-1" class="reference"><a href="#cite_note-ECMA_1985_ECMA94_R1-18"><span class="cite-bracket">[</span>14<span class="cite-bracket">]</span></a></sup> In the original draft Œ was at 0xD7 and œ was at 0xF7.</div></div>
 </td></tr></tbody></table>
 
-* `SP` is the (Space character)[https://en.wikipedia.org/wiki/Space_character],
+* `SP` is the [Space character](https://en.wikipedia.org/wiki/Space_character),
   we enter it as the literal space character: ` `.
-* `NBSP` is the (Non-breaking space)[https://en.wikipedia.org/wiki/NBSP],
+* `NBSP` is the [Non-breaking space](https://en.wikipedia.org/wiki/NBSP),
   it is entered by its Unicode escape sequence `\u00A0`.
-* `SHY` is the (Soft hyphen)[https://en.wikipedia.org/wiki/Soft_hyphen],
+* `SHY` is the [Soft hyphen](https://en.wikipedia.org/wiki/Soft_hyphen),
   it is entered by its Unicode escape sequence `\u00AD`.
 * To be able to include the double quote `"` it must be escaped as `\"`
 * The escape character `\` must be escaped as well `\\`

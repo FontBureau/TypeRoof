@@ -35,7 +35,7 @@ Data flows in one direction through the **Property Delivery Engine** and **Text 
 │         │ Immutable snapshot + diff            │    │ │
 │         ▼                                      ▼    │ │
 │ ┌─────────────────────────────────────────────────┐ │ │
-│ │ Scope Compositor[TODO] (Property Derivation)    │ │ │
+│ │ Property Derivation (→ Scope Compositor)        │ │ │
 │ │ Scopes, Runions, DocumentNodesMeta, Animanion   │ │ │
 │ └─────────────────────────────────────────────────┘ │ │
 └─────────────────────────────────────────────────────┘ │
@@ -68,7 +68,7 @@ The Metamodel is the single source of truth for authored application and documen
 
 See: [The TypeRoof Metamodel]({{rootPath}}docs/development/metamodel/) (also usable as a standalone state architecture).
 
-#### Scope Compositor[TODO] (Property Derivation)
+#### Property Derivation (→ Scope Compositor)
 
 Sitting between immutable Metamodel snapshots and downstream consumers, Property Derivation resolves hierarchical inheritance, context-dependent computations ([Runions]({{rootPath}}docs/planning/runions/conceptual-model/)), and derived layout or animation values — incorporating non-model browser facts (`environment@`) without mutating canonical state or measuring the DOM. Two generations currently coexist in production and are being unified into the **[Scope Compositor]({{rootPath}}docs/planning/compositor/holistic-plan/)**:
 
