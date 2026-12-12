@@ -37,6 +37,7 @@ export default function (eleventyConfig) {
 
     // Don't change
     eleventyConfig.addPassthroughCopy("index.html");
+    eleventyConfig.addPassthroughCopy({"docs/favicon.ico": "favicon.ico"});
     // These are also mentioned in .eleventyignore
     eleventyConfig.addPassthroughCopy("lib");
     eleventyConfig.addPassthroughCopy("docs/experiments");
