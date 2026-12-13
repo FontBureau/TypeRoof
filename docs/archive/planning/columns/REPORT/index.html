@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Columns Runion — Analysis &amp; Design Report - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../../../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="columns-runion--analysis--design-report" class="heading_anchor" href="#columns-runion--analysis--design-report" aria-hidden="true">#</a>Columns Runion — Analysis &amp; Design Report</h1>
+<p>Status: <strong>delivered</strong> (2026-09, branch <code>runion/horizontal-layout</code>).
+Code lives in <code>lib/js/components/layouts/type-stage/horizontal-layout-runion.mjs</code>;
+see §10 for the delivery status against this report.</p>
+<h2><a id="1-goal" class="heading_anchor" href="#1-goal" aria-hidden="true">#</a>1. Goal</h2>
+<p>A runion (<code>runion_01_columns</code>) consumed via <code>SyntheticValue</code> that derives
+<code>{ columns, lineLengthEn, columnGapEn, marginLeftEn, marginRightEn }</code> from
+<code>availableWidthEn</code> plus a locale-aware configuration, replacing the legacy
+<code>_runion_01_columns</code> and overriding the user-settable <code>generic/columnWidth</code>
+when the algorithm is active.</p>
+<h2><a id="2-analysis-of-the-legacy-version" class="heading_anchor" href="#2-analysis-of-the-legacy-version" aria-hidden="true">#</a>2. Analysis of the legacy version</h2>
+<p>Strategy: <strong>pass 1</strong> — fewest columns whose natural line length lands in
+<code>(min, max]</code>; <strong>pass 2</strong> — most columns not below min, line capped at
+<code>maxLineLength</code>, remainder split into padding 3/5 left, 2/5 right.</p>
+<p>Simulated transition map (legacy EN config, widths in EN):</p>
+<table>
+<thead>
+<tr>
+<th>Width</th>
+<th>Result</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–65</td>
+<td>1 col, fit</td>
+<td></td>
+</tr>
+<tr>
+<td>65.5–69</td>
+<td>1 col capped 65, pad &lt;= 4</td>
+<td>dead zone (2x33 excluded by exclusive min)</td>
+</tr>
+<tr>
+<td>69.5–133</td>
+<td>2 cols, 33.25 to 65</td>
+<td></td>
+</tr>
+<tr>
+<td>133.5–155</td>
+<td>3 cols, 42.8 to 50</td>
+<td></td>
+</tr>
+<tr>
+<td>155.5–166</td>
+<td>4 cols, 37.4 to 40</td>
+<td></td>
+</tr>
+<tr>
+<td>166.5+</td>
+<td>4 cols capped 40</td>
+<td>padding unbounded (234 EN at W=400)</td>
+</tr>
+</tbody>
+</table>
+<p>DE config: dead zone 65.5–87.5 (up to <strong>22 EN</strong> padding while 2x41.5 is
+rejected 0.5 under min), plus a 3-col pad zone 155.5–174.5.</p>
+<p>Issues found (legacy): throws on width &lt;= 0; exclusive-min knife-edge at
+exactly 69 EN; implicit pass-2 invariant; positional return value;
+top-level <code>minLineLength</code>/<code>maxLineLength</code> duplicate the columns array;
+hardcoded 3/5-2/5 split; dead zones not detected; dead data (1-col gap);
+config param misnamed (<code>columnConfig</code> = the columns array).</p>
+<h2><a id="3-decisions-operator-2026-07-19" class="heading_anchor" href="#3-decisions-operator-2026-07-19" aria-hidden="true">#</a>3. Decisions (operator, 2026-07-19)</h2>
+<ol>
+<li><strong>Inclusive min</strong> (<code>lineLengthEn &gt;= min</code>).</li>
+<li>Dead zones: <strong>fewer columns + padding</strong>; config is followed strictly, no soft-min.</li>
+<li>Margins unbounded; split ratio <strong>configurable</strong> (default 3/5, 2/5); optional
+<code>growColumns: N | Infinity</code> keeps adding columns using the last config entry.</li>
+<li>Gap = <strong>pluggable algorithm</strong> (<code>constant</code>, <code>linear</code>, future); <code>linear</code> =
+two <code>(columnWidth, gap)</code> points + slope + clamp (same math as <code>runion_01_lineHeight</code>).</li>
+<li>Wiring mirrors leading (<code>createDynamicModel</code> algorithm choice) and overrides
+user <code>columnWidth</code>; <code>availableWidth</code> is assumed to be available as a property.</li>
+<li>Gap points: <code>a=[33-&gt;2]</code>, <code>b=[65-&gt;3]</code>, clamp <code>[2, 3]</code>.</li>
+<li>Registry keeps room for other gap algorithms (see 4).</li>
+</ol>
+<h2><a id="4-config-compact-json-serializable" class="heading_anchor" href="#4-config-compact-json-serializable" aria-hidden="true">#</a>4. Config (compact, JSON-serializable)</h2>
+<pre class="language-js"><code class="language-js"><span class="token punctuation">{</span> <span class="token literal-property property">minLineHeight</span><span class="token operator">:</span> <span class="token number">1.1</span><span class="token punctuation">,</span> <span class="token literal-property property">maxLineHeight</span><span class="token operator">:</span> <span class="token number">1.3</span>     <span class="token comment">// for the leading runion</span>
+<span class="token punctuation">,</span> <span class="token literal-property property">minLineLength</span><span class="token operator">:</span> <span class="token number">33</span>                          <span class="token comment">// EN, counts >= 2; 1 col always allowed</span>
+<span class="token punctuation">,</span> <span class="token literal-property property">columns</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token number">65</span><span class="token punctuation">,</span> <span class="token number">65</span><span class="token punctuation">,</span> <span class="token number">50</span><span class="token punctuation">,</span> <span class="token number">40</span><span class="token punctuation">]</span>                  <span class="token comment">// maxLineLength per count; length = max</span>
+<span class="token punctuation">,</span> <span class="token literal-property property">growColumns</span><span class="token operator">:</span> <span class="token boolean">false</span>                         <span class="token comment">// false | N | Infinity</span>
+<span class="token punctuation">,</span> <span class="token literal-property property">columnGap</span><span class="token operator">:</span> <span class="token punctuation">{</span> <span class="token literal-property property">algorithm</span><span class="token operator">:</span> <span class="token string">"linear"</span>
+             <span class="token punctuation">,</span> <span class="token literal-property property">a</span><span class="token operator">:</span> <span class="token punctuation">{</span> <span class="token literal-property property">columnWidth</span><span class="token operator">:</span> <span class="token number">33</span><span class="token punctuation">,</span> <span class="token literal-property property">gap</span><span class="token operator">:</span> <span class="token number">2</span> <span class="token punctuation">}</span><span class="token punctuation">,</span> <span class="token literal-property property">b</span><span class="token operator">:</span> <span class="token punctuation">{</span> <span class="token literal-property property">columnWidth</span><span class="token operator">:</span> <span class="token number">65</span><span class="token punctuation">,</span> <span class="token literal-property property">gap</span><span class="token operator">:</span> <span class="token number">3</span> <span class="token punctuation">}</span>
+             <span class="token punctuation">,</span> <span class="token literal-property property">min</span><span class="token operator">:</span> <span class="token number">2</span><span class="token punctuation">,</span> <span class="token literal-property property">max</span><span class="token operator">:</span> <span class="token number">3</span> <span class="token punctuation">}</span>
+<span class="token punctuation">,</span> <span class="token literal-property property">paddingRatio</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token number">3</span><span class="token operator">/</span><span class="token number">5</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token operator">/</span><span class="token number">5</span><span class="token punctuation">]</span> <span class="token punctuation">}</span></code></pre>
+<p>DE shrinks to <code>{ minLineLength: 42, columns: [65, 65, 50, 45] }</code> + link to
+<code>Latn-en</code>. Removed redundancy: top-level min/maxLineLength, repeated per-count
+mins, dead 1-col gap entry. JSON-able data addresses the i18n explicit-link
+TODO. Registration stays with the existing <code>addToI18NConfig</code> plumbing (ported
+unchanged); <code>normalizeColumnConfig</code> expands + freezes at query time,
+<code>validateColumnConfig</code> throws early on bad input and <strong>warns about dead zones</strong>
+(would have caught the DE 65–87 zone).</p>
+<h2><a id="5-gap-interpolation-and-the-circularity" class="heading_anchor" href="#5-gap-interpolation-and-the-circularity" aria-hidden="true">#</a>5. Gap interpolation and the circularity</h2>
+<p>Gap depends on line length, line length depends on gap. For <code>linear</code> an exact
+fixed-point solve is used (<code>n*line + (n-1)*gap(line) = W</code>, piecewise-linear,
+monotone, hence unique solution; clamp fallback provably consistent). Verified
+numerically: width identity error &lt;= 5.7e-14 over W in [1,400], n in [1,4].
+Algorithms without an exact <code>solve</code> get a one-refinement fallback. Effect on
+transitions (EN): 1-&gt;2 at 68.25 (was 69.5), 2-&gt;3 at 133.25, 3-&gt;4 at 155.25;
+dead zone shrinks to (65, 68].</p>
+<h2><a id="6-metamodel-proposal-configuration" class="heading_anchor" href="#6-metamodel-proposal-configuration" aria-hidden="true">#</a>6. Metamodel proposal (configuration)</h2>
+<p>Mirrors the leading pattern (<code>AutoLinearLeadingModel</code> vs gap points,
+<code>createDynamicModel</code> for algorithm choice):</p>
+<pre class="language-js"><code class="language-js"><span class="token punctuation">,</span> ColumnGapPointModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+      <span class="token string">"ColumnGapPointModel"</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"columnWidth"</span><span class="token punctuation">,</span> ColumnWidthModel<span class="token punctuation">]</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"gap"</span><span class="token punctuation">,</span> ColumnWidthModel<span class="token punctuation">]</span><span class="token punctuation">)</span>              <span class="token comment">// or a dedicated GapNumberModel</span>
+<span class="token punctuation">,</span> LinearColumnGapModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+      <span class="token string">"LinearColumnGapModel"</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"a"</span><span class="token punctuation">,</span> ColumnGapPointModel<span class="token punctuation">]</span><span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"b"</span><span class="token punctuation">,</span> ColumnGapPointModel<span class="token punctuation">]</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"minGap"</span><span class="token punctuation">,</span> ColumnWidthOrEmptyModel<span class="token punctuation">]</span><span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"maxGap"</span><span class="token punctuation">,</span> ColumnWidthOrEmptyModel<span class="token punctuation">]</span><span class="token punctuation">)</span>
+<span class="token punctuation">,</span> ConstantColumnGapModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+      <span class="token string">"ConstantColumnGapModel"</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"value"</span><span class="token punctuation">,</span> ColumnWidthModel<span class="token punctuation">]</span><span class="token punctuation">)</span>
+<span class="token punctuation">,</span> <span class="token punctuation">{</span> ColumnGapAlgorithmModel<span class="token punctuation">,</span> createColumnGapAlgorithm
+  <span class="token punctuation">,</span> deserializeColumnGapAlgorithmModel <span class="token punctuation">}</span> <span class="token operator">=</span> <span class="token function">createDynamicModel</span><span class="token punctuation">(</span>
+      <span class="token string">"ColumnGapAlgorithm"</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span> <span class="token punctuation">[</span><span class="token string">"constant"</span><span class="token punctuation">,</span> <span class="token string">"Constant"</span><span class="token punctuation">,</span> ConstantColumnGapModel<span class="token punctuation">]</span>
+      <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"linear"</span><span class="token punctuation">,</span> <span class="token string">"Linear"</span><span class="token punctuation">,</span> LinearColumnGapModel<span class="token punctuation">]</span> <span class="token punctuation">]</span><span class="token punctuation">)</span></code></pre>
+<p>The typeSpec-level algorithm choice (overrides user <code>columnWidth</code> when active):</p>
+<pre class="language-js"><code class="language-js"><span class="token punctuation">,</span> Runion01ColumnsModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+      <span class="token string">"Runion01ColumnsModel"</span>
+      <span class="token comment">// all OrEmpty: per-instance overrides of the locale config</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"minLineLength"</span><span class="token punctuation">,</span> ColumnWidthOrEmptyModel<span class="token punctuation">]</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"columnGap"</span><span class="token punctuation">,</span> ColumnGapAlgorithmOrEmptyModel<span class="token punctuation">]</span>  <span class="token comment">// or required w/ default</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"paddingRatioStart"</span><span class="token punctuation">,</span> PercentNumberOrEmptyModel<span class="token punctuation">]</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"growColumns"</span><span class="token punctuation">,</span> NumberOrEmptyModel<span class="token punctuation">]</span><span class="token punctuation">)</span>           <span class="token comment">// Infinity: TBD how</span>
+<span class="token punctuation">,</span> ManualColumnWidthModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+      <span class="token string">"ManualColumnWidthModel"</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"columnWidth"</span><span class="token punctuation">,</span> ColumnWidthOrEmptyModel<span class="token punctuation">]</span><span class="token punctuation">)</span>      <span class="token comment">// current field moves here</span>
+<span class="token punctuation">,</span> <span class="token punctuation">{</span> ColumnsAlgorithmModel<span class="token punctuation">,</span> createColumnsAlgorithm
+  <span class="token punctuation">,</span> deserializeColumnsAlgorithmModel <span class="token punctuation">}</span> <span class="token operator">=</span> <span class="token function">createDynamicModel</span><span class="token punctuation">(</span>
+      <span class="token string">"ColumnsAlgorithm"</span>
+    <span class="token punctuation">,</span> <span class="token punctuation">[</span> <span class="token punctuation">[</span><span class="token string">"ManualColumnWidth"</span><span class="token punctuation">,</span> <span class="token string">"Manual"</span><span class="token punctuation">,</span> ManualColumnWidthModel<span class="token punctuation">]</span>
+      <span class="token punctuation">,</span> <span class="token punctuation">[</span><span class="token string">"Runion01Columns"</span><span class="token punctuation">,</span> <span class="token string">"Runion 01"</span><span class="token punctuation">,</span> Runion01ColumnsModel<span class="token punctuation">]</span> <span class="token punctuation">]</span><span class="token punctuation">)</span></code></pre>
+<p>Notes: <code>columns</code> (per-count maxes) could be an <code>_AbstractListModel</code> of
+<code>ColumnWidthModel</code> if modeled at all — recommend keeping it in the i18n config
+only, not per-typeSpec. <code>Infinity</code> has no natural metamodel representation —
+options: a boolean <code>growColumnsUnbounded</code> or a sentinel; decide when modeling.
+Legacy data migration: existing typeSpecs default to <code>ManualColumnWidth</code>
+(backwards compatible).</p>
+<h2><a id="7-properties-generatorsmjs-proposal" class="heading_anchor" href="#7-properties-generatorsmjs-proposal" aria-hidden="true">#</a>7. properties-generators.mjs proposal</h2>
+<p>New <code>columnsGen</code>, sibling of <code>leadingGen</code>, same shape:</p>
+<pre class="language-js"><code class="language-js"><span class="token keyword">function</span><span class="token operator">*</span> <span class="token function">columnsGen</span><span class="token punctuation">(</span><span class="token parameter">outerTypespecnionAPI<span class="token punctuation">,</span> hostInstance</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token comment">// read columnsAlgorithm field; ForeignKey.NULL = inherit (like leadingGen)</span>
+    <span class="token comment">// "ManualColumnWidth": current broom-wagon behavior moves here</span>
+    <span class="token comment">//   (yield generic/columnWidth from the field if set)</span>
+    <span class="token comment">// "Runion01Columns":</span>
+    <span class="token comment">//   - locale from hostInstance languageTag -> getFromI18NConfig(COLUMN_CONFIG_I18N, locale)</span>
+    <span class="token comment">//   - merge per-instance overrides from the model onto the locale config</span>
+    <span class="token comment">//   - yield ["columns/config", normalizeColumnConfig(merged)]   (plain data)</span>
+    <span class="token comment">//   - yield ["columns/setup", new SyntheticValue(runion_01_columns,</span>
+    <span class="token comment">//         [`${GENERIC}availableWidth`, "columns/config"])]</span>
+    <span class="token comment">//   - extractors (SyntheticValue chains are supported, cf. fontSize -> opsz):</span>
+    <span class="token comment">//       ${GENERIC}columnWidth &lt;- setup.lineLengthEn   // AutoLinearLeading keeps working</span>
+    <span class="token comment">//       columns/count, columns/gap, columns/marginLeft, columns/marginRight</span>
+<span class="token punctuation">}</span></code></pre>
+<p>If <code>columns/setup</code> resolves to <code>null</code> (degenerate width), the extractor chain
+is dropped gracefully by the existing resolution rule.</p>
+<h2><a id="8-drive-by-findings-not-introduced-by-this-work" class="heading_anchor" href="#8-drive-by-findings-not-introduced-by-this-work" aria-hidden="true">#</a>8. Drive-by findings (not introduced by this work)</h2>
+<ul>
+<li><strong>Bug in <code>type-specnion.mjs</code> <code>resolveSyntheticProperties</code></strong>: the drop-check
+uses <code>arguments.length !== synthProp.dependencies.length</code> — <code>arguments</code> of the
+static method is always 2, so the check is bogus; and after
+<code>resultMap.delete(propertyName)</code> execution continues and <code>synthProp.call(...args)</code>
+may re-set a partially resolved property. Should be <code>args.length !== ...</code> plus
+<code>continue</code>. Recommend a separate fix + test.</li>
+<li>Legacy i18n plumbing (<code>normalizeLocale</code>/<code>validateLocale</code>/<code>deepKeys</code>/
+<code>getFromI18NConfig</code>) ports as-is; <code>localeToLabel</code>/<code>localeToValue</code> docstrings
+are copy-pasted and do not describe their difference.</li>
+</ul>
+<h2><a id="9-open-points" class="heading_anchor" href="#9-open-points" aria-hidden="true">#</a>9. Open points</h2>
+<ul>
+<li><code>availableWidth</code> property: name/unit (pt vs EN) — assumed provided by the stage.</li>
+<li><code>Infinity</code> modeling for <code>growColumns</code> (see section 6).</li>
+<li>Whether per-count gap overrides are ever needed (escape hatch exists in the
+normalized runtime form; not modeled).</li>
+<li>UI for the algorithm choice (analogous to the leading UI) — out of scope here.</li>
+</ul>
+<h2><a id="10-delivery-status-2026-09-branch-runionhorizontal-layout-" class="heading_anchor" href="#10-delivery-status-2026-09-branch-runionhorizontal-layout-" aria-hidden="true">#</a>10. Delivery status (2026-09, branch <code>runion/horizontal-layout</code>)</h2>
+<p>Delivered in <code>lib/js/components/layouts/type-stage/horizontal-layout-runion.mjs</code>,
+executed in the node-properties channel (<code>horizontalLayoutRunionGen</code>), configured
+via <code>HorizontalLayoutRunionModel</code> and the dynamic algorithm UI. Deviations and
+extensions against the plan above:</p>
+<p><strong>Architecture (vs §7).</strong> The proposal’s <code>columns/setup</code> synthetic in the
+typeSpecnion became a two-channel design: the style channel yields the
+description (<code>horizontalLayout/algorithm</code>, <code>horizontalLayout/*</code> config keys,
+fully inheriting); the node channel decides <em>where</em> it executes, converts
+<code>availableWidth</code> pt→EN at the boundary, runs the runion, and yields pt facts.
+An executing scope <em>consumes</em> the description (inheritance-policy tombstones),
+so children fill the column instead of re-running the algorithm — this
+replaced the “re-run per node” instability (geometry depended on each node’s
+fontSize). <code>availableWidth</code> is pt at the boundary (§9 point resolved).</p>
+<p><strong>Result contract (vs §1).</strong> <code>{lineLength, columnCount, columnGutter, marginStart, marginEnd, fullWidth}</code> — marginLeft/Right renamed to
+marginStart/End, <code>fullWidth</code> added; margins route to
+<code>generic/inlineMargins/{start,end}(/pt)</code> (padding-inline in CSS).</p>
+<p><strong>New semantics beyond the plan.</strong></p>
+<ul>
+<li><code>minPadding</code> (EN, default 0): reserved up front (<code>budget = width − reserve</code>),
+re-added to the remainder, split by <code>paddingRatio</code>.</li>
+<li>Empty <code>columns</code> list: pure min-driven growth; columns <em>widen</em> (unbounded
+max) instead of padding. <code>growColumns: false</code> + empty = explicit single
+padded column. Unset <code>growColumns</code> ≡ <code>false</code>; unset <code>minLineLength</code> ≡ 1.</li>
+<li>Overflow instead of shrink: nothing fits ⇒ one column at the (config-aware)
+minimum, wider than the available width; the host scrolls. The runion never
+returns null.</li>
+<li>Configured maxes are authoritative: <code>minLineLengthFor = min(min, maxFor)</code> —
+an explicit narrow max waives the general minimum; growth ceiling uses
+<code>min(minLineLength, ...columns)</code>.</li>
+<li><code>paddingRatio</code> default is <code>[0, 1]</code> (left-aligned), not 3/5–2/5.</li>
+<li>Gutter: constant/linear with exact solve (§5 kept); missing or invalid
+gutter resorts to constant 0; points outside <code>[min,max]</code> are not an error
+(the clamp is output-side, slope defined by raw points).</li>
+<li>All EN→pt conversions truncate to 2 decimals toward zero (string
+manipulation) for sub-centipt fit wiggle-room.</li>
+</ul>
+<p><strong>§8 drive-by, resolved.</strong> The <code>resolveSyntheticProperties</code> drop-check bug was
+fixed in the resolver rewrite (<code>args.length</code> check, delete-and-continue
+semantics); the i18n plumbing did not port (locale config became typeSpecnion
+inheritance, per the model comments).</p>
+<p><strong>Still open.</strong> Per-count gap overrides (escape hatch unused, not modeled);
+the dead-zone check is warning-only; column-count-based gap algorithm was
+deferred (the registry is extensible).</p>
+<hr /><small class="agent-created-note">This file was created with an agent.</small></article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>

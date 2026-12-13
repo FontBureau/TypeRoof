@@ -55,22 +55,25 @@
                     <ul><li><a href="/docs/">Documentation Home</a></li>
 <li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
 <li><a href="/docs/usage/">User Kit</a></li>
-<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
 <li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
 <li class="active"><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
-<li><a href="/docs/development/planning/">Planning</a></li>
-<li><a href="/docs/development/module-granularity/">Module Granularity</a></li></ul></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a></li></ul></li>
 <li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
 <li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
 <li><a href="/docs/states-library/demos/">/demos</a></li>
 <li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
 <li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
-<li><a href="/README/">TypeRoof README</a></li></ul>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
                     <h3>Applications</h3>
                     <ul class="typeroof-ui_sidebar-app_links">
-                        <li><a href="../../..//shell">TypeRoof Shell</a></li>
-                        <li><a href="../../..//legacy">TypeRoof Legacy</a></li>
-                        <li><a href="../../..//app/wikipedia">Wikipedia Demo</a></li>
+                        <li><a href="../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../app/wikipedia">Wikipedia Demo</a></li>
                     </ul>
                     <h3>Support</h3>
                     <ul>
@@ -83,9 +86,9 @@
                 <button class="toggle-menu toggle-menu-bottom">Menu</button>
             </div>
             <div class="typeroof-main">
-                <article class='typeroof-docs_content'><h1><a id="how-to-how-to-extend-glyph-groups" class="heading_anchor" href="#how-to-how-to-extend-glyph-groups" aria-hidden="true">#</a>How To: How To: Extend Glyph-Groups</h1>
+                <article class='typeroof-docs_content'><h1><a id="how-to-extend-glyph-groups" class="heading_anchor" href="#how-to-extend-glyph-groups" aria-hidden="true">#</a>How To: Extend Glyph-Groups</h1>
 <p>The Glyphs selection UI-widget has some entries that are curated via a
-YAML formated text file <a href="https://github.com/FontBureau/TypeRoof/blob/main/lib/assets/glyph-groups.yaml">lib/assets/glyph-groups.yaml</a>.
+YAML formatted text file <a href="https://github.com/FontBureau/TypeRoof/blob/main/lib/assets/glyph-groups.yaml">lib/assets/glyph-groups.yaml</a>.
 The data is however loaded by the application from a JSON formatted file
 <a href="https://github.com/FontBureau/TypeRoof/blob/main/lib/assets/glyph-groups.json">lib/assets/glyph-groups.json</a>.
 The main reason for YAML as human input is that YAML can contain comments, which
@@ -102,7 +105,7 @@ directly in the file <a href="https://github.com/FontBureau/TypeRoof/blob/main/l
 These will be expanded “in place” automatically whenever that character is encountered in a character set.</li>
 <li>For custom extensions (e.g. currency symbols) include “_default” and “_extended” strings under each label</li>
 </ol>
-<p>Here’s an excerpt from the file, .</p>
+<p>Here’s an excerpt from the file:</p>
 <pre class="language-yaml"><code class="language-yaml"><span class="token key atrule">Latin</span><span class="token punctuation">:</span>
     <span class="token key atrule">Uppercase</span><span class="token punctuation">:</span> ABCDEFGHIJKLMNOPQRSTUVWXYZ&amp;
     <span class="token key atrule">Lowercase</span><span class="token punctuation">:</span> abcdefghijklmnopqrstuvwxyz
@@ -940,11 +943,11 @@ U+00FF: LATIN SMALL LETTER Y WITH DIAERESIS" style="padding:1px;"><a href="https
 <link rel="mw-deduplicated-inline-style" href="mw-data:TemplateStyles:r981673959"><div class="legend"><span class="legend-color mw-no-invert" style="background-color:#EFD; color:black;">&nbsp;&nbsp;&nbsp;</span>&nbsp;Undefined in the first release of ECMA-94 (1985).<sup id="cite_ref-ECMA_1985_ECMA94_R1_18-1" class="reference"><a href="#cite_note-ECMA_1985_ECMA94_R1-18"><span class="cite-bracket">[</span>14<span class="cite-bracket">]</span></a></sup> In the original draft Œ was at 0xD7 and œ was at 0xF7.</div></div>
 </td></tr></tbody></table>
 <ul>
-<li><code>SP</code> is the (Space character)[<a href="https://en.wikipedia.org/wiki/Space_character">https://en.wikipedia.org/wiki/Space_character</a>],
+<li><code>SP</code> is the <a href="https://en.wikipedia.org/wiki/Space_character">Space character</a>,
 we enter it as the literal space character: <code> </code>.</li>
-<li><code>NBSP</code> is the (Non-breaking space)[<a href="https://en.wikipedia.org/wiki/NBSP">https://en.wikipedia.org/wiki/NBSP</a>],
+<li><code>NBSP</code> is the <a href="https://en.wikipedia.org/wiki/NBSP">Non-breaking space</a>,
 it is entered by its Unicode escape sequence <code>\u00A0</code>.</li>
-<li><code>SHY</code> is the (Soft hyphen)[<a href="https://en.wikipedia.org/wiki/Soft_hyphen">https://en.wikipedia.org/wiki/Soft_hyphen</a>],
+<li><code>SHY</code> is the <a href="https://en.wikipedia.org/wiki/Soft_hyphen">Soft hyphen</a>,
 it is entered by its Unicode escape sequence <code>\u00AD</code>.</li>
 <li>To be able to include the double quote <code>&quot;</code> it must be escaped as <code>\&quot;</code></li>
 <li>The escape character <code>\</code> must be escaped as well <code>\\</code></li>

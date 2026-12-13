@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Runions — Conceptual Model &amp; Contracts - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a><ul><li><a href="/docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a></li>
+<li><a href="/docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3 (Progression)</a></li>
+<li><a href="/docs/planning/compositor/temporal-keymoments-spike/">Compositor: Temporal KeyMoments Spike</a></li>
+<li><a href="/docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose & Slot Routing</a></li>
+<li><a href="/docs/planning/metamodel/path-to-standalone/">Metamodel: Standalone Lib</a></li>
+<li><a href="/docs/planning/widgets/design-analysis-composable-widget-system/">Widgets RFC 3: Composable</a></li>
+<li><a href="/docs/planning/widgets/polish-discussion/">Widgets: Polish Discussion</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-initial-analysis/">PPS: Initial Analysis</a></li>
+<li><a href="/docs/planning/overview/architectural-overview/">Architectural Overview</a></li>
+<li><a href="/docs/planning/overview/maturity-map/">Subsystem Maturity Map</a></li>
+<li class="active"><a href="/docs/planning/runions/conceptual-model/">Runions: Conceptual Model</a></li>
+<li><a href="/docs/planning/performance/performance-investigation-viewer-update-propagation-261126/">Perf: Update Propagation (2026-11)</a></li>
+<li><a href="/docs/planning/compositor/DEMARCATION_FALLBACK/">DEMARCATION_FALLBACK</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/">PPS: Second Analysis (Fable-5.1)</a></li>
+<li><a href="/docs/planning/inline-node-refinements/ROADMAP/">Inline Node Refinements: ROADMAP</a></li>
+<li><a href="/docs/planning/text-composition/ROADMAP/">Text Composition: Roadmap</a></li>
+<li><a href="/docs/planning/text-composition/avar2-potentials-anchoring/">Text Composition: avar2 Potentials Anchoring</a></li></ul></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="runions--conceptual-model--contracts" class="heading_anchor" href="#runions--conceptual-model--contracts" aria-hidden="true">#</a>Runions — Conceptual Model &amp; Contracts</h1>
+<p><em>A contract-based, pluggable mechanism for context-dependent typographic decisions.</em></p>
+<blockquote>
+<p><strong>Status:</strong> Conceptual &amp; planning document grounded in the current <code>TypeStage</code>
+implementation (November 2026). The runtime pattern described below already
+runs in production (<code>HorizontalLayoutAlgorithmModel</code>, <code>LeadingAlgorithmModel</code>,
+<code>ColumnGutterAlgorithmModel</code>, <code>scope-resolution.mjs</code>); the formalized
+contracts and shared contract test suites in Sections 4–5 are the proposed
+next steps.</p>
+</blockquote>
+<h2><a id="1-core-thesis-contract-over-algorithm" class="heading_anchor" href="#1-core-thesis-contract-over-algorithm" aria-hidden="true">#</a>1. Core Thesis: Contract Over Algorithm</h2>
+<p>A <strong>Runion</strong> (<em>Run of Text</em> + <em>Onion</em>) is a pluggable decision boundary in
+TypeRoof’s Property Derivation stage (evolving toward the Scope Compositor). It defines <strong>what resolved
+properties must be delivered</strong> for a typographic decision, while leaving
+<strong>how they are obtained</strong> interchangeable.</p>
+<p>Crucially, <strong>manual configuration is not a bypass or fallback around an
+automatic system — it is a first-class implementation of the same Runion
+contract</strong>:</p>
+<ul>
+<li><code>ManualHorizontalLayoutModel</code> and <code>HorizontalLayoutRunionModel</code> both
+implement the horizontal-layout contract (<code>layout/width</code>,
+<code>layout/columnWidth</code>, <code>layout/paddingInlineStart</code>,
+<code>layout/paddingInlineEnd</code>, <code>layout/columnGap</code>, plus the child handoff
+<code>layout/availableWidth ← layout/columnWidth</code>).</li>
+<li><code>ManualLeadingModel</code> and <code>AutoLinearLeadingModel</code> both implement the
+leading contract (<code>layout/leading/line-height-em</code>).</li>
+<li><code>ConstantColumnGutterModel</code> and <code>LinearColumnGutterModel</code> implement a
+nested gutter contract inside the horizontal-layout Runion.</li>
+</ul>
+<p>Downstream consumers — other Runions, <code>CompositionController</code>, and output
+renderers — consume only the delivered properties. They never need to know
+whether a value came from manual input, inheritance, a closed-form solver, or
+a future optimization algorithm.</p>
+<h2><a id="2-conceptual-model--the-mantra" class="heading_anchor" href="#2-conceptual-model--the-mantra" aria-hidden="true">#</a>2. Conceptual Model &amp; The Mantra</h2>
+<p>The onion metaphor captures how a run of text acquires its effective
+properties from layered context. Conceptually this follows the TypeRoof
+Mantra:</p>
+<blockquote>
+<p>Language → Script → Portal → Distance → Size → Typeface → Columns → Justification → …</p>
+</blockquote>
+<p>In software, this is not a hardcoded global pipeline of fixed property
+categories. It emerges from:</p>
+<ol>
+<li>A <strong>hierarchical <code>TypeSpec</code> tree</strong> (plus style patches) where any node can
+configure properties or select Runion implementations.</li>
+<li>A <strong>document-node tree</strong> (<code>DocumentNodesMeta</code>) where geometric budgets
+(<code>layout/availableWidth</code>) flow from parent container to child container.</li>
+<li><strong>Context-dependent computations</strong> resolved per scope in topological order.</li>
+</ol>
+<h2><a id="3-how-runions-work-in-production-today" class="heading_anchor" href="#3-how-runions-work-in-production-today" aria-hidden="true">#</a>3. How Runions Work in Production Today</h2>
+<h3><a id="31-configuration-vs-execution-two-channel-split" class="heading_anchor" href="#31-configuration-vs-execution-two-channel-split" aria-hidden="true">#</a>3.1 Configuration vs. Execution (Two-Channel Split)</h3>
+<p>In <code>TypeStage</code>, configuration and execution intentionally live in two
+separate channels:</p>
+<ul>
+<li><strong>Configuration (Metamodel → style channel <code>typeSpecProperties@</code>):</strong>
+Runion parameters are authored in Metamodel structs selected via
+<code>createDynamicModel</code> (<code>_AbstractDynamicStructModel</code>), e.g.
+<code>HorizontalLayoutAlgorithmModel</code> or <code>LeadingAlgorithmModel</code>. Style
+generators (<code>properties-generators.mjs</code>) project those configuration values
+into the <code>TypeSpec</code> scope so they participate in <code>CascadingMap</code> inheritance.</li>
+<li><strong>Execution (document-node channel <code>nodeProperties@</code>):</strong>
+Geometry-dependent Runions execute per document node in
+<code>node-properties-generators.mjs</code> (<code>horizontalLayoutNodePropertiesGen</code>,
+<code>leadingNodePropertiesGen</code>), because <code>layout/availableWidth</code> belongs to a
+specific document node, not to a shared <code>TypeSpec</code>.</li>
+</ul>
+<p>Both manual and calculated implementations execute via <code>SyntheticValue</code> —
+even <code>manualHorizontalLayoutGen</code> yields a <code>SyntheticValue</code> (<code>layout/_geometry</code>)
+because manual values may use font-relative units (<code>em</code>, <code>en</code>, <code>baseEm</code>,
+<code>baseEn</code>) or remain unset (degrading to fill <code>availableWidth</code>).</p>
+<h3><a id="32-per-scope-dynamic-dependency-resolution" class="heading_anchor" href="#32-per-scope-dynamic-dependency-resolution" aria-hidden="true">#</a>3.2 Per-Scope Dynamic Dependency Resolution</h3>
+<p>Unlike the Metamodel’s static, per-class dependency graph (<code>createClass</code>),
+Property Derivation builds a dependency graph <strong>per scope</strong> from the raw values and
+<code>SyntheticValue</code>s yielded by that scope’s active generators, and evaluates it
+with <code>topologicalSortKahn</code> (<code>LocalScopeProperties.resolveSyntheticProperties</code>
+in <code>scope-resolution.mjs</code>):</p>
+<ul>
+<li>Dependencies resolve against both local properties and ancestor scopes via
+<code>CascadingMap</code>.</li>
+<li><strong>Optional dependencies (<code>{ optional: true }</code>):</strong> allow synthetics to drop
+cleanly when a contextual input is absent (e.g. an axis unsupported by the
+active font, or a layout without a seeded <code>availableWidth</code>) instead of
+crashing the scope build.</li>
+<li><strong>Consumption policies (<code>TOMBSTONE</code> + <code>DEMARCATION_INHERITANCE</code>):</strong> when a
+node executes a horizontal layout, <code>horizontalLayoutConsumptionPolicyGen</code>
+tombstones the raw inputs and internal markers (<code>layout/_runion</code>,
+<code>layout/_geometry</code>) so descendants do not re-run the parent’s column spec;
+instead, the parent re-routes its settled <code>layout/columnWidth</code> into
+<code>layout/availableWidth</code> for children.</li>
+<li><strong>Runion chaining:</strong> outputs of one Runion feed directly into downstream
+Runions in the same scope — e.g. <code>horizontalLayoutNodePropertiesGen</code> →
+<code>layout/columnWidth</code> → <code>leadingNodePropertiesGen</code> →
+<code>layout/leading/line-height-em</code> → <code>blockMargins</code> (<code>lineHeight</code> unit).</li>
+</ul>
+<h3><a id="33-coupled-decisions" class="heading_anchor" href="#33-coupled-decisions" aria-hidden="true">#</a>3.3 Coupled Decisions</h3>
+<p>When typographic parameters are mutually dependent — such as column width and
+column gutter in <code>calculateHorizontalRunion</code>
+(<code>horizontal-layout-runion.mjs</code>), where <code>n * line + (n - 1) * gap(line) = W</code>
+— splitting them into separate graph nodes would create a cycle.</p>
+<p>The rule is simple:</p>
+<blockquote>
+<p><strong>Encapsulate coupled decisions inside a single <code>SyntheticValue</code>, solve
+them atomically, and fan out the resulting properties as ordinary outputs.</strong></p>
+</blockquote>
+<p>From the surrounding scope graph’s perspective, <code>layout/_runion</code> (and
+<code>layout/_geometry</code>) is a single acyclic node producing a coherent bundle of
+outputs (<code>pullFrom(...)</code>).</p>
+<h2><a id="4-explicit-runion-contracts" class="heading_anchor" href="#4-explicit-runion-contracts" aria-hidden="true">#</a>4. Explicit Runion Contracts</h2>
+<p>Today these contracts are upheld by convention and inline comments
+(<code>// SHAPE CONTRACT: ...</code>). Making them explicit per Runion slot gives us
+reliable interchangeability as more implementations and cultures are added:</p>
+<ol>
+<li><strong>Configuration &amp; Degradation Contract:</strong>
+<ul>
+<li>Authored via a Metamodel struct under <code>createDynamicModel</code>.</li>
+<li>Defines exact semantics for omitted, defaulted, and incomplete
+configurations (e.g. an incomplete Runion config degrades cleanly to
+fill rather than collapsing downstream leading/margins).</li>
+</ul>
+</li>
+<li><strong>Output Contract (the interoperability boundary):</strong>
+<ul>
+<li>Fixes exact output property keys, types, units (e.g. <code>pt</code> for <code>layout/*</code>
+geometry, unitless ratio for <code>layout/leading/line-height-em</code>), and
+mandatory vs. optional availability.</li>
+<li>All implementations of the same Runion slot must match these semantics
+identically so downstream consumers stay implementation-agnostic.</li>
+</ul>
+</li>
+<li><strong>Dependency &amp; Inheritance Contract:</strong>
+<ul>
+<li>Declares required vs. optional upstream inputs and which inputs are
+consumed (<code>TOMBSTONE</code>) vs. transformed (<code>DEMARCATION_INHERITANCE</code>) for
+descendants.</li>
+<li>Must never rely on incidental generator order outside declared
+<code>SyntheticValue</code> dependencies.</li>
+</ul>
+</li>
+<li><strong>Atomicity &amp; Determinism:</strong>
+<ul>
+<li>Coupled outputs are produced together from one calculation; partial
+updates mixing old and new results are forbidden.</li>
+<li>Pure and deterministic for a given <code>(config, scope, environment)</code> tuple —
+no hidden mutable state, no DOM measurement, no Metamodel write-backs.</li>
+</ul>
+</li>
+<li><strong>Target Independence (Non-Goal: Target Branching):</strong>
+<ul>
+<li>Runions deliver <strong>physical/typographic facts</strong>, not renderer-specific
+output. Translating <code>pt</code> geometry or <code>adjustmentStep</code> into CSS, Canvas,
+SVG, or PDF belongs strictly to renderer applicators. Physical medium
+differences (e.g. portal size, DPI) enter as <code>environment@</code> inputs, not
+as renderer-target switches inside Runions.</li>
+</ul>
+</li>
+</ol>
+<h2><a id="5-actionable-next-steps-and-what-is-not-needed" class="heading_anchor" href="#5-actionable-next-steps-and-what-is-not-needed" aria-hidden="true">#</a>5. Actionable Next Steps (and What Is Not Needed)</h2>
+<h3><a id="worth-implementing" class="heading_anchor" href="#worth-implementing" aria-hidden="true">#</a>Worth Implementing</h3>
+<ul>
+<li><strong>Shared Contract Test Suites:</strong> Parameterize behavioral tests across all
+implementations of each Runion slot (e.g. running the same contract suite
+over both <code>ManualHorizontalLayoutModel</code> and <code>HorizontalLayoutRunionModel</code>,
+and over <code>ManualLeadingModel</code> and <code>AutoLinearLeadingModel</code>) to verify:
+<ul>
+<li>identical output keys, types, and unit semantics;</li>
+<li>graceful degradation when optional context (such as <code>availableWidth</code>) or
+config fields are missing;</li>
+<li><code>TOMBSTONE</code> consumption and <code>DEMARCATION_INHERITANCE</code> child handoffs;</li>
+<li>downstream chaining (columns → leading → block margins) and cycle
+rejection.</li>
+</ul>
+</li>
+<li><strong>Consistent Naming:</strong> Treat the <em>slot</em> (e.g. Horizontal Layout, Leading)
+as the Runion and Manual / Calculated / Auto-Linear as interchangeable
+implementations, rather than reserving the word “Runion” only for the
+automatic variant.</li>
+<li><strong>PPS Alignment:</strong> Coordinate explicit Runion output contracts with the
+Processed Properties System cleanup tracked in
+<a href="../../../../docs/planning/pps-system/2026-09-19-initial-analysis/">PPS: Initial Analysis</a>
+and <a href="../../../../docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/">Second Analysis</a>.</li>
+</ul>
+<h3><a id="not-needed" class="heading_anchor" href="#not-needed" aria-hidden="true">#</a>Not Needed</h3>
+<ul>
+<li><strong>No new runtime <code>RunionContract</code> framework:</strong> <code>createDynamicModel</code>,
+<code>SyntheticValue</code>, <code>CascadingMap</code>, and <code>topologicalSortKahn</code> already
+express the mechanism cleanly. Contract enforcement belongs in shared
+behavioral tests and clean PPS definitions, not in another runtime layer.</li>
+<li><strong>No nondeterministic Runions:</strong> Even future generative/stochastic layouts
+should accept an explicit seed in config so recomputation, caching, and
+<code>StateComparison</code> remain reproducible.</li>
+</ul>
+<h2><a id="related-documents" class="heading_anchor" href="#related-documents" aria-hidden="true">#</a>Related Documents</h2>
+<ul>
+<li><a href="../../../../docs/development/architecture/">TypeRoof System Architecture</a> — Where Property Derivation (Scope Compositor) sits in the Property Delivery Engine.</li>
+<li><a href="../../../../docs/planning/overview/architectural-overview/">Architectural Overview — Vision to Software</a> — Original Mantra &amp; Runions framing.</li>
+<li><a href="../../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a> — Planned unification of <code>TypeStage</code> scope resolution with <code>MotionStage</code> <code>Animanion</code>.</li>
+<li><a href="../../../../docs/archive/planning/columns/REPORT/">Column Layout Report</a> — Derivation and proofs for <code>horizontal-layout-runion.mjs</code>.</li>
+</ul>
+<hr /><small class="agent-created-note">This file was created with an agent.</small></article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>

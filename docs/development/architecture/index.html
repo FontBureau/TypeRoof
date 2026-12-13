@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>TypeRoof System Architecture - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li class="active"><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="typeroof-system-architecture" class="heading_anchor" href="#typeroof-system-architecture" aria-hidden="true">#</a>TypeRoof System Architecture</h1>
+<p><strong>A high-level map of TypeRoof’s architecture for contributors, layout authors, tool/editor integrators, and distribution maintainers.</strong></p>
+<p>TypeRoof separates external events, canonical state, cascading/animated property derivation, asynchronous typesetting, and UI/output surfaces into an event-gated unidirectional cycle around an acyclic, DOM/Browser-free core. These boundaries are designed to prevent state sprawl, feedback loops, and UI-framework coupling (see <a href="#why-these-boundaries-matter">Why These Boundaries Matter</a>). This page describes what runs in production today; unimplemented proposals and active roadmaps live in <a href="../../../docs/development/planning/">Planning</a>.</p>
+<h2><a id="the-data-flow-cycle" class="heading_anchor" href="#the-data-flow-cycle" aria-hidden="true">#</a>The Data-Flow Cycle</h2>
+<p>Data flows in one direction through the <strong>Property Delivery Engine</strong> and <strong>Text Composition</strong> out to the <strong>Widget System &amp; Output Surfaces</strong>. The cycle closes only through external events (user gestures, live font pushes, viewport/DPR changes) serialized by <code>ShellController</code>; downstream components never mutate upstream state synchronously during an update pass.</p>
+<pre><code>┌─ External Events ───────────────────────────────────┐
+│ User Gestures · Live Fonts · Viewport / DPR         │◄┐
+└──────┬─────────────────────────────────────────┬────┘ │
+       │ changeState(fn)            environment@ │      │
+       │ [ShellController]       (no model edit) │      │
+       ▼                                         │      │
+┌─ Property Delivery Engine (DOM/Browser-free) ──┼────┐ │
+│ ┌───────────────────────────────────┐          │    │ │
+│ │ Metamodel                         │          │    │ │
+│ │ Canonical state · Sans-I/O        │          │    │ │
+│ └───────────────────────────────────┘          │    │ │
+│         │ Immutable snapshot + diff            │    │ │
+│         ▼                                      ▼    │ │
+│ ┌─────────────────────────────────────────────────┐ │ │
+│ │ Property Derivation (→ Scope Compositor)        │ │ │
+│ │ Scopes, Runions, DocumentNodesMeta, Animanion   │ │ │
+│ └─────────────────────────────────────────────────┘ │ │
+└─────────────────────────────────────────────────────┘ │
+          │                              │              │
+          │ settled maps (@-protocol)    │ snapshots &amp;  │
+          ▼                              │ settled maps │
+┌─────────────────────────────────────┐  │              │
+│ Text Composition (DOM/Browser-free) │  │              │
+│ HarfBuzz + Knuth-Plass (async)      │  │              │
+└─────────────────────────────────────┘  │              │
+          │  composition@                │              │
+          ▼                              ▼              │
+┌─ Widget System &amp; Output Surfaces ───────────────────┐ │
+│ Controls (R/W) · Editors (R/W) · Viewers (R)        │─┘
+│ DOM/CSS today; open to Canvas / SVG / PDF           │
+└─────────────────────────────────────────────────────┘
+</code></pre>
+<p>The <strong>Property Delivery Engine</strong> — the <a href="../../../docs/development/metamodel/">Metamodel</a> plus Property Derivation (evolving toward the <strong><a href="../../../docs/planning/compositor/holistic-plan/">Scope Compositor</a></strong>) — is a headless, DOM/Browser-free core (plain JavaScript, runnable in Node, Web Workers, or a browser) that turns canonical authored state and <code>environment@</code> readings into settled, immutable property maps alongside the document and actor structure. Downstream, <strong>Text Composition</strong> runs asynchronous, DOM/Browser-free shaping and line breaking against those settled maps, while the <strong>Widget System &amp; Output Surfaces</strong> consume any combination of snapshots, settled property maps, and <code>composition@</code> payloads and dispatch user intents back through <code>changeState(fn)</code>.</p>
+<p>Wrapping the core is the <strong>Shell</strong>: <code>ShellController</code> owns the mutation queue, Sans-I/O resource loading, and diff dispatch, while the <code>ComponentWrapper</code> tree and <code>@</code>-protocol handlers connect derivation scopes, composition services, controls, editors, and renderers.</p>
+<h2><a id="the-subsystems-at-a-glance" class="heading_anchor" href="#the-subsystems-at-a-glance" aria-hidden="true">#</a>The Subsystems at a Glance</h2>
+<h3><a id="property-delivery-engine" class="heading_anchor" href="#property-delivery-engine" aria-hidden="true">#</a>Property Delivery Engine</h3>
+<h4><a id="metamodel-canonical-authored-state" class="heading_anchor" href="#metamodel-canonical-authored-state" aria-hidden="true">#</a>Metamodel (Canonical Authored State)</h4>
+<p>The Metamodel is the single source of truth for authored application and document state (<code>ApplicationModel</code>, with the active Layout mounted dynamically). It enforces a strict forward DAG (<code>topologicalSortKahn</code>), runtime-validated types, <code>ForeignKey</code> relational integrity, single-pass <code>CoherenceFunction</code> invariants, structural sharing, and plain-object/JSON serialization. Its core is Sans-I/O: synchronous on the common path, yielding declarative <code>ResourceRequirement</code>s when external assets (such as fonts or hyphenation patterns) must be loaded.</p>
+<p>See: <a href="../../../docs/development/metamodel/">The TypeRoof Metamodel</a> (also usable as a standalone state architecture).</p>
+<h4><a id="property-derivation--scope-compositor" class="heading_anchor" href="#property-derivation--scope-compositor" aria-hidden="true">#</a>Property Derivation (→ Scope Compositor)</h4>
+<p>Sitting between immutable Metamodel snapshots and downstream consumers, Property Derivation resolves hierarchical inheritance, context-dependent computations (<a href="../../../docs/planning/runions/conceptual-model/">Runions</a>), and derived layout or animation values — incorporating non-model browser facts (<code>environment@</code>) without mutating canonical state or measuring the DOM. Two generations currently coexist in production and are being unified into the <strong><a href="../../../docs/planning/compositor/holistic-plan/">Scope Compositor</a></strong>:</p>
+<ul>
+<li><strong>Scope Resolution &amp; <code>SyntheticValue</code></strong> (<code>TypeStage</code>, <code>Ramp</code>, <code>TypeToolsGrid</code>): resolves context-dependent <code>SyntheticValue</code> graphs per scope via <code>topologicalSortKahn</code> over <code>CascadingMap</code> inheritance, with explicit <code>TOMBSTONE</code> withholding. Properties are delivered through a shared style channel (<code>typeSpecProperties@</code>) and a DOM-free document-node geometry channel (<code>DocumentNodesMeta</code> / <code>nodeProperties@</code>). Coupled Runion equations — such as column width and gutter — are solved atomically inside a single <code>SyntheticValue</code>, with their outputs exposed as properties to downstream computations.</li>
+<li><strong><code>Animanion</code></strong> (<code>MotionStage</code>, <code>Videoproof</code>): the older generation, evaluating time-based <code>keyMoments</code> interpolation at <code>t</code> (<code>animationProperties@</code>) using manual <code>dependencyDepth</code> lookups and an inheritance predicate. Unifying it onto the scope-resolution foundation — and extending it with author-ordered overlays and slot routing — is tracked in <a href="../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a> and <a href="../../../docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a>.</li>
+</ul>
+<!-- Planned sub-page: Property Derivation / Scope Compositor -->
+<h3><a id="text-composition" class="heading_anchor" href="#text-composition" aria-hidden="true">#</a>Text Composition</h3>
+<p>Expensive, iterative, or global algorithms — HarfBuzz text shaping (for line length measurement) and Knuth-Plass line breaking — run downstream of settled immutable state in <code>CompositionController</code>. Logical paragraphs are composed asynchronously per dirty paragraph against predicted geometry from <code>DocumentNodesMeta</code> (never DOM measurement), discarding stale in-flight work via immutable object identity (<code>===</code>) and publishing results on <code>composition@</code>. Because composition is strictly DOM/Browser-free and independent per logical paragraph, pure algorithms can move to Web Workers and feed multiple renderers simultaneously.</p>
+<!-- Planned sub-page: Text Composition -->
+<h3><a id="widget-system--output-surfaces" class="heading_anchor" href="#widget-system--output-surfaces" aria-hidden="true">#</a>Widget System &amp; Output Surfaces</h3>
+<p>Controls, interactive editors, and read-only viewers are all read/write combinations on the outer surface of the cycle, hosted in the same <code>_BaseComponent</code> / <code>ComponentWrapper</code> tree:</p>
+<ul>
+<li><strong>Controls (Read/Write):</strong> Bespoke controls, schema-driven inspectors (<code>UITypeDrivenContainer</code>), and React bridges (<code>ReactRoot</code> / <code>useMetamodel</code>) read Metamodel snapshots and derived property channels (to display effective/inherited values) and write user intent back via <code>widgetBus.changeState(fn)</code>. Bidirectional UI constraints (such as editing width versus aspect ratio) are resolved upfront by writing all affected canonical fields together inside a single queued transaction — keeping the Metamodel acyclic.</li>
+<li><strong>Editors (Read/Write):</strong> ProseMirror (<code>TypeStageProseMirrorContext</code>) reads snapshots, derived properties, and <code>composition@</code> line-break decorations while writing document edits back through <code>changeState(fn)</code>.</li>
+<li><strong>Viewers &amp; Output Surfaces (Read-Only):</strong> In production today, applicators target DOM/CSS — the <code>TypeStage</code> Viewer attaches to <code>DocumentNodesMeta</code> with line spans and CSS custom properties, and <code>MotionStage</code> renders actors via <code>StageHTML</code>. Because the Property Delivery Engine and Text Composition are strictly DOM/Browser-free, adding or swapping in alternative output targets (<strong>Canvas, SVG, or PDF</strong>) is confined to this surface without disrupting upstream state, derivation, or shaping.</li>
+</ul>
+<!-- Planned sub-page: UI, Components & Shell -->
+<h2><a id="the-shell-host-component-bus--distributions" class="heading_anchor" href="#the-shell-host-component-bus--distributions" aria-hidden="true">#</a>The Shell: Host, Component Bus &amp; Distributions</h2>
+<p><code>ShellController</code> coordinates the lifecycle around the Sans-I/O core: serializing edits in <code>_changeStateQueue</code>, running sync-first metamorphosis with async <code>ResourceRequirement</code> resolution (<code>FontManager</code>, vendored hyphenation patterns), computing <code>StateComparison</code> diffs, and dispatching updates to the <code>ComponentWrapper</code> tree under a re-entrancy lock (<code>_lockChangeState</code>). Non-model browser facts (<code>screen</code>, <code>viewport</code>, <code>layout</code>, <code>dpr</code>) enter through <code>EnvironmentProvider</code> on <code>environment@</code>, triggering an update pass via a no-op <code>changeState</code> without polluting canonical state.</p>
+<p>In today’s implementation, <code>TypeSpecMeta</code>, <code>DocumentNodesMeta</code>, <code>CompositionController</code>, and <code>EnvironmentProvider</code> are wired as DOM-less <code>_BaseComponent</code> nodes inside the same <code>ComponentWrapper</code> tree and <code>@</code>-protocol bus as the UI widgets (running in registration order during <code>this._ui.update()</code>, with <code>CompositionController</code> scheduling async work outside the synchronous pass). While the underlying core modules (Metamodel, <code>scope-resolution</code>, Runions, and composition algorithms) already run headlessly in Node without browser APIs, this <code>ShellController</code> / <code>_BaseComponent</code> glue still couples full-app orchestration to the browser host.</p>
+<p>The same core hosts both the full authoring shell (<code>main-ui.mjs</code>) and slimmer spin-offs such as the embeddable <a href="../../../docs/#stand-alone-player">Stand Alone Player</a> (<code>main-player.mjs</code>) — a pattern intended to support custom <a href="../../../docs/community/community-protocol/#distribution">Distributions</a> built on the shared TypeRoof stack.</p>
+<!-- Planned sub-page: Distributions & Spin-Offs -->
+<h2><a id="why-these-boundaries-matter" class="heading_anchor" href="#why-these-boundaries-matter" aria-hidden="true">#</a>Why These Boundaries Matter</h2>
+<ul>
+<li><strong>No feedback loops:</strong> The outer cycle closes strictly on external events (<code>_lockChangeState</code> forbids synchronous state writes during an update pass). Bidirectional UX stays upstream in draft transactions, iterative typesetting stays downstream and read-only, and layout never measures the DOM to write back into state.</li>
+<li><strong>Clean serialization:</strong> Only the Metamodel is serialized — derived cascades, <code>environment@</code> metrics, shaped glyphs, and line breaks never leak into saved documents or URLs.</li>
+<li><strong>Swappable surfaces &amp; hosts:</strong> DOM/Browser-free derivation and composition keep alternative renderers (Canvas, SVG, PDF) and alternative host shells (e.g. Player, custom distributions, headless Node/Worker runners) isolated from the core.</li>
+<li><strong>Independent testability:</strong> Metamodel transitions, property derivation, and pure composition algorithms all unit-test headlessly against frozen snapshots.</li>
+</ul>
+<h2><a id="known-architectural-debt--active-evolution" class="heading_anchor" href="#known-architectural-debt--active-evolution" aria-hidden="true">#</a>Known Architectural Debt &amp; Active Evolution</h2>
+<p>TypeRoof is a work in progress. The main areas of architectural friction are tracked as analyses, roadmaps, and RFCs in <a href="../../../docs/development/planning/">Planning</a> to keep current documentation distinct from unimplemented work:</p>
+<ul>
+<li><strong>Unifying <code>Animanion</code> and <code>scope-resolution</code> into the Scope Compositor:</strong> Merging <code>MotionStage</code>’s temporal interpolation onto <code>TypeStage</code>’s <code>scope-resolution</code> / <code>SyntheticValue</code> foundation and adding author-ordered overlays and slot routing — <a href="../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a> and <a href="../../../docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a>.</li>
+<li><strong>Processed Properties System (PPS) &amp; string-keyed bridges:</strong> Tightening the shared contract across model fields, <code>REGISTERED_PROPERTIES</code>, runtime scope keys, and UI <code>PPS_MAP</code> factories — <a href="../../../docs/planning/pps-system/2026-09-19-initial-analysis/">PPS: Initial Analysis</a> and <a href="../../../docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/">Second Analysis</a>.</li>
+<li><strong>Implicit ordering in the Component / Protocol bus:</strong> Replacing widget-array registration order and manual protocol-log bookkeeping with explicit, composable interfaces — <a href="../../../docs/planning/widgets/design-analysis-composable-widget-system/">Widgets RFC 3: Composable</a> and <a href="../../../docs/archive/planning/performance/performance-investigation-viewer-update-propagation-260820/">Perf: Viewer Update Propagation</a>.</li>
+<li><strong>Single-lane <code>ShellController</code> queue &amp; static Layout dependencies:</strong> <code>_changeStateQueue</code> currently serializes interactive edits, animation ticks, protocol flushes, and async resource fetches on one queue, and <code>ApplicationModel</code> declares Layout session dependencies statically rather than per Layout.</li>
+<li><strong>Onboarding surface across bespoke subsystems:</strong> Documenting and simplifying the stack so new contributors and agents can navigate it reliably — <a href="../../../docs/archive/planning/architecture-analysis-agent-friendliness/">Architecture Analysis: Agent-Friendliness</a> and the <a href="../../../docs/community/community-protocol/">Community Protocol</a>.</li>
+</ul>
+<h2><a id="further-reading" class="heading_anchor" href="#further-reading" aria-hidden="true">#</a>Further Reading</h2>
+<ul>
+<li><a href="../../../docs/development/metamodel/">The TypeRoof Metamodel</a> — Standalone deep dive into canonical authored state.</li>
+<li><a href="../../../docs/planning/runions/conceptual-model/">Runions — Conceptual Model &amp; Contracts</a> — Contract-based pluggable decisions in Property Derivation / Scope Compositor (production pattern + proposed contract testing).</li>
+<li><a href="../../../docs/planning/overview/architectural-overview/">Architectural Overview — Vision to Software</a> — The Mantra &amp; Runions conceptual framing behind this architecture.</li>
+<li><a href="../../../docs/planning/text-composition/ROADMAP/">Text Composition: Roadmap</a> — Host/Algorithm contract and milestones for HarfBuzz + Knuth-Plass typesetting.</li>
+<li><a href="../../../docs/development/live/">Live Font Changes</a> — Pushing live font updates from external editors into the host.</li>
+<li><a href="../../../docs/community/community-protocol/">Community Protocol</a> — Onboarding, Incubation mentoring, and Distributions.</li>
+</ul>
+<hr /><small class="agent-created-note">This file was created with an agent.</small></article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>

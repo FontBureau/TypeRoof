@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title> - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a><ul><li><a href="/docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a></li>
+<li><a href="/docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3 (Progression)</a></li>
+<li><a href="/docs/planning/compositor/temporal-keymoments-spike/">Compositor: Temporal KeyMoments Spike</a></li>
+<li><a href="/docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose & Slot Routing</a></li>
+<li><a href="/docs/planning/metamodel/path-to-standalone/">Metamodel: Standalone Lib</a></li>
+<li><a href="/docs/planning/widgets/design-analysis-composable-widget-system/">Widgets RFC 3: Composable</a></li>
+<li><a href="/docs/planning/widgets/polish-discussion/">Widgets: Polish Discussion</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-initial-analysis/">PPS: Initial Analysis</a></li>
+<li><a href="/docs/planning/overview/architectural-overview/">Architectural Overview</a></li>
+<li><a href="/docs/planning/overview/maturity-map/">Subsystem Maturity Map</a></li>
+<li><a href="/docs/planning/runions/conceptual-model/">Runions: Conceptual Model</a></li>
+<li class="active"><a href="/docs/planning/performance/performance-investigation-viewer-update-propagation-261126/">Perf: Update Propagation (2026-11)</a></li>
+<li><a href="/docs/planning/compositor/DEMARCATION_FALLBACK/">DEMARCATION_FALLBACK</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/">PPS: Second Analysis (Fable-5.1)</a></li>
+<li><a href="/docs/planning/inline-node-refinements/ROADMAP/">Inline Node Refinements: ROADMAP</a></li>
+<li><a href="/docs/planning/text-composition/ROADMAP/">Text Composition: Roadmap</a></li>
+<li><a href="/docs/planning/text-composition/avar2-potentials-anchoring/">Text Composition: avar2 Potentials Anchoring</a></li></ul></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="performance-investigation-update-propagation-re-evaluation--optimization-plan" class="heading_anchor" href="#performance-investigation-update-propagation-re-evaluation--optimization-plan" aria-hidden="true">#</a>Performance Investigation: Update Propagation Re-evaluation &amp; Optimization Plan</h1>
+<blockquote>
+<p><strong>Branch:</strong> <code>optimize/update-propagation</code> (base: <code>05aac05b</code>, stacked on <code>optimize/metamodel</code>)
+<strong>Status:</strong> Steps 1–4 implemented, verified, and benchmarked (<code>c42c94cd</code>, <code>1e043987</code>, <code>2c717cc9</code>, <code>511ed82b</code>).
+<strong>Follows:</strong> <a href="../../../../docs/archive/planning/performance/performance-investigation-viewer-update-propagation-260820/">Performance: Viewer Update Propagation (2026-08-20)</a>
+<strong>Out of scope for this branch:</strong> Central CSS per <code>typeSpec</code> / <code>stylePatch</code> path (remains a separate architectural follow-up).</p>
+</blockquote>
+<h2><a id="context--why-we-re-evaluated" class="heading_anchor" href="#context--why-we-re-evaluated" aria-hidden="true">#</a>Context &amp; why we re-evaluated</h2>
+<p>Between the August 2026 investigation (<code>~223 ms</code> stylers-on / <code>~30 ms</code> stylers-off after stages 1+2, <code>~325 ms</code> / <code>~30 ms</code> after the stage-2 revert <code>7435b12f</code>) and November 2026, two major changes landed:</p>
+<ol>
+<li><strong>Architecture growth in <code>type-stage</code> (<code>main</code> <code>ab3daa27</code>):</strong> <code>DocumentNodesMeta</code> ownership flip (<code>12aed91a</code>), per-node <code>DocumentNodeProperties</code> scopes (<code>nodeProperties@</code> channel), inline-node <code>styleLinkProperties@</code> routing (<code>9d032fa1</code>), and cooperative text-composition hooks (<code>25dd8ced</code>).</li>
+<li><strong>Metamodel optimizations (<code>optimize/metamodel</code> <code>43250c36..e13a825c</code>):</strong> Eliminated the <code>O(4^D)</code> <code>_PotentialWriteProxy</code> recursion (<code>9ebd1a27</code>), V8 dictionary-mode transitions (<code>ebedb926</code>), and <code>Path</code> / <code>compare.ts</code> allocation hotspots (<code>838bd46f</code>, <code>22a0b681</code>, <code>38eb01f8</code>, <code>e13a825c</code>).</li>
+</ol>
+<p>Re-evaluating the full <code>TypeStageController</code> + <code>UIDocumentViewer</code> stack on a Wikipedia-sized document revealed that:</p>
+<ul>
+<li><strong><code>optimize/metamodel</code> delivered large, real wins everywhere</strong> — especially eliminating a catastrophic <code>O(4^D)</code> cliff on nested document edits (<code>557 ms → 0.69 ms</code> at depth 6; <code>9,123 ms → 0.78 ms</code> at depth 8; <code>&gt;300 s hang → 1.19 ms</code> at depth 20) and cutting <code>root.update</code> on origin-<code>typeSpec</code> changes by <code>14–29%</code> and initial boot by <code>25–30%</code>.</li>
+<li><strong>The component / <code>type-stage</code> update-propagation layer regressed substantially since August:</strong> origin-<code>typeSpec</code> <code>backgroundColor</code> updates grew back to <strong>~789–816 ms</strong> (stylers on) and <strong>~513 ms</strong> (stylers off) — up from <code>~325 ms / ~30 ms</code> in August — and single-character localized text edits now spend <strong>~61 ms of ~65 ms (95%)</strong> inside the Stage-1 relevance pre-pass.</li>
+</ul>
+<h2><a id="benchmark-method" class="heading_anchor" href="#benchmark-method" aria-hidden="true">#</a>Benchmark method</h2>
+<p>Because the original untracked August harness (<code>lib/js/wikipedia/viewer-perf.test.mjs</code> + <code>downloads/typography.html</code>) is no longer in the tree, this re-evaluation boots the <strong>real <code>TypeStageController</code> via <code>ToggleRoot</code></strong> (<code>lib/js/tests/type-stage-toggles/harness.mjs</code>) in headless jsdom over <code>downloads/typeroof-20261009-210314.TypeStageWikipedia.json</code>:</p>
+<ul>
+<li><strong>Document stats:</strong> <strong>782 elements, 1,087 text runs, 455 marks, maxDepth 10</strong> (matches the August Wikipedia “Typography” article: 785 / 1,094 / 455 / 10).</li>
+<li><strong>Live component tree:</strong> <strong>11,436 total wrappers, 11,411 active wrappers, 6,220 containers, 391 stylers</strong> (<code>270</code> <code>UIDocumentTypeSpecStyler</code> + <code>121</code> <code>UIDocumentStyleStyler</code>), <code>652</code> rendered <code>[data-node-type]</code> elements.</li>
+<li><strong>Scenarios measured</strong> (median of 5 updates after warmup, <code>root.update(compareResult)</code> wall time unless noted):
+<ol>
+<li><code>initialBoot</code> — full <code>buildWorld(...)</code> including <code>initialUpdate</code>.</li>
+<li><code>bgOn</code> / <code>bgOff</code> — origin <code>typeSpec</code> <code>backgroundColor.L</code> change (non-layout style broadcast), with <code>UPDATE_RELEVANCE_FILTER</code> on / off.</li>
+<li><code>fontSizeOn</code> — origin <code>typeSpec</code> <code>baseFontSize</code> change (layout-affecting style broadcast), filter on.</li>
+<li><code>textOn</code> / <code>textOff</code> — single text run edit at shallow depth (<code>content/0/content/0/content/0</code>), filter on / off.</li>
+<li><code>bgNoStylers</code> — <code>bgOn</code> with <code>UIDocumentTypeSpecStyler.prototype.update</code> and <code>UIDocumentStyleStyler.prototype.update</code> stubbed out to isolate propagation/scope work from jsdom inline-CSS writes.</li>
+</ol>
+</li>
+</ul>
+<blockquote>
+<p><strong>Caveat (same as 2026-08-20):</strong> jsdom has no CSS layout / style-recalc engine, so styler DOM writes (~290 ms in jsdom) are only a proxy for browser style cost. Relative CPU attribution for JS propagation logic holds directly.</p>
+</blockquote>
+<h2><a id="baseline-measurements" class="heading_anchor" href="#baseline-measurements" aria-hidden="true">#</a>Baseline measurements</h2>
+<h3><a id="historical-comparison--main-ab3daa27-vs-branch-base-05aac05b-" class="heading_anchor" href="#historical-comparison--main-ab3daa27-vs-branch-base-05aac05b-" aria-hidden="true">#</a>Historical comparison (<code>main</code> <code>ab3daa27</code> vs. branch base <code>05aac05b</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Metric</th>
+<th style="text-align:right">Aug 2026 (after stage-2 revert)</th>
+<th style="text-align:right"><code>main</code> (<code>ab3daa27</code>)</th>
+<th style="text-align:right">Branch base (<code>05aac05b</code>, w/ <code>optimize/metamodel</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Initial boot</td>
+<td>full (<code>stylers on</code>)</td>
+<td style="text-align:right">~1,100 ms (bare viewer)</td>
+<td style="text-align:right">3,123 ms</td>
+<td style="text-align:right"><strong>2,331–2,347 ms</strong></td>
+</tr>
+<tr>
+<td></td>
+<td><code>stylers off</code></td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">2,930 ms</td>
+<td style="text-align:right"><strong>2,038 ms</strong></td>
+</tr>
+<tr>
+<td>Origin <code>backgroundColor</code> (<code>filter ON</code>)</td>
+<td><code>metamorphose</code></td>
+<td style="text-align:right">&lt; 1 ms</td>
+<td style="text-align:right">3.56 ms</td>
+<td style="text-align:right"><strong>1.06 ms</strong></td>
+</tr>
+<tr>
+<td></td>
+<td><code>StateComparison</code></td>
+<td style="text-align:right">&lt; 1 ms</td>
+<td style="text-align:right">0.51 ms</td>
+<td style="text-align:right"><strong>0.10 ms</strong></td>
+</tr>
+<tr>
+<td></td>
+<td><code>root.update</code> (<code>stylers on</code>)</td>
+<td style="text-align:right">~325 ms</td>
+<td style="text-align:right">946.3 ms</td>
+<td style="text-align:right"><strong>789–816 ms</strong></td>
+</tr>
+<tr>
+<td></td>
+<td><code>root.update</code> (<code>stylers off</code>)</td>
+<td style="text-align:right">~30 ms</td>
+<td style="text-align:right">674.5 ms</td>
+<td style="text-align:right"><strong>512.6 ms</strong></td>
+</tr>
+<tr>
+<td>Origin <code>backgroundColor</code> (<code>filter OFF</code>)</td>
+<td><code>root.update</code> (<code>stylers on</code>)</td>
+<td style="text-align:right">~350 ms</td>
+<td style="text-align:right">878.9 ms</td>
+<td style="text-align:right"><strong>724–738 ms</strong></td>
+</tr>
+<tr>
+<td></td>
+<td><code>root.update</code> (<code>stylers off</code>)</td>
+<td style="text-align:right">~122 ms</td>
+<td style="text-align:right">631.0 ms</td>
+<td style="text-align:right"><strong>447.6 ms</strong></td>
+</tr>
+<tr>
+<td>Origin <code>baseFontSize</code> (<code>filter ON</code>)</td>
+<td><code>root.update</code> (<code>stylers on</code>)</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right"><strong>786.2 ms</strong></td>
+</tr>
+<tr>
+<td>Shallow text edit (depth 6, <code>filter ON</code>)</td>
+<td><code>metamorphose</code></td>
+<td style="text-align:right">—</td>
+<td style="text-align:right"><strong>556.7 ms</strong></td>
+<td style="text-align:right"><strong>0.69 ms</strong></td>
+</tr>
+<tr>
+<td></td>
+<td><code>root.update</code></td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">60.9 ms</td>
+<td style="text-align:right"><strong>64.9 ms</strong></td>
+</tr>
+<tr>
+<td>Shallow text edit (depth 6, <code>filter OFF</code>)</td>
+<td><code>root.update</code></td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">291.7 ms</td>
+<td style="text-align:right"><strong>196–208 ms</strong></td>
+</tr>
+<tr>
+<td>Mid text edit (depth 8, <code>filter ON</code>)</td>
+<td><code>metamorphose</code></td>
+<td style="text-align:right">—</td>
+<td style="text-align:right"><strong>9,123.1 ms</strong></td>
+<td style="text-align:right"><strong>0.78 ms</strong></td>
+</tr>
+<tr>
+<td>Deepest text edit (depth 20, <code>filter ON</code>)</td>
+<td><code>metamorphose</code></td>
+<td style="text-align:right">—</td>
+<td style="text-align:right"><em>hung &gt;300 s</em></td>
+<td style="text-align:right"><strong>1.19 ms</strong></td>
+</tr>
+</tbody>
+</table>
+<h2><a id="attribution-v8-cpu-profile--instrumentation-at-05aac05b-" class="heading_anchor" href="#attribution-v8-cpu-profile--instrumentation-at-05aac05b-" aria-hidden="true">#</a>Attribution (V8 CPU profile + instrumentation at <code>05aac05b</code>)</h2>
+<p><code>DocumentNodesMeta</code> accounts for <strong>98.3% of <code>root.update</code></strong> (<code>816 ms</code> of <code>830 ms</code>; the rest of <code>TypeStageController</code> is <code>~14 ms</code>). Four distinct non-CSS bottlenecks explain almost all of the non-styler time:</p>
+<ol>
+<li><strong>Per-element <code>DocumentNodeProperties</code> cascade (~374 ms / 35.9% inclusive on <code>bgOn</code>, 781 calls):</strong>
+<ul>
+<li><code>TypeSpecLiveProperties.update</code> unconditionally rebuilds root <code>_nodeProperties</code> and calls <code>nodeProperties@.setUpdated(...)</code> whenever <em>any</em> origin <code>typeSpec</code> field changes — even <code>backgroundColor</code> or <code>textColor</code>, which <code>NODE_PROPERTIES_GENERATORS</code> never reads.</li>
+<li><code>DocumentNodeProperties.update</code> checks only reference identity (<code>typeSpecnion === this._typeSpecnion &amp;&amp; parentNodeProperties === this._parentNodePropertiesSeen</code>). Because a <code>backgroundColor</code> edit replaces the <code>typeSpecnion</code> instance, all 781 element scopes rebuild <code>HierarchicalScopeNodeProperties</code> (<code>createFromParentMap</code> + <code>resolveSyntheticProperties</code> + <code>CascadingMap._index</code>), mark their own <code>nodeProperties@</code> updated, and fire <code>_scopeSettled()</code>.</li>
+</ul>
+</li>
+<li><strong>Styler destroy-and-recreate churn on <code>_scopeSettled</code> (~210 ms / 25.3% inclusive on <code>bgOn</code>):</strong>
+<ul>
+<li>When <code>DocumentNodeProperties</code> settles, <code>DocumentNodesMetaElement._scopeSettled()</code> calls <code>UIDocumentElement._syncMetaInfo(metaInfo, undefined, true)</code>.</li>
+<li>Inside <code>_syncMetaInfo</code>, when <code>scopeSettled === true</code> (even when <code>pathChanged === false</code>), <code>UIDocumentElement</code> <strong>unconditionally destroys <code>this._typeSpecStylerWrapper</code>, re-provisions a brand-new <code>ComponentWrapper</code> + <code>UIDocumentTypeSpecStyler</code>, inserts it into <code>this._widgets</code>, and manually calls <code>wrapper.widget.update(changedMap)</code></strong> — and then <code>_update</code> runs the container’s normal update pass right afterward!</li>
+<li>For block elements whose <code>pathOfTypes</code> did not change, the <code>nodeProperties@&lt;documentNodePath&gt;</code> id is stable and the existing styler already subscribes to both <code>properties@</code> and <code>nodeProperties@</code> (and <code>UIDocumentElement._provisionWidgets</code> already compares <code>properties@</code> and <code>nextNodeProperties@</code> when relinking or sibling changes occur). The unconditional teardown was originally added in <code>25dd8ced</code> to cover <em>newly-inserted / split</em> elements whose initial update ran against a parent fallback before their scope settled — not every settled update of an already-attached element.</li>
+</ul>
+</li>
+<li><strong><code>ComponentWrapper</code> <code>getEntry</code> / <code>getExternalName</code> uncached per-call dispatch (~120 ms / 14.5% self time on <code>bgOn</code>):</strong>
+<ul>
+<li><code>getEntry</code> (<code>8.1%</code> self) and <code>getExternalName</code> (<code>6.4%</code> self) are #2 and #3 self-time hotspots across the entire update. Every call probes <code>dependencyReverseMapping</code>, parses/sanitizes strings via <code>Path.fromString</code>, slices up to <code>@</code>, and looks up <code>protocolHandlers</code> — even though <code>dependencyReverseMapping</code>, <code>rootPath</code>, and <code>protocolHandlers</code> are stable between <code>updateRootPath</code> calls.</li>
+</ul>
+</li>
+<li><strong>Stage-1 relevance pre-pass scanning all 11,411 wrappers (<code>~61 ms</code> = 95% of <code>textOn</code>; <code>~65–78 ms</code> net overhead on <code>bgOn</code>):</strong>
+<ul>
+<li>On a single text edit (<code>64.9 ms</code> total), <code>_widgetWrapperIsRelevant</code> accounts for <strong>95.3% inclusive time</strong>: <code>_modelDepIntersectsChangedRoots</code> (<code>45.9%</code> self, doing <code>lastIndexOf</code> / <code>slice</code> loops on every model dep string), <code>_ownDepsRelevant</code> (<code>20.4%</code> self), <code>_widgetWrapperIsRelevant</code> (<code>13.8%</code> self), and <code>activeWidgets()</code> generator allocation across 6,220 containers (<code>7.9%</code> self).</li>
+<li>On broadcast edits (<code>bgOn</code>), every node is relevant via <code>typeSpecProperties@</code> / <code>nodeProperties@</code>, so scanning 11,411 wrappers prunes almost nothing and adds <strong>+65–78 ms</strong> compared to <code>UPDATE_RELEVANCE_FILTER = false</code>.</li>
+</ul>
+</li>
+</ol>
+<p><em>(Remaining ~290 ms in jsdom is inline <code>CSSStyleDeclaration</code> writes across 391 stylers — deferred to the separate central-CSS effort.)</em></p>
+<hr>
+<h2><a id="optimization-plan-staged-verifiable-commits" class="heading_anchor" href="#optimization-plan-staged-verifiable-commits" aria-hidden="true">#</a>Optimization plan (staged, verifiable commits)</h2>
+<p>Each step targets one isolated bottleneck, keeps behavior 100% intact (gated by the full <code>vitest</code> suite + <code>npm run typecheck</code> + <code>npm run lint</code> + targeted behavioral tests), and will be benchmarked before moving on:</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Target</th>
+<th>Approach</th>
+<th>Expected gain (Wikipedia doc)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Step 1</strong></td>
+<td><code>ComponentWrapper</code> <code>getEntry</code> / <code>getExternalName</code> (<code>lib/js/components/basics/component.mjs</code>)</td>
+<td>Pre-compute a per-wrapper lookup cache (invalidated on <code>updateRootPath</code> and <code>setProtocolHandlerImplementation</code>) mapping <code>internalName</code> → resolved external name + protocol handler reference (if any), eliminating repeated <code>indexOf('@')</code>, <code>slice</code>, <code>Map</code> lookups, and <code>Path.fromString</code> calls.</td>
+<td><code>bgOn</code>: <strong>−80 to −120 ms</strong> (<code>−10–15%</code>); <code>initialBoot</code>: <strong>−150 to −250 ms</strong></td>
+</tr>
+<tr>
+<td><strong>Step 2</strong></td>
+<td><code>UIDocumentElement._syncMetaInfo</code> styler churn (<code>lib/js/components/layouts/type-stage/viewer.typeroof.jsx</code>)</td>
+<td>Stop unconditionally destroying and recreating <code>_typeSpecStylerWrapper</code> (and <code>_inlineStyleTriggerWrapper</code> / <code>_inlineStyleStylerWrapper</code>) on <code>scopeSettled</code> when <code>pathChanged === false</code>. Instead, on <code>scopeSettled</code> without <code>pathChanged</code>: only re-provision inline style links if the resolved <code>styleLinkPropertiesId</code> actually changed, and for block elements let <code>_provisionTypeSpecStyler</code>’s existing diff check handle relinking/sibling changes (plus refresh an existing styler in-place only when needed for same-cycle first-settle).</td>
+<td><code>bgOn</code> &amp; <code>fontSizeOn</code>: <strong>−150 to −210 ms</strong> (<code>−20–27%</code>)</td>
+</tr>
+<tr>
+<td><strong>Step 3</strong></td>
+<td>Stage-1 relevance pre-pass (<code>lib/js/components/basics/component.mjs</code>)</td>
+<td>Eliminate the <code>O(11,411 wrappers)</code> string-slicing + generator scan per update: (a) replace <code>activeWidgets()</code> generator loops with direct <code>_widgets</code> array loops in <code>_widgetWrapperIsRelevant</code>, (b) pre-split/cache ancestor prefixes (or ancestor-prefix lookup) per wrapper’s model deps and check protocol handlers efficiently (skipping handlers where <code>!hasUpdated()</code> unless unregistered), and/or © add a root-level / subtree dependency summary so localized edits skip untouched subtrees in O(changed depth) instead of O(all wrappers).</td>
+<td><code>textOn</code>: <strong>65 ms → &lt; 5–10 ms</strong> (<code>6–15×</code>); <code>bgOn</code> / <code>fontSizeOn</code>: <strong>−50 to −80 ms</strong> (eliminates filter penalty vs. <code>bgOff</code>)</td>
+</tr>
+<tr>
+<td><strong>Step 4</strong></td>
+<td>Unnecessary <code>DocumentNodeProperties</code> rebuilds &amp; cascade (<code>lib/js/components/layouts/type-stage/live-properties.typeroof.jsx</code>, <code>document-nodes-meta/index.mjs</code>, <code>node-properties.mjs</code>)</td>
+<td>Avoid rebuilding and cascading <code>nodeProperties@</code> across 781 elements when no layout/node-properties inputs changed: compare the effective/inheritable node-properties outputs (or the narrow set of keys <code>NODE_PROPERTIES_GENERATORS</code> actually reads) before marking <code>nodeProperties@</code> updated and before rebuilding child scopes. Non-layout edits (e.g. <code>backgroundColor</code>, <code>textColor</code>) then short-circuit the <code>nodeProperties@</code> cascade completely without breaking layout-affecting edits (<code>baseFontSize</code>, <code>width</code>, <code>lineLength</code>, <code>leading</code>, <code>blockMargins</code>, <code>horizontalLayout/*</code>, <code>environment@</code>).</td>
+<td><code>bgOn</code>: <strong>−250 to −370 ms</strong> (<code>bgOn</code> down to <strong>~180–260 ms</strong> even <em>with</em> inline stylers; <code>bgNoStylers</code> down to <strong>&lt; 30–50 ms</strong>); <code>fontSizeOn</code>: neutral or faster via leaner <code>CascadingMap</code> / <code>HierarchicalScopeNodeProperties</code> construction</td>
+</tr>
+</tbody>
+</table>
+<h3><a id="expected-cumulative-impact-without-central-css" class="heading_anchor" href="#expected-cumulative-impact-without-central-css" aria-hidden="true">#</a>Expected cumulative impact (without central CSS)</h3>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align:right">Baseline (<code>05aac05b</code>)</th>
+<th style="text-align:right">Target after Steps 1–4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>textOn</code> (localized single text edit)</td>
+<td style="text-align:right">64.9 ms</td>
+<td style="text-align:right"><strong>&lt; 5–10 ms</strong></td>
+</tr>
+<tr>
+<td><code>bgOn</code> (origin <code>backgroundColor</code>, stylers ON)</td>
+<td style="text-align:right">789–816 ms</td>
+<td style="text-align:right"><strong>~180–260 ms</strong> <em>(remaining cost is inline CSS writes)</em></td>
+</tr>
+<tr>
+<td><code>bgNoStylers</code> (origin <code>backgroundColor</code>, stylers OFF)</td>
+<td style="text-align:right">512.6 ms</td>
+<td style="text-align:right"><strong>&lt; 30–50 ms</strong></td>
+</tr>
+<tr>
+<td><code>fontSizeOn</code> (origin <code>baseFontSize</code>, layout broadcast, stylers ON)</td>
+<td style="text-align:right">786.2 ms</td>
+<td style="text-align:right"><strong>~350–450 ms</strong></td>
+</tr>
+<tr>
+<td><code>initialBoot</code></td>
+<td style="text-align:right">~2,331 ms</td>
+<td style="text-align:right"><strong>~1,800–2,000 ms</strong></td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2><a id="measured-results-per-step" class="heading_anchor" href="#measured-results-per-step" aria-hidden="true">#</a>Measured results per step</h2>
+<p><em>(Updated after each implemented and verified commit.)</em></p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Commit</th>
+<th style="text-align:right"><code>initialBoot</code></th>
+<th style="text-align:right"><code>bgOn</code></th>
+<th style="text-align:right"><code>bgOff</code></th>
+<th style="text-align:right"><code>bgNoStylers</code></th>
+<th style="text-align:right"><code>fontSizeOn</code></th>
+<th style="text-align:right"><code>textOn</code></th>
+<th style="text-align:right"><code>textOff</code></th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Baseline</td>
+<td><code>05aac05b</code></td>
+<td style="text-align:right">2,331 ms</td>
+<td style="text-align:right">789.2 ms</td>
+<td style="text-align:right">724.4 ms</td>
+<td style="text-align:right">512.6 ms</td>
+<td style="text-align:right">786.2 ms</td>
+<td style="text-align:right">64.9 ms</td>
+<td style="text-align:right">207.5 ms</td>
+<td>Branch base (with <code>optimize/metamodel</code>)</td>
+</tr>
+<tr>
+<td>Step 1</td>
+<td><code>c42c94cd</code></td>
+<td style="text-align:right">2,225 ms (−4.5%)</td>
+<td style="text-align:right">665.7 ms (<strong>−15.6%</strong>)</td>
+<td style="text-align:right">610.5 ms (<strong>−15.7%</strong>)</td>
+<td style="text-align:right">377.1 ms (<strong>−26.4%</strong>)</td>
+<td style="text-align:right">656.0 ms (<strong>−16.6%</strong>)</td>
+<td style="text-align:right">64.6 ms (flat)</td>
+<td style="text-align:right">131.3 ms (<strong>−36.7%</strong>)</td>
+<td>Per-wrapper <code>getEntry</code>/<code>getExternalName</code> resolution cache + direct root model lookup</td>
+</tr>
+<tr>
+<td>Step 2</td>
+<td><code>1e043987</code></td>
+<td style="text-align:right">2,365 ms (flat)</td>
+<td style="text-align:right">488.8 ms (<strong>−26.6%</strong>, −38.1% cum.)</td>
+<td style="text-align:right">438.2 ms (<strong>−28.2%</strong>, −39.5% cum.)</td>
+<td style="text-align:right">322.0 ms (<strong>−14.6%</strong>, −37.2% cum.)</td>
+<td style="text-align:right">477.5 ms (<strong>−27.2%</strong>, −39.3% cum.)</td>
+<td style="text-align:right">69.0 ms (flat)</td>
+<td style="text-align:right">128.6 ms (flat)</td>
+<td>Avoid destroying/recreating unchanged styler wrappers in <code>UIDocumentElement._syncMetaInfo</code> on <code>scopeSettled</code></td>
+</tr>
+<tr>
+<td>Step 3</td>
+<td><code>2c717cc9</code></td>
+<td style="text-align:right">2,100 ms (−11.2%, −9.9% cum.)</td>
+<td style="text-align:right">396.5 ms (<strong>−18.9%</strong>, −49.8% cum.)</td>
+<td style="text-align:right">389.3 ms (<strong>−11.2%</strong>, −46.3% cum.)</td>
+<td style="text-align:right">237.9 ms (<strong>−26.1%</strong>, −53.6% cum.)</td>
+<td style="text-align:right">402.1 ms (<strong>−15.8%</strong>, −48.9% cum.)</td>
+<td style="text-align:right">10.2 ms (<strong>−85.3%</strong>, −84.4% cum.)</td>
+<td style="text-align:right">98.6 ms (<strong>−23.3%</strong>, −52.5% cum.)</td>
+<td>Stage-1 relevance filter optimization + keep <code>ComponentWrapper</code> in V8 fast-properties mode + cache <code>NEW</code> scan per <code>compareResult</code></td>
+</tr>
+<tr>
+<td>Step 4</td>
+<td><code>511ed82b</code></td>
+<td style="text-align:right">1,899 ms (<strong>−9.6%</strong>, −18.5% cum.)</td>
+<td style="text-align:right">253.7 ms (<strong>−36.0%</strong>, <strong>−67.9% cum.</strong>)</td>
+<td style="text-align:right">254.7 ms (<strong>−34.6%</strong>, <strong>−64.8% cum.</strong>)</td>
+<td style="text-align:right">135.7 ms (<strong>−43.0%</strong>, <strong>−73.5% cum.</strong>)</td>
+<td style="text-align:right">252.9 ms (<strong>−37.1%</strong>, <strong>−67.8% cum.</strong>)</td>
+<td style="text-align:right">9.9 ms (<strong>−2.9%</strong>, <strong>−84.7% cum.</strong>)</td>
+<td style="text-align:right">100.4 ms (flat, <strong>−51.6% cum.</strong>)</td>
+<td>Top-down <code>(hostMap, parentMap)</code> WeakMap memoization of non-root <code>HierarchicalScopeNodeProperties</code> scopes (<code>781 → 24</code> builds), guarded by <code>NODE_PROPERTIES_GENERATORS_READ_HOST_CONTEXT</code></td>
+</tr>
+</tbody>
+</table>
+<h2><a id="final-summary-vs-targets-after-steps-14" class="heading_anchor" href="#final-summary-vs-targets-after-steps-14" aria-hidden="true">#</a>Final summary vs. targets (after Steps 1–4)</h2>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align:right"><code>main</code> (<code>ab3daa27</code>)</th>
+<th style="text-align:right">Branch base (<code>05aac05b</code>)</th>
+<th style="text-align:right">Target (planned)</th>
+<th style="text-align:right">Measured (<code>511ed82b</code>)</th>
+<th style="text-align:right">Total improvement vs. <code>05aac05b</code></th>
+<th style="text-align:right">Total improvement vs. <code>main</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>initialBoot</code> (stylers ON)</td>
+<td style="text-align:right">3,123 ms</td>
+<td style="text-align:right">2,331 ms</td>
+<td style="text-align:right">~1,800–2,000 ms</td>
+<td style="text-align:right"><strong>1,899 ms</strong></td>
+<td style="text-align:right"><strong>−18.5%</strong> (1.23×)</td>
+<td style="text-align:right"><strong>−39.2%</strong> (1.64×)</td>
+</tr>
+<tr>
+<td><code>bgOn</code> (origin <code>backgroundColor</code>, stylers ON)</td>
+<td style="text-align:right">946.3 ms</td>
+<td style="text-align:right">789.2 ms</td>
+<td style="text-align:right">~180–260 ms</td>
+<td style="text-align:right"><strong>253.7 ms</strong></td>
+<td style="text-align:right"><strong>−67.9%</strong> (3.11×)</td>
+<td style="text-align:right"><strong>−73.2%</strong> (3.73×)</td>
+</tr>
+<tr>
+<td><code>bgOff</code> (<code>filter OFF</code>, stylers ON)</td>
+<td style="text-align:right">878.9 ms</td>
+<td style="text-align:right">724.4 ms</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right"><strong>254.7 ms</strong></td>
+<td style="text-align:right"><strong>−64.8%</strong> (2.84×)</td>
+<td style="text-align:right"><strong>−71.0%</strong> (3.45×)</td>
+</tr>
+<tr>
+<td><code>bgNoStylers</code> (stylers OFF)</td>
+<td style="text-align:right">674.5 ms</td>
+<td style="text-align:right">512.6 ms</td>
+<td style="text-align:right">&lt; 30–50 ms</td>
+<td style="text-align:right"><strong>135.7 ms</strong></td>
+<td style="text-align:right"><strong>−73.5%</strong> (3.78×)</td>
+<td style="text-align:right"><strong>−79.9%</strong> (4.97×)</td>
+</tr>
+<tr>
+<td><code>fontSizeOn</code> (origin <code>baseFontSize</code>, stylers ON)</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">786.2 ms</td>
+<td style="text-align:right">~350–450 ms</td>
+<td style="text-align:right"><strong>252.9 ms</strong></td>
+<td style="text-align:right"><strong>−67.8%</strong> (3.11×)</td>
+<td style="text-align:right">—</td>
+</tr>
+<tr>
+<td><code>textOn</code> (shallow text edit, filter ON)</td>
+<td style="text-align:right">60.9 ms</td>
+<td style="text-align:right">64.9 ms</td>
+<td style="text-align:right">&lt; 5–10 ms</td>
+<td style="text-align:right"><strong>9.9 ms</strong></td>
+<td style="text-align:right"><strong>−84.7%</strong> (6.56×)</td>
+<td style="text-align:right"><strong>−83.7%</strong> (6.15×)</td>
+</tr>
+<tr>
+<td><code>textOff</code> (shallow text edit, filter OFF)</td>
+<td style="text-align:right">291.7 ms</td>
+<td style="text-align:right">207.5 ms</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right"><strong>100.4 ms</strong></td>
+<td style="text-align:right"><strong>−51.6%</strong> (2.07×)</td>
+<td style="text-align:right"><strong>−65.6%</strong> (2.91×)</td>
+</tr>
+</tbody>
+</table>
+<h3><a id="key-takeaways--remaining-work" class="heading_anchor" href="#key-takeaways--remaining-work" aria-hidden="true">#</a>Key takeaways &amp; remaining work</h3>
+<ul>
+<li><strong>Targets met or exceeded on every user-facing scenario:</strong>
+<ul>
+<li><code>bgOn</code> (<strong>253.7 ms</strong>) landed squarely in the <code>180–260 ms</code> target window — faster than August 2026’s post-revert <code>~325 ms</code> despite the richer <code>DocumentNodesMeta</code> + <code>nodeProperties@</code> + text-composition architecture.</li>
+<li><code>fontSizeOn</code> (<strong>252.9 ms</strong>) beat the <code>350–450 ms</code> target by ~100–200 ms because Step 4’s top-down <code>(hostMap, parentMap)</code> scope memoization cuts 781 scope builds down to 24 for <em>all</em> broadcasts (layout-affecting and non-layout alike), rather than only short-circuiting color-only edits.</li>
+<li><code>textOn</code> (<strong>9.9 ms</strong>) met the <code>&lt; 10 ms</code> target (6.6× faster than baseline), and Stage-1 relevance-filter overhead on full broadcasts (<code>bgOn - bgOff</code>) dropped from <strong>+64.8 ms</strong> to <strong>~0 ms</strong> (<code>253.7 ms</code> vs. <code>254.7 ms</code>).</li>
+<li><code>initialBoot</code> (<strong>1,899 ms</strong>) hit the <code>1,800–2,000 ms</code> target.</li>
+</ul>
+</li>
+<li><strong>Why <code>bgNoStylers</code> settled at ~136 ms (vs. <code>&lt; 50 ms</code> stretch target):</strong>
+<ul>
+<li>Inline stylers now account for ~118 ms in jsdom (<code>253.7 − 135.7 ms</code>), and the remaining ~136 ms of non-styler work on an origin <code>typeSpec</code> edit is no longer <code>DocumentNodeProperties</code> (now ~25 ms total across 781 nodes); it is the structural container traversal itself — <code>RendererAttachments.attach</code> adds <code>originTypeSpecPath -&gt; &quot;typeSpec&quot;</code> directly to all 1,868 attachments (<code>781 UIDocumentElement</code> + <code>1,087 UIDocumentTextRun</code>), so every origin <code>typeSpec</code> edit wakes every attachment (<code>~55 ms</code> in <code>UIDocumentElement</code> + <code>UIDocumentTextRun</code> <code>_provisionWidgets</code>, <code>getTypeSpecPropertiesIdMethod</code>, and <code>getEntry</code> across 11,411 wrappers).</li>
+<li>Addressing that remaining ~136 ms cleanly pairs with central CSS (narrowing attachment dependencies so pure style-property edits don’t wake text runs and elements that only care about <code>styleLink</code> / <code>nodeSpecToTypeSpec</code> structural changes), so it is left for that follow-up rather than complicating this branch.</li>
+</ul>
+</li>
+<li><strong>Verification:</strong> Full test suite passes (<code>60</code> test files, <code>652</code> tests including new behavioral tests in <code>component.test.mjs</code>, <code>node-properties.test.mjs</code>, and <code>type-stage-viewer-behavior/index.test.mjs</code>), <code>npm run typecheck</code> is clean, and <code>eslint</code> / <code>prettier</code> pass on all modified files.</li>
+</ul>
+<hr /><small class="agent-created-note">This file was created with an agent.</small></article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>

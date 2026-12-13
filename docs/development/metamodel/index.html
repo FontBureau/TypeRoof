@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>The TypeRoof Metamodel - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li class="active"><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="the-typeroof-metamodel" class="heading_anchor" href="#the-typeroof-metamodel" aria-hidden="true">#</a>The TypeRoof Metamodel</h1>
+<p><strong>A <a href="#reactive">reactive</a>, <a href="#immutable-state">immutable state</a> library
+with <a href="#declarative-coherence">declarative coherence</a>,
+<a href="#relational-integrity">relational integrity</a>, <a href="#precise-paths">precise paths</a>,
+and <a href="#strong-types">strong types</a>.</strong></p>
+<p>Any Layout, App, or Actor in the TypeRoof system begins with the definition
+of its state data structure — everything in the development cycle follows
+from it. The TypeRoof Metamodel is the starting point.</p>
+<p>With a tightly defined data model, looking at the schema alone tells you
+what the UI needs to be capable of. Letting the UI organically grow its
+own state leads to the opposite: chaos becomes the norm, and mitigation
+the daily chore.</p>
+<h2><a id="genesis" class="heading_anchor" href="#genesis" aria-hidden="true">#</a>Genesis</h2>
+<p>The history of the TypeRoof Metamodel began when its original author,
+Lasse Fister, worked on <a href="http://metapolator.com/">Metapolator</a> and
+<a href="https://atem.graphicore.de/">ATEM – Atem Tooling Expressive Models</a>, where
+he implemented an abstract model layer — OMA (Object Model API) with CPS
+(Cascading Properties Sheets) — that pushed dynamic pub-sub dependency
+tracking to its limits. Subsequent work on FontBakery and the FontBakery
+Dashboard established the value of explicit dependency DAGs, topological
+ordering, declarative state schemas, and path-based addressing. When the
+legacy <em>Variable Type Tools</em> and <em>Video Proof</em> applications Fister was
+maintaining reached the limits of their original architecture, which stored
+application state directly in UI widgets, a new foundation was needed. The
+hard-earned lessons from these projects did not map well onto existing state
+management libraries, leading to the design of the Metamodel.</p>
+<h2><a id="the-mantra" class="heading_anchor" href="#the-mantra" aria-hidden="true">#</a>The Mantra</h2>
+<p>Parametric typography in TypeRoof follows an idea we call the Mantra:
+typesetting is not a bag of independent settings, but an ordered chain of
+decisions where each step constrains the next.</p>
+<pre><code>Language → Script → Portal → Distance → Size → Typeface → Columns → Justification → …
+</code></pre>
+<p>To a typographer, this order of decisions is natural, and it is repeated
+over and over for each composition.</p>
+<p>The same principle applies to the Metamodel: application state is modeled
+as a directed acyclic dependency graph, where dependencies establish
+evaluation order and changes propagate downstream.</p>
+<p>Two rules govern that chain:</p>
+<ol>
+<li><strong>Order is not optional.</strong> You cannot pick optical size before knowing
+the portal and reading distance, nor justify lines (or set leading)
+before typeface and columns fix the line length.</li>
+<li><strong>Change flows forward, never backward.</strong> Changing an earlier decision
+re-evaluates everything downstream while leaving upstream choices intact;
+cycles are modeling errors, not something to paper over with guards.</li>
+</ol>
+<h2><a id="features" class="heading_anchor" href="#features" aria-hidden="true">#</a>Features</h2>
+<h3><a id="reactive" class="heading_anchor" href="#reactive" aria-hidden="true">#</a>Reactive</h3>
+<p>Reactivity in the Metamodel is driven by <strong>structural diffing</strong>, not ad-hoc
+pub-sub event buses. After a state transition produces a new immutable root,
+<code>StateComparison</code> compares the previous and next trees (<code>compare</code> /
+<code>rawCompare</code>) and yields the exact set of changed paths with explicit status
+markers (<code>COMPARE_STATUSES</code>: <code>CHANGED</code>, <code>NEW</code>, <code>DELETED</code>, <code>LIST_NEW_ORDER</code>).
+Unchanged branches are skipped in constant time via object-identity checks,
+and UI components are notified only when paths they actually depend on have
+changed.</p>
+<h3><a id="immutable-state" class="heading_anchor" href="#immutable-state" aria-hidden="true">#</a>Immutable State</h3>
+<p>Committed state objects are frozen and cannot be mutated in place. Changes
+happen inside a controlled draft lifecycle (<code>getDraft</code> → mutations →
+<code>metamorphose</code>), producing a new immutable state tree with <strong>structural
+sharing</strong> — untouched subtrees keep their exact object identity across
+generations. If a transition fails validation or throws midway, the previous
+state remains untouched, giving atomic state transitions without manual
+rollback logic and preventing shared-mutability bugs such as accidental
+writebacks.</p>
+<h3><a id="declarative-coherence" class="heading_anchor" href="#declarative-coherence" aria-hidden="true">#</a>Declarative Coherence</h3>
+<p>Fields, links, <code>ForeignKey</code> constraints, and <code>CoherenceFunction</code>s declare
+their dependencies directly on the schema. At class definition time, each
+struct computes its own static evaluation order using Kahn’s topological
+sort (<code>topologicalSortKahn</code>) and rejects dependency cycles immediately.</p>
+<p>Whenever a draft finalizes (<code>metamorphose</code>), each struct evaluates its
+entries and coherence functions in a single topological pass, with
+unchanged structs short-circuiting and no fixpoint re-evaluation loops.
+Coherence functions receive only their declared dependencies, cannot
+mutate frozen upstream dependencies, and can depend on other coherence
+functions by name when execution order between them matters.</p>
+<p>Finalization proceeds recursively down the state tree: each struct
+progressively locks and freezes entries as downstream links and child
+models consume them, passing only immutable dependencies to child
+subtrees, which finalize in their own topological order. While field,
+link, and <code>ForeignKey</code> edges are statically ordered, <code>CoherenceFunction</code>
+declarations do not yet distinguish reads from writes at schema time;
+instead, progressive locking enforces write ordering at runtime — any
+out-of-order write to an already-locked entry fails loudly
+(<code>IMMUTABLE WRITE ATTEMPT</code>) rather than leaving stale derived state. All
+remaining fields, types, and <code>ForeignKey</code> constraints are validated
+before the new snapshot commits.</p>
+<h3><a id="relational-integrity" class="heading_anchor" href="#relational-integrity" aria-hidden="true">#</a>Relational Integrity</h3>
+<p>Cross-references between parts of the state tree are first-class schema
+constructs, not loose strings managed by cleanup listeners. <code>ForeignKey</code>
+binds a key field to a target collection with explicit nullability
+(<code>ALLOW_NULL</code>, <code>NOT_NULL</code>) and resolution policies (<code>SET_NULL</code>,
+<code>SET_DEFAULT_FIRST</code>, <code>SET_DEFAULT_LAST</code>, <code>SET_DEFAULT_VALUE</code>, <code>CUSTOM</code>,
+<code>NO_ACTION</code>, and <code>*_OR_NULL</code> variants), while <code>ValueLink</code> and <code>FallBackValue</code>
+resolve linked entries directly into dependent models. When a referenced
+item is removed or replaced, dependent keys automatically resolve according
+to their declared policy — or fail finalization if the constraint cannot
+be satisfied — keeping unresolved references out of committed state.</p>
+<h3><a id="precise-paths" class="heading_anchor" href="#precise-paths" aria-hidden="true">#</a>Precise Paths</h3>
+<p>Every entry in a state tree has a canonical <code>Path</code> (relative or absolute,
+with <code>/</code> separators and <code>..</code> traversal) used uniformly for reading
+(<code>getEntry</code>), drafting (<code>getDraftEntry</code>), and change reporting. This is
+familiar to work with — similar to a file system — and lets consumers apply
+surgical updates without requiring a virtual-DOM reconciler. In TypeRoof,
+component lifecycles and path subscriptions are managed by the component
+layer, while a virtual DOM remains an option: the Metamodel integrates
+with React (<code>useMetamodel</code>) and can be bridged to other frameworks through
+the same path-subscription model.</p>
+<h3><a id="strong-types" class="heading_anchor" href="#strong-types" aria-hidden="true">#</a>Strong Types</h3>
+<p>Every node in the state tree is an instance of a concrete model class with
+runtime-enforced semantics — not plain untyped JSON. Built-in primitives
+(<code>NumberModel</code>, <code>IntegerModel</code>, <code>StringModel</code>, <code>BooleanModel</code>,
+<code>_AbstractEnumModel</code>, <code>_AbstractSimpleOrEmptyModel</code>, <code>PathModel</code>) validate
+and normalize values on write, while containers (<code>_AbstractStructModel</code>,
+<code>_AbstractListModel</code>, <code>_AbstractOrderedMapModel</code>, and polymorphic
+<code>_AbstractDynamicStructModel</code> via <code>createDynamicType</code>) enforce exact
+structure. Because schemas are first-class objects retained at runtime
+rather than erased at compile time, they double as metadata for
+serialization, validation, and type-driven UI generation.</p>
+<h2><a id="lifecycle--metamorphosis" class="heading_anchor" href="#lifecycle--metamorphosis" aria-hidden="true">#</a>Lifecycle — Metamorphosis</h2>
+<p>Every state change in the Metamodel follows the same explicit cycle:</p>
+<pre><code>createClass
+      │
+      ▼
+createPrimalState
+      │
+      │ [entering the application cycle]
+      │
+      ▼
+   old state ──→ getDraft ──→ mutate ──→ metamorphose
+         ▲                                    │
+         │                                new state
+         │                                    │
+         └────────────────────────────────────┤
+                                              ▼
+                          compare(old state, new state) → update UI
+</code></pre>
+<ol>
+<li>
+<p><strong>Define (<code>createClass</code>):</strong> Declare the schema once as model
+classes (fields, <code>ForeignKey</code> constraints, links, <code>CoherenceFunction</code>s).
+Static dependency ordering is computed at definition time.</p>
+</li>
+<li>
+<p><strong>Bootstrap (<code>createPrimalState</code> / <code>createPrimalStateGen</code>):</strong> A chicken-and-egg
+problem applies to immutable state: <code>getDraft()</code> requires an existing
+immutable instance. <code>createPrimalState</code> produces the initial valid, frozen
+root (either from defaults or from serialized input via <code>deserializeGen</code>),
+running the full dependency and coherence pipeline from scratch.</p>
+</li>
+<li>
+<p><strong>Draft (<code>getDraft</code>):</strong> Calling <code>getDraft()</code> on a committed state opens a
+mutable working copy. During the draft phase, the state is intentionally
+allowed to be temporarily inconsistent — <code>ForeignKey</code> resolution,
+<code>CoherenceFunction</code>s, and cross-field validations do not run until
+finalization. This makes multi-step and batch transformations natural
+without triggering intermediate errors or partial UI updates.</p>
+</li>
+<li>
+<p><strong>Metamorphose (<code>metamorphose</code> / <code>metamorphoseGen</code>):</strong> Finalizing a draft
+freezes it in place into the new immutable state in topological dependency
+order, reusing unchanged subtrees by identity (structural sharing) — or
+returning the previous state unchanged if nothing actually changed. Once
+metamorphosed, it is immutable and can no longer be mutated.</p>
+<p>Resource loading uses a <strong>Sans-I/O generator protocol</strong>
+(<code>metamorphoseGen</code> / <code>createPrimalStateGen</code>): the model itself performs
+no I/O and keeps the common path synchronous (avoiding async function
+coloring across synchronous callers). When a required external resource
+(such as a font or hyphenation pattern) is not yet loaded, the generator
+yields a declarative <code>ResourceRequirement</code> and suspends. The host (such
+as TypeRoof <code>Shell</code>, via <code>driveResolveGenAsync</code> and its serialized
+<code>withChangeState</code> queue) performs the async fetch, resumes the generator,
+and commits a single coherent snapshot — or leaves the previous immutable
+state intact if resolution fails.</p>
+</li>
+<li>
+<p><strong>Compare &amp; Update (<code>StateComparison</code>):</strong> Comparing the previous and new
+immutable roots yields the exact set of changed <code>Path</code>s and statuses, which
+the host delivers only to the UI components and consumers whose declared
+dependencies were affected.</p>
+</li>
+</ol>
+<pre class="language-js"><code class="language-js"><span class="token keyword">const</span> TypefacesModel <span class="token operator">=</span> _AbstractOrderedMapModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+    <span class="token string">"TypefacesModel"</span><span class="token punctuation">,</span>
+    StringModel<span class="token punctuation">,</span>
+<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> DurationModel <span class="token operator">=</span> _AbstractNumberModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span><span class="token string">"DurationModel"</span><span class="token punctuation">,</span> <span class="token punctuation">{</span>
+    <span class="token literal-property property">min</span><span class="token operator">:</span> <span class="token number">0</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">defaultValue</span><span class="token operator">:</span> <span class="token number">0</span><span class="token punctuation">,</span>
+<span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token keyword">const</span> SpecimenModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+    <span class="token string">"SpecimenModel"</span><span class="token punctuation">,</span>
+    <span class="token punctuation">[</span><span class="token string">"typefaces"</span><span class="token punctuation">,</span> TypefacesModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">[</span>
+        <span class="token string">"activeTypefaceKey"</span><span class="token punctuation">,</span>
+        <span class="token keyword">new</span> <span class="token class-name">ForeignKey</span><span class="token punctuation">(</span>
+            <span class="token string">"typefaces"</span><span class="token punctuation">,</span>
+            ForeignKey<span class="token punctuation">.</span><span class="token constant">ALLOW_NULL</span><span class="token punctuation">,</span>
+            ForeignKey<span class="token punctuation">.</span><span class="token constant">SET_DEFAULT_FIRST_OR_NULL</span><span class="token punctuation">,</span>
+        <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">[</span><span class="token string">"activeTypeface"</span><span class="token punctuation">,</span> <span class="token keyword">new</span> <span class="token class-name">ValueLink</span><span class="token punctuation">(</span><span class="token string">"activeTypefaceKey"</span><span class="token punctuation">)</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">[</span><span class="token string">"duration"</span><span class="token punctuation">,</span> DurationModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">[</span><span class="token string">"playing"</span><span class="token punctuation">,</span> BooleanModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+    CoherenceFunction<span class="token punctuation">.</span><span class="token function">create</span><span class="token punctuation">(</span>
+        <span class="token punctuation">[</span><span class="token string">"playing"</span><span class="token punctuation">,</span> <span class="token string">"duration"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token keyword">function</span> <span class="token function">protectPlaying</span><span class="token punctuation">(</span><span class="token parameter"><span class="token punctuation">{</span> playing<span class="token punctuation">,</span> duration <span class="token punctuation">}</span></span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+            <span class="token keyword">if</span> <span class="token punctuation">(</span>duration<span class="token punctuation">.</span>value <span class="token operator">===</span> <span class="token number">0</span><span class="token punctuation">)</span> playing<span class="token punctuation">.</span>value <span class="token operator">=</span> <span class="token boolean">false</span><span class="token punctuation">;</span>
+        <span class="token punctuation">}</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token comment">// Bootstrap → Draft → Metamorphose</span>
+<span class="token keyword">const</span> s0 <span class="token operator">=</span> SpecimenModel<span class="token punctuation">.</span><span class="token function">createPrimalState</span><span class="token punctuation">(</span><span class="token punctuation">{</span><span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token keyword">const</span> d1 <span class="token operator">=</span> s0<span class="token punctuation">.</span><span class="token function">getDraft</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> typefaces <span class="token operator">=</span> d1<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token string">"typefaces"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+typefaces<span class="token punctuation">.</span><span class="token function">setSimpleValue</span><span class="token punctuation">(</span><span class="token string">"amstelvar"</span><span class="token punctuation">,</span> <span class="token string">"Amstelvar"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+typefaces<span class="token punctuation">.</span><span class="token function">setSimpleValue</span><span class="token punctuation">(</span><span class="token string">"roboto-flex"</span><span class="token punctuation">,</span> <span class="token string">"Roboto Flex"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token comment">// duration is 0 → coerced back to false on metamorphose</span>
+d1<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token string">"playing"</span><span class="token punctuation">)</span><span class="token punctuation">.</span>value <span class="token operator">=</span> <span class="token boolean">true</span><span class="token punctuation">;</span>
+
+<span class="token keyword">const</span> s1 <span class="token operator">=</span> d1<span class="token punctuation">.</span><span class="token function">metamorphose</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token comment">// s1.get("activeTypeface").value === "Amstelvar"</span>
+<span class="token comment">// s1.get("playing").value === false</span>
+
+<span class="token comment">// Delete the active typeface → ForeignKey automatically heals to "roboto-flex"</span>
+<span class="token keyword">const</span> d2 <span class="token operator">=</span> s1<span class="token punctuation">.</span><span class="token function">getDraft</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+d2<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token string">"typefaces"</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">delete</span><span class="token punctuation">(</span><span class="token string">"amstelvar"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> s2 <span class="token operator">=</span> d2<span class="token punctuation">.</span><span class="token function">metamorphose</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token comment">// s2.get("activeTypeface").value === "Roboto Flex"</span>
+<span class="token comment">// s1.get("duration") === s2.get("duration")  (structural sharing)</span>
+
+<span class="token keyword">const</span> changed <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">StateComparison</span><span class="token punctuation">(</span>s1<span class="token punctuation">,</span> s2<span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">getChangedMap</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token comment">// [...changed.keys()] === ["", "/typefaces", "/activeTypefaceKey", "/activeTypeface"]</span></code></pre>
+<h2><a id="capabilities-in-production" class="heading_anchor" href="#capabilities-in-production" aria-hidden="true">#</a>Capabilities in Production</h2>
+<ul>
+<li><strong>Serialization &amp; Portability:</strong> Every model serializes and deserializes
+from the ground up (JSON and plain objects) while omitting derived data,
+enabling saved documents, shareable URLs, presets, and portable
+reproductions.</li>
+<li><strong>Type-Driven UI &amp; Rapid Prototyping:</strong> Schemas retain full runtime type
+information, allowing editors and inspector controls (such as
+<code>UITypeDrivenContainer</code>) to be derived directly from the model definition.</li>
+<li><strong>Headless Testing &amp; Interoperability:</strong> Immutable snapshots with
+structural sharing and path-based diffs make headless unit testing
+straightforward and bridge cleanly to external systems such as
+ProseMirror and React.</li>
+</ul>
+<h2><a id="future-directions" class="heading_anchor" href="#future-directions" aria-hidden="true">#</a>Future Directions</h2>
+<p>The following are not yet implemented, but are directly supported by the
+current architecture:</p>
+<ul>
+<li><strong>History (Undo/Redo):</strong> Immutable snapshots with structural sharing make
+undo/redo straightforward without hand-written inverse operations.</li>
+<li><strong>Structured Agent &amp; Tooling Contracts:</strong> A closed, runtime-validated
+schema gives coding agents and potential in-app AI tools an exact contract
+where invalid mutations are rejected by type, <code>ForeignKey</code>, and
+<code>CoherenceFunction</code> checks rather than silently corrupting state.</li>
+<li><strong>External Runtimes:</strong> Path-based structural diffs and plain-object
+serialization provide a clean boundary for Worker or WASM offloading.</li>
+</ul>
+<h2><a id="trade-offs--risks" class="heading_anchor" href="#trade-offs--risks" aria-hidden="true">#</a>Trade-offs &amp; Risks</h2>
+<p>The Metamodel is established in production and represents a foundational
+architectural investment. Its combination of immutable state, relational
+integrity, declarative coherence, dependency ordering, and reactive change
+propagation reflects lessons learned across several generations of
+software — and comes with concrete trade-offs:</p>
+<ul>
+<li><strong>No compile-time schema inference yet:</strong> Although the metamodel
+implementation itself is strictly typed in TypeScript, the consumer API
+(<code>draft.get(&quot;playing&quot;)</code>, <code>CoherenceFunction</code> dependency arrays) is
+string-keyed. Bad <code>ForeignKey</code> targets, link names, and cycles fail
+eagerly at class-definition time, but field renames are not yet caught by
+the TypeScript compiler or IDE refactoring.</li>
+<li><strong>Coherence read/write direction is runtime-checked:</strong> <code>CoherenceFunction</code>
+declares touched keys without distinguishing reads from writes statically.
+Ordering between coherence functions must be declared explicitly by name,
+and out-of-order writes to already-locked entries fail at runtime.</li>
+<li><strong>Head-of-line blocking on async resource loads:</strong> Serializing mutations
+in the host (<code>Shell</code>’s <code>_changeStateQueue</code>) prevents draft races, but a
+slow network resource fetch currently blocks subsequent queued edits
+until cancellation or preemption is added at the host layer.</li>
+<li><strong>Schema evolution and migrations:</strong> Serialization produces plain JSON
+and objects with field names, so migrations can be written as
+pre-deserialization transforms, but there is no built-in schema
+versioning or migration framework yet.</li>
+<li><strong>Bespoke paradigm, maintenance, and bus factor:</strong> Owning a custom state
+engine means carrying its onboarding curve, maintenance, and third-party
+adapter layers (such as React and ProseMirror) ourselves, alongside bus
+factor risk. This documentation is the starting point for addressing
+knowledge transfer, alongside our
+<a href="../../../docs/community/community-protocol/">Community Protocol</a>,
+which builds architectural competence through mentoring in the
+<a href="../../../docs/community/community-protocol/#incubation">Incubation</a>
+phase.</li>
+</ul>
+<hr /><small class="agent-created-note">This file was created with an agent.</small></article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>

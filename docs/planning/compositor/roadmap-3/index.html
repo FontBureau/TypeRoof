@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Compositor — Progression Roadmap (Now → Holistic Plan) - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a><ul><li><a href="/docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a></li>
+<li class="active"><a href="/docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3 (Progression)</a></li>
+<li><a href="/docs/planning/compositor/temporal-keymoments-spike/">Compositor: Temporal KeyMoments Spike</a></li>
+<li><a href="/docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose & Slot Routing</a></li>
+<li><a href="/docs/planning/metamodel/path-to-standalone/">Metamodel: Standalone Lib</a></li>
+<li><a href="/docs/planning/widgets/design-analysis-composable-widget-system/">Widgets RFC 3: Composable</a></li>
+<li><a href="/docs/planning/widgets/polish-discussion/">Widgets: Polish Discussion</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-initial-analysis/">PPS: Initial Analysis</a></li>
+<li><a href="/docs/planning/overview/architectural-overview/">Architectural Overview</a></li>
+<li><a href="/docs/planning/overview/maturity-map/">Subsystem Maturity Map</a></li>
+<li><a href="/docs/planning/runions/conceptual-model/">Runions: Conceptual Model</a></li>
+<li><a href="/docs/planning/performance/performance-investigation-viewer-update-propagation-261126/">Perf: Update Propagation (2026-11)</a></li>
+<li><a href="/docs/planning/compositor/DEMARCATION_FALLBACK/">DEMARCATION_FALLBACK</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/">PPS: Second Analysis (Fable-5.1)</a></li>
+<li><a href="/docs/planning/inline-node-refinements/ROADMAP/">Inline Node Refinements: ROADMAP</a></li>
+<li><a href="/docs/planning/text-composition/ROADMAP/">Text Composition: Roadmap</a></li>
+<li><a href="/docs/planning/text-composition/avar2-potentials-anchoring/">Text Composition: avar2 Potentials Anchoring</a></li></ul></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="compositor--progression-roadmap-now--holistic-plan" class="heading_anchor" href="#compositor--progression-roadmap-now--holistic-plan" aria-hidden="true">#</a>Compositor — Progression Roadmap (Now → Holistic Plan)</h1>
+<p><em>An incremental, commit-sized progression from today’s codebase to <a href="../../../../docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a> — where every stage delivers concrete standalone value and zero-routing preserves 100% parity.</em></p>
+<blockquote>
+<p><strong>Status:</strong> Authoritative execution roadmap (November 2026). <strong>Supersedes the
+stage ordering of <a href="../../../../docs/archive/planning/compositor/roadmap-2/">Compositor: Roadmap 2</a></strong>
+by <strong>unifying <code>MotionStage</code> (<code>Animanion</code>) onto <code>scope-resolution</code> first</strong>
+before retiring PPS or introducing overlay/slot routing, so all downstream
+cleanup and new capabilities happen once against a single typed engine.
+<em>(Keep <code>roadmap-2.md</code> for background rationale and Stage 6 deferred Rust/WASM
+wire-contract notes.)</em></p>
+</blockquote>
+<h2><a id="guiding-rules" class="heading_anchor" href="#guiding-rules" aria-hidden="true">#</a>Guiding Rules</h2>
+<ol>
+<li><strong>Unify before extending:</strong> Port <code>Animanion</code> (<code>MotionStage</code> / <code>Videoproof</code>)
+onto <code>scope-resolution</code> <em>before</em> retiring PPS or adding <code>slotPurposes</code> /
+overlays — never maintain or migrate two engines in parallel.</li>
+<li><strong>Zero-routing = identical behavior (machine-verified):</strong> With no
+<code>ScopeBoundaryModel</code> routing or extra <code>overlays</code> specified, every stage must
+produce bit-identical / numerically identical resolved property maps against
+a checked-in golden parity suite.</li>
+<li><strong>Every stage leaves the codebase measurably better:</strong> No multi-month
+“dark” rewrite branches; if work pauses after any stage, the shipped result
+is cleaner, faster, or more capable on its own.</li>
+<li><strong>Human-reviewable commits:</strong> Each bullet under a stage corresponds to 1–2
+small, focused commits with behavioral tests (<code>npm run typecheck</code>,
+<code>npm run lint</code>, vitest suite green).</li>
+</ol>
+<hr>
+<h2><a id="stage-0--safety-net--immediate-hygiene" class="heading_anchor" href="#stage-0--safety-net--immediate-hygiene" aria-hidden="true">#</a>Stage 0 — Safety Net &amp; Immediate Hygiene</h2>
+<p><strong>Goal:</strong> Lock in behavioral parity across both existing derivation engines and
+eliminate the lowest-hanging bugs and hacks before touching architecture.</p>
+<p><strong>Commit-sized steps:</strong></p>
+<ol>
+<li><strong>Golden parity test suite (<code>TypeStage</code> + <code>MotionStage</code> + <code>Videoproof</code> + <code>TypeToolsGrid</code> + <code>Ramp</code>):</strong>
+<ul>
+<li><em>Starting point:</em> no test exercises <code>Animanion</code> values today
+(<code>videoproof-cell-keymoments.test.mjs</code> covers keyMoment ownership and
+round-trips only); <code>TypeStage</code> has unit coverage but no golden maps; no
+test uses snapshots or digests. Hence four commits:</li>
+<li><strong>1a Harness:</strong> drive the real layout controllers in jsdom and capture
+the values published on the protocol registries (<code>animationProperties@</code>,
+<code>typeSpecProperties@</code>, <code>nodeProperties@</code>, <code>cellContent@</code>;
+<code>SimpleProtocolHandler</code> is iterable), so capture needs no second actor
+hierarchy and survives Stage 1 (Temporal KeyMoments Spike §5 keeps these
+interfaces). Canonical JSON (sorted keys, rounded numbers, culori colors
+as OKLCH, symbols such as <code>LAST_T</code> / <code>'[local t]'</code> as tags) compared as
+file snapshots; SHA-256 digests only for the large Wikipedia maps. The
+comparator applies a <strong>key mapping</strong> (legacy flat key → <code>PropertyKey.id</code>
+› entry) that Stage 2 extends per family, so goldens keep today’s keys
+and are never regenerated.</li>
+<li><strong>1b <code>MotionStage</code> &amp; <code>Videoproof</code>:</strong> the <code>states-library</code> demos and
+lessons sampled across <code>t ∈ {0, 0.25, 0.5, 0.75, 1.0}</code>, <code>LAST_T</code>, nested
+<code>numericProperties/t</code> remapping, and
+<code>getPropertyValuesMapForKeyMoment</code>, with a font stub providing
+<code>axisRanges</code> (as in <code>videoproof-cell-keymoments.test.mjs</code>).</li>
+<li><strong>1c <code>TypeStage</code> &amp; <code>Ramp</code>:</strong> Wikipedia article scopes, manual &amp; runion
+horizontal layout, leading, block margins, inline style links,
+<code>TOMBSTONE</code>.</li>
+<li><strong>1d <code>TypeToolsGrid</code>:</strong> root dimension sequences and per-cell resolved
+maps, including <code>fontSize</code> → <code>autoOPSZ</code> and axis range bounds.</li>
+<li>Acts as the <strong>zero-routing regression gate</strong> for Stages 1–3.</li>
+</ul>
+</li>
+<li><strong>Quick bugfixes:</strong>
+<ul>
+<li><strong>Commit H (PPS Second Analysis):</strong> Fix nested-key lookup in
+<code>getFromRegistry</code> / <code>isInheritingPropertyFn</code> (eliminates silent
+<code>{ inherit: true }</code> misses).</li>
+<li><strong>Commit I (PPS Second Analysis):</strong> Delete dead <code>_PPS_ENTRY_MARKER</code>,
+dead <code>parentPPSRecord</code> stubs, and stray debug noise.</li>
+<li><strong>Commit J (verify first):</strong> <code>StylePatchSourceLiveProperties</code> passes
+<code>hasParentProperty: () =&gt; false</code>, so every <code>SimpleStylePatch</code> yields
+<code>language/language|script|region: null</code>. In <code>PatchedScopeProperties</code>
+this null overrides a local <code>languageTag</code> of the origin scope
+(suspected: <code>bold</code> inside a <code>la</code> scope loses <code>lang</code>). Fix: patches
+yield only the subtags they set, plus a regression test. The change
+lands as a reviewed golden diff.</li>
+</ul>
+</li>
+<li><strong>Land <code>DEMARCATION_FALLBACK</code> in <code>scope-resolution.mjs</code>:</strong>
+<ul>
+<li>Implement producer-side, scope-local, non-inheritable fallbacks per
+<a href="../../../../docs/planning/compositor/DEMARCATION_FALLBACK/">DEMARCATION_FALLBACK</a>
+(surviving optional-synthetic pruning, never leaking to children, never
+faking configured style inputs).</li>
+<li>Remove the consumer-side <code>getDefault</code> hacks for <code>inlineMargins/*</code> and
+<code>blockMargins/*</code> in <code>prosemirror/type-spec.typeroof.jsx</code>.</li>
+</ul>
+</li>
+<li><strong>Shared Runion contract tests (baseline):</strong>
+<ul>
+<li>Parameterized behavioral suite running identically over
+<code>ManualHorizontalLayoutModel</code> vs. <code>HorizontalLayoutRunionModel</code> and
+<code>ManualLeadingModel</code> vs. <code>AutoLinearLeadingModel</code>
+(<a href="../../../../docs/planning/runions/conceptual-model/">Runions: Conceptual Model</a>).</li>
+</ul>
+</li>
+<li><strong>Schema drift detection &amp; frozen <code>v0</code> fixtures:</strong>
+<ul>
+<li>Add a <strong>Metamodel schema-snapshot CI test</strong> walking <code>AppModel</code> (<code>fields</code>,
+<code>foreignKeys</code>, <code>Enum</code> variants, dynamic-struct type keys) to classify
+changes automatically as <em>additive</em> (safe) vs. <em>breaking</em>. Stages 1–2
+change no serialized schema (<code>propertyModes</code> is additive), so until
+Stage 3 step 0 a breaking change simply fails the test. The test sees
+shape only: a semantic change with unchanged shape (e.g. the
+<code>CompositeStylePatch</code> order reversal) needs a manual <code>schemaVersion</code> bump.</li>
+<li>Check in <strong>frozen <code>v0</code> fixtures</strong> (<code>v0-typestage.json</code>,
+<code>v0-motionstage.json</code>, <code>v0-grid.json</code>, …), also used as parity inputs.
+<code>v0-typestage.json</code> includes a composite whose members both set the same
+property with different values (e.g. two <code>textColor</code>s), so later-wins
+order decides the result independent of Commit J.
+Fixtures assert no unknown-property-id diagnostics once <code>propertyRules</code> /
+<code>exportRules</code> / <code>propertyModes</code> exist (they load leniently, see
+<code>purpose-slot-routing.md</code> §4).</li>
+<li>The versioned envelope, migrators, and strict deserialization follow in
+Stage 3 step 0, right before the first breaking change.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Positive change shipped at Stage 0:</strong> Real bugs fixed, consumer fallback
+hacks deleted, Runion contracts pinned by tests, an automated schema-drift
+alarm with frozen <code>v0</code> fixtures, and a hard parity gate covering all layouts
+that stays valid through Stage 2’s key renames.</p>
+<hr>
+<h2><a id="stage-1--typed-engine-core--port-motionstage--animanion--libjscompositor-" class="heading_anchor" href="#stage-1--typed-engine-core--port-motionstage--animanion--libjscompositor-" aria-hidden="true">#</a>Stage 1 — Typed Engine Core &amp; Port <code>MotionStage</code> (<code>Animanion</code> → <code>lib/js/compositor/</code>)</h2>
+<p><strong>Goal:</strong> Convert the scope-resolution core to strict TypeScript and unify
+<code>MotionStage</code> / <code>Videoproof</code> onto it — deleting <code>Animanion</code> (<code>DependentValue</code>
+and manual <code>dependencyDepth</code>).</p>
+<p><strong>Why first (before PPS retirement or routing):</strong> Temporal evaluation
+(<code>keyMoments</code>, <code>LAST_T</code>, nested <code>t</code> remapping, per-component <code>oklch</code> color
+tracks, <code>getPropertyValuesMapForKeyMoment</code>) is the trickiest runtime mechanic. Solving
+it early collapses two engines into one so Stages 2–4 only touch a single core.</p>
+<p><strong>Commit-sized steps:</strong></p>
+<ol>
+<li><strong>Lift &amp; strictly type <code>CascadingMap</code> (<code>lib/js/compositor/cascading-map.ts</code>):</strong>
+<ul>
+<li>Convert <code>cascading-map.mjs</code> to strict TypeScript (<code>strict: true</code>,
+<code>noUncheckedIndexedAccess</code>, <code>exactOptionalPropertyTypes</code>), keeping a thin
+re-export at the old path until imports migrate.</li>
+<li>Support overloaded <code>get&lt;T&gt;(key: PropertyKey&lt;T&gt;): T | undefined</code> alongside
+legacy <code>get(key: string): unknown</code> so Stage 2 can migrate incrementally.</li>
+<li>Change <code>get(key)</code> and <code>has(key)</code> to walk <code>_layers</code> directly ($O(\text{layers})$,
+zero allocation) instead of forcing <code>_indexCache</code> across all keys on the
+first point lookup (defer <code>_indexCache</code> strictly to full-map enumeration,
+cutting per-frame hot-scope and <code>TypeToolsGrid</code> per-cell overhead).</li>
+</ul>
+</li>
+<li><strong>Lift &amp; strictly type <code>SyntheticValue</code> &amp; <code>scope-resolution</code> (<code>lib/js/compositor/</code>):</strong>
+<ul>
+<li>Convert <code>synthetic-values.mjs</code> and <code>scope-resolution.mjs</code> (plus
+demarcation symbols) to strict TypeScript under <code>lib/js/compositor/</code>.</li>
+<li>Zero behavioral change; all <code>TypeStage</code> / <code>Ramp</code> / <code>TypeToolsGrid</code> tests
+and Stage 0 parity suite stay green.</li>
+</ul>
+</li>
+<li><strong>Temporal <code>keyMoments</code> evaluation &amp; hot/cold partition in <code>lib/js/compositor/</code> (<a href="../../../../docs/planning/compositor/temporal-keymoments-spike/">Temporal KeyMoments Spike</a>):</strong>
+<ul>
+<li>Preserve <code>getPropertyValue(fullDuration, isLoop, propertyData, absoluteT, propertyName)</code>
+verbatim in <code>lib/js/compositor/timeline.ts</code> along with <code>binarySearch</code>,
+<code>getKeyMomentsAnalysis</code>, <code>LAST_T</code> / <code>getLocalTs</code>, and
+<code>getPropertyValuesMapForKeyMoment</code>.</li>
+<li>Separate KeyMoment-baked <code>SyntheticValue</code>s (resolved cold at <code>momentT</code> via
+<code>topologicalSortKahn</code>, replacing <code>DependentValue</code> + <code>dependencyDepth</code> while
+keeping exact <code>autoOPSZ → manual</code> interpolation parity) from scope-level
+Runions evaluated at <code>globalT</code>.</li>
+<li>Classify each track Cold vs. Hot once per Metamodel commit (checking value
+equality across all entries, including single-<code>momentT</code> loop steps) so
+per-frame evaluation samples only Hot tracks and <code>t</code>-reachable synthetics.</li>
+<li>Unit-test temporal evaluation headlessly against <code>Animanion</code> edge cases.</li>
+</ul>
+</li>
+<li><strong>Port <code>Videoproof</code> onto the unified compositor:</strong>
+<ul>
+<li>Smaller consumer surface than <code>MotionStage</code>; proves <code>AnimationLiveProperties</code>
+replacement end-to-end against Stage 0 parity tests.</li>
+<li>Host the new scopes through a thin <code>_BaseComponent</code> adapter over a
+widget-free bridge in <code>lib/js/components/compositor/</code>
+(<code>purpose-slot-routing.md</code> §5.1). The bridge never touches <code>widgetBus</code>,
+so Stage 5 step 1 can move it out of the widget tree mechanically.</li>
+</ul>
+</li>
+<li><strong>Port <code>MotionStage</code> &amp; remaining <code>Animanion</code> callers onto the unified compositor:</strong>
+<ul>
+<li>Replace <code>LocalScopeAnimanion</code> / <code>HierarchicalScopeAnimanion</code> in
+<code>MotionStage</code>; verify frame-by-frame numerical parity across the Stage 0
+timeline suite.</li>
+<li>Port or retire the remaining direct <code>Animanion</code> callers and re-exports:
+<code>actors/actors-meta.mjs</code>, <code>axes-math.mjs</code>,
+<code>ui-time-control-circle.typeroof.jsx</code>, <code>task-automations/inchworm.mjs</code>,
+<code>language-tags.typeroof.jsx</code>, <code>animation-fundamentals.mjs</code> (relocating
+<code>EasingFunctionModel</code> and <code>keyMomentBaseModelMixin</code> before deleting
+<code>animation-animanion.mjs</code>), and <code>dev-layouts/</code> (<code>example-key-moments.mjs</code>,
+<code>example-react.mjs</code>, <code>videoproof-array.mjs</code>).</li>
+</ul>
+</li>
+<li><strong>Replace <code>TypeToolsGrid</code>’s ad-hoc <code>_applyDimensions</code> with per-cell hot evaluation:</strong>
+<ul>
+<li>Today <code>TypeSpecLiveProperties</code> only runs at the Grid root, and
+<code>UIGridScaffold</code>’s <code>_applyDimensions</code> clones the map per cell while
+hardcoding an <code>autoOPSZ</code> special case (<code>FIXME</code> in <code>type-tools-grid.mjs</code>),
+leaving other derived properties and Runions stale per cell.</li>
+<li>Note that a naive <code>[cellDimensionValues, rootGridScope]</code> child overlay
+over the root’s already-settled scalars would <strong>not</strong> re-run root-level
+<code>SyntheticValue</code>s like <code>autoOPSZ</code> (<code>axesLocations/opsz ← SyntheticValue(identity, [generic/fontSize])</code>).
+Instead, treat the Grid’s active X/Y dimension target keys as <strong>Hot
+inputs</strong> on the root grid scope in Stage 1’s hot/cold partition: all root
+<code>SyntheticValue</code>s and Runions that transitively depend on a dimension key
+(including <code>autoOPSZ</code>) automatically enter <code>hotDependencyOrder</code> and
+re-evaluate per cell against <code>[cellDimensionValues, coldRootMap]</code> (no
+per-cell Metamodel nodes or widgets), deleting the hardcoded <code>autoOPSZ</code>
+workaround and establishing a concrete bridge toward
+<a href="../../../../docs/archive/planning/compositor/roadmap/">Compositor: Roadmap</a>’s
+unified <code>ValueSpace</code> (discrete grid sampling vs. continuous <code>t</code> animation).</li>
+</ul>
+</li>
+<li><strong>Delete <code>Animanion</code> (<code>LocalScopeAnimanion</code>, <code>HierarchicalScopeAnimanion</code>, <code>DependentValue</code>):</strong>
+<ul>
+<li><em>(Optional adjacent cleanup)</em> Split monolithic <code>motion-stage.mjs</code> into a
+folder mirroring <code>type-stage/</code>
+(<a href="../../../../docs/archive/planning/large-file-investigation-260723/">Large File Investigation</a>).</li>
+</ul>
+</li>
+</ol>
+<p><strong>Positive change shipped at Stage 1:</strong> One strict-TypeScript derivation engine
+across the entire app; <code>Animanion</code> and manual <code>dependencyDepth</code> gone;
+<code>MotionStage</code> gains <code>CascadingMap</code>, <code>topologicalSortKahn</code>, <code>SyntheticValue</code>,
+and <code>TOMBSTONE</code> support; <code>TypeToolsGrid</code> cells resolve derived properties and
+Runions cleanly; hot/cold partitioning cuts per-frame animation work.</p>
+<hr>
+<h2><a id="stage-2--retire-pps-type-property-keys--unify-defaults" class="heading_anchor" href="#stage-2--retire-pps-type-property-keys--unify-defaults" aria-hidden="true">#</a>Stage 2 — Retire PPS, Type Property Keys &amp; Unify Defaults</h2>
+<p><strong>Goal:</strong> Eliminate untyped <code>Map&lt;string, unknown&gt;</code> property strings, the ~9
+duplicated <code>get*PPSMap</code> factories, and the fragmented <code>defaults.mjs</code> /
+<code>getDefaults</code> machinery — one property family per commit.</p>
+<p><strong>Why here (after Stage 1, before Stage 3):</strong> Only one engine’s generators
+exist now, and retiring PPS <em>before</em> building <code>slotPurposes</code> / overlays avoids
+baking fragile <code>/</code>-split string conventions into routing.</p>
+<p><strong>Commit-sized steps:</strong></p>
+<ol>
+<li><strong>Introduce <code>PropertyKey&lt;T&gt;</code>, <code>SubScope&lt;T&gt;</code>, typed <code>SyntheticValue</code> &amp; <code>NO_VALUE</code>:</strong>
+<ul>
+<li><code>defineProperty&lt;T&gt;(id, { defaultValue, defaultPropagation, defaultMerge?, discrete, uiHints? })</code> as
+the single source of truth for property identity, typing, baseline
+outbound propagation (<code>&quot;inherit&quot; | &quot;eigen&quot;</code>, overridable per scope policy
+or author rule), optional <code>SubScope</code> merge override, and optional default value.
+<code>id</code>s are flat (<code>font</code>, <code>textColor</code>, <code>axesLocations</code>) and must pass
+<code>_AbstractOrderedMapModel.validateKey</code> (no <code>/</code>), because they key
+Metamodel maps (<code>propertyRules</code>, <code>exportRules</code>, <code>propertyModes</code>).</li>
+<li><code>SubScope&lt;T&gt;</code> immutable typed composites (<code>ColorValue</code>,
+<code>AxisLocationsValue</code>, <code>LanguageTag</code>, <code>Margins</code>): <code>get(key)</code> returns one
+merged value. They merge <strong>per entry</strong> by default (today’s per-channel /
+per-axis / per-subtag behavior; <code>Margins</code> sides keep <code>value</code> + <code>unit</code>
+together); <code>unit</code> merging is configurable at three levels (first set
+wins): scope rule <code>boundary.propertyRules[k].mergeMode</code> →
+<code>PropertyKey.defaultMerge</code> → <code>ValueType.defaultMerge</code>.</li>
+<li>Type <code>SyntheticValue</code> so callback parameters infer directly from the
+<code>PropertyKey&lt;T&gt;</code> dependency tuple, and retire the overloaded <code>return null</code>
+drop-semantics (<code>scope-resolution.mjs</code>) in favor of an explicit
+<strong><code>NO_VALUE</code></strong> symbol (distinct from yield-time <code>DEMARCATION_*</code> routing
+channels and outbound <code>TOMBSTONE</code> withholding, so <code>null</code> is a normal value
+when permitted by <code>ValueType&lt;T&gt;</code>).</li>
+<li>Because <code>CascadingMap</code> resolves both <code>PropertyKey&lt;T&gt;</code> (via <code>.id</code>) and
+legacy <code>string</code> keys during migration, existing callers keep working.</li>
+</ul>
+</li>
+<li><strong>Implement unified 4-step default &amp; fallback resolution:</strong>
+<ul>
+<li><code>local → (if inherit: ancestor/overlay chain) → DEMARCATION_FALLBACK → PropertyKey.defaultValue</code>.</li>
+<li>Fixes non-inheriting defaults (<code>x</code>, <code>y</code>, <code>backgroundColor</code>,
+<code>relativeFontSize</code>) cleanly without relying on a synthetic bottom-of-chain
+primal draft.</li>
+</ul>
+</li>
+<li><strong>Co-located key-layout + incremental migration (1 commit per property group):</strong>
+<ul>
+<li>Pilot with <strong><code>Leading</code></strong> (already has <code>PATH_SPEC_AUTO_LINEAR_LEADING</code>),
+then migrate <strong><code>HorizontalLayout</code></strong>, <strong><code>BlockMargins</code></strong>, <strong><code>Color</code></strong>,
+<strong><code>AxesLocations</code></strong>, <strong><code>OpenTypeFeatures</code> / <code>Language</code></strong>, and
+<strong><code>Generic</code> / <code>Numeric</code> / <code>3D</code></strong>.</li>
+<li>Each commit moves one family’s generator + UI consumers + defaults onto
+typed <code>PropertyKey&lt;T&gt;</code> / <code>SubScope&lt;T&gt;</code> and deletes its old <code>PPS_MAP</code> /
+<code>getDefaults</code> branches, verified against Stage 0 parity tests; the
+same commit extends the parity key mapping (Stage 0 step 1a) for the
+family’s renamed keys.
+<em>(Note for <strong><code>Color</code></strong> and <strong><code>AxesLocations</code></strong>: today <code>colorsGen</code>
+decomposes colors into flat <code>oklch</code> component tracks and axes are
+per-tag keys, so numeric interpolation handles sparse component/axis
+keyframes (e.g. <code>four-panels</code> KeyMoments setting only <code>L</code> or <code>alpha</code>).
+Per-entry <code>SubScope</code> merging keeps these per-entry tracks, with OKLCH
+as the fixed merge space for <code>ColorValue</code>. Only <code>mergeMode: &quot;unit&quot;</code> or
+a later configurable color space / polar hue direction requires a
+composite <code>ValueType&lt;ColorValue&gt;.interpolate</code>; a layer in a different
+color space must then act as <code>unit</code>.)</em></li>
+</ul>
+</li>
+<li><strong>Retire legacy PPS &amp; <code>defaults.mjs</code> synthetic primal-draft hacks:</strong>
+<ul>
+<li>Remove <code>ProcessedPropertiesSystemRecord</code>, <code>ProcessedPropertiesSystemMap</code>,
+the remaining <code>get*PPSMap</code> factory loops (including <code>TypeToolsGrid</code>’s
+<code>getPPSMapForModel</code>), and all duplicated <code>getDefaults</code> / synthetic-primal
+implementations (<code>type-stage/defaults.mjs</code>, <code>Ramp</code>’s <code>getTypeSpecDefaultsMap</code>
+usage, and <code>TypeToolsGrid</code>’s <code>typeToolsGridGetDefaults</code> /
+<code>_getGridPropertiesDefaultsMap</code>).</li>
+</ul>
+</li>
+<li><strong>Lazy-ready <code>Scope</code> API &amp; always-on structural validation (evaluation stays eager):</strong>
+<ul>
+<li>Remove implicit <code>[Symbol.iterator]</code> / <code>entries()</code> / <code>values()</code> / <code>forEach()</code>
+/ <code>size</code> from the hot <code>Scope</code> interface and expose <code>get(key)</code>, <code>has(key)</code>,
+zero-eval <code>declaredKeys()</code> / <code>peek(key)</code>, opt-in read tracking
+(<code>compositor.setReadTracking(bool)</code> + <code>scope.getReadKeys()</code>, zero cost when
+disabled), and an explicit <code>materializeAll()</code> escape hatch for tests,
+snapshots, and debug tools.</li>
+<li>Move the whole-scope scan consumers onto point lookups, <code>SubScope&lt;T&gt;</code>, or
+<code>declaredKeys()</code>: <code>setTypographicPropertiesToSample</code> (OpenType features +
+axes) and <code>getAxesLocations</code> (<code>actors/properties-util.mjs</code>), <code>getStyleLinks</code>
+(<code>registered-properties-definitions.mjs</code>, 4 callers), the property listings
+in <code>processed-properties.mjs</code>, <code>animation-animanion.mjs</code>, and
+<code>motion-stage.mjs</code>, plus <code>axes-parameters.mjs</code> and
+<code>dev-layouts/example-key-moments.mjs</code>. (<code>actorApplyCssProperties</code> already
+uses point lookups over fixed property descriptions.)</li>
+<li>One <code>resolveKey</code> algorithm (see <code>purpose-slot-routing.md</code> §5.5) backs every
+read, while each scope still <strong>settles its own synthetics eagerly at
+construction</strong> — identical results (Stage 0 parity), so the later switch
+to demand-driven evaluation (Stage 3 step 6) stays internal to <code>Scope</code>.</li>
+<li><strong>Always-on structural validation at construction (zero evaluation):</strong>
+missing required dependencies (key presence, <code>TOMBSTONE</code>/withheld-aware —
+today’s <code>UnresolvableDependenciesError</code> pre-pass) and dependency cycles
+(Kahn over the <em>declared</em> dependency names) fail loudly in every build,
+keeping <code>type-specnion.test.mjs</code>’s required-dependency tests green.</li>
+<li>Retire <code>scope-resolution.mjs</code>’s <code>localDependencies === 0</code> drop rule so
+parent/overlay-only Runions (needed in Stage 3 for Font Harmonization and
+Dark-Mode <code>GRAD</code>) evaluate cleanly instead of being silently dropped.</li>
+<li>Mark declining synthetics explicitly (<code>SyntheticValue&lt;T | typeof NO_VALUE&gt;</code>
+/ <code>{ mayDecline: true }</code>); <code>optional: true</code> implies <code>mayDecline</code> (a dropped
+optional synthetic lets lower layers show through).</li>
+<li>Keep generator-time <code>inputCascade.get()</code> strictly limited to plain
+config/algorithm selectors (never derived Runion outputs — refactor
+<code>availableSizesGen</code> in <code>node-properties-generators.mjs:58</code> off
+<code>inputCascade.get()</code> onto a <code>SyntheticValue</code> dependency).</li>
+<li><strong>Snapshot model (unchanged):</strong> scopes remain immutable snapshots replaced
+on change (as <code>TypeSpecLiveProperties.update</code> does today), with memo caches
+living and dying with the instance; there is no per-key change
+notification — hot per-frame values go through Stage 1’s hot/cold
+partition instead.</li>
+<li>Add an <strong>evaluation-count probe</strong> (vitest on the wikipedia fixture counting
+executed <code>SyntheticValue</code>s; deterministic, no timing) and record its
+baseline for Stage 3 step 6.</li>
+</ul>
+</li>
+<li><strong><code>SyntheticValue</code> evaluation scope (<code>evaluationScope: &quot;defining&quot; | &quot;consuming&quot;</code>):</strong>
+<ul>
+<li>Add an option on the <code>SyntheticValue</code> definition (next to <code>optional</code>):
+<ul>
+<li><code>&quot;defining&quot;</code> (default, today’s behavior): evaluates in the scope that
+yields it; descendants inherit the settled value.</li>
+<li><code>&quot;consuming&quot;</code>: descendants inherit the formula, which evaluates against
+each consuming scope’s own inputs (until a scope overrides the key) —
+e.g. <code>autoOPSZ</code> following a child’s own <code>fontSize</code> instead of
+re-yielding <code>axisLocationsGen</code> in every <code>TypeSpec</code> scope.</li>
+</ul>
+</li>
+<li>Independent of evaluation timing: works with Stage 2’s eager settlement
+(each consuming scope evaluates the inherited formula at construction).</li>
+<li><code>exportPurposes</code> synthetics and compounding rules (<code>em</code>
+<code>relativeFontSize</code>, margin subtraction) stay <code>&quot;defining&quot;</code>. For <code>sealed</code>
+boundary crossings and <code>MotionStage</code> hot-key promotion of inherited
+<code>&quot;consuming&quot;</code> synthetics, see <code>purpose-slot-routing.md</code> §6.5.</li>
+<li>Candidates: <code>autoOPSZ</code>, <code>AxesMath</code> in pure <code>SimplePatch</code>es,
+<code>AutoLinearLeading</code>, Dark-Mode <code>GRAD</code>. Today’s “transport raw inputs,
+re-derive at the consumer” workarounds (<code>CONTAINING_FONT_SIZE</code> in
+<code>fontSizePatchGen</code>, <code>axisMathLocationsGen</code>, consuming-node em/en
+conversion in <code>node-properties-generators.mjs</code>) may migrate one at a
+time, each verified against Stage 0 parity.</li>
+</ul>
+</li>
+<li><strong>Momentary KeyMoment properties (<code>sustained</code> | <code>momentary</code>) (<a href="../../../../docs/planning/compositor/temporal-keymoments-spike/">Temporal KeyMoments Spike</a> §8):</strong>
+<ul>
+<li>Add <code>propertyModes</code> on KeyMoments and <code>defaultPropertyModes</code> on actors
+(keyed by <code>PropertyKey.id</code>, with optional per-entry modes, e.g.
+<code>axesLocations</code> → <code>BLDA</code>); <code>momentary</code> values apply at their KeyMoment only, and
+adjacent KeyMoments read the baseline (<code>sustained</code> values, else the
+cascade → <code>DEMARCATION_FALLBACK</code> → default).</li>
+<li>Requires steps 1–2 (typed keys, 4-step default chain for the baseline);
+<code>getPropertyValue</code> stays verbatim, a thin wrapper combines momentary
+values.</li>
+<li>Default <code>sustained</code> = today’s behavior (no migration, no parity drift);
+pilot: <code>decovar-specimen.json</code>’s <code>Styles</code> Layer with only its 33
+non-zero axis values renders frame-identical to the original 285.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Positive change shipped at Stage 2:</strong> End-to-end compile-time typing across
+<code>CascadingMap</code> and <code>SyntheticValue</code> Runions, single-source-of-truth defaults
+(including non-inheriting properties), a lazy-ready <code>Scope</code> API with no
+accidental full-scope scans, always-on structural dependency validation,
+opt-in consuming-scope <code>SyntheticValue</code>s, explicit <code>NO_VALUE</code> absence
+semantics, momentary KeyMoment properties (no more pinning every property on
+every KeyMoment), and removal of the highest-friction glue layer in the
+codebase.</p>
+<hr>
+<h2><a id="stage-3--author-ordered-overlays-purposeslot-routing--language-patches" class="heading_anchor" href="#stage-3--author-ordered-overlays-purposeslot-routing--language-patches" aria-hidden="true">#</a>Stage 3 — Author-Ordered Overlays, Purpose/Slot Routing &amp; Language Patches</h2>
+<p><em>(Full implementation specification: <a href="../../../../docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose &amp; Slot Routing</a>.)</em></p>
+<p><strong>Goal:</strong> Introduce <strong>scope Patches</strong> (<code>SimplePatch</code> / <code>CompositePatch</code>,
+implemented with the same mechanism as the existing <code>StylePatch</code>es) in a new
+<code>scopePatchesSource</code> registry, add <code>overlays: OverlayStackModel</code>
+(<code>PatchBindingModel</code> with <code>defaultApplyMode</code> + <code>exportRules</code>) and <code>boundary: ScopeBoundaryModel</code> (<code>mode: 'open' | 'sealed'</code>, typed <code>PurposeKey&lt;T&gt;</code> /
+<code>slotPurposes</code>, <code>propagation: 'eigen' | 'inherit'</code>, <code>exportPurposes</code>,
+<code>withholdPurposes</code>, lazy <code>WeakMap</code> <code>purposePorts</code>), and ship the first real
+domain payoffs — starting with multilingual <strong>Language Patches</strong> (<code>de</code> / <code>en</code> /
+<code>ar</code>).</p>
+<p><strong>Commit-sized steps:</strong>
+0. <strong>Schema versioning &amp; forward-porting (before the first breaking change):</strong></p>
+<ul>
+<li>Wrap external serialized payloads — state files, <code>#from-url:</code> /
+<code>#from-hash:</code> URLs (<code>lib/js/utils/state-file.mjs</code>), and future standalone
+Patches / portable Actors — in a versioned envelope <code>{ format, schemaVersion, data }</code>
+using canonical dict-keyed JSON (<code>structStoreKeys: true, structAsDict: true</code>, keeping in-code <code>DEFAULT_STATE</code> presets raw). Treat unversioned
+legacy payloads as <code>v0</code>, run sequential pure JSON → JSON migrators
+<code>v0 → v1 → … → CURRENT</code> <em>before</em> <code>Model.createPrimalStateGen()</code>, and fail
+fast with a clear message when <code>schemaVersion &gt; CURRENT</code>.</li>
+<li>From here on, a <em>breaking</em> change in the Stage 0 schema-snapshot test
+requires a <code>schemaVersion</code> bump + migrator.</li>
+<li>Deserialize the frozen <code>v0</code> fixtures (and per-version successors) with
+strict validation: promote <code>strict?: boolean</code> onto
+<code>SerializationOptions</code> (<code>struct-model.ts</code> checks unknown struct keys) and
+assert no silent <code>ForeignKey.SET_NULL</code> drops on dynamic-struct
+<code>typeKey</code>s so renamed/moved fields or types can never silently vanish.</li>
+<li>First migrator: the <code>CompositeStylePatch</code> order reversal (step 2), a
+manual <code>schemaVersion</code> bump (same shape, new meaning). A parity test
+asserts every composite in the <code>v0</code> fixtures and presets resolves to an
+identical map (incl. <code>null</code> entries) under legacy later-wins on <code>v0</code> and
+the new resolver on <code>v1</code>. The raw in-code presets are rewritten to the
+new order in the same commit, as they bypass the migrators.</li>
+</ul>
+<ol>
+<li><strong>Typed <code>PurposeKey&lt;T&gt;</code>, overlay stack &amp; <code>slotPurposes</code> / <code>propagation: 'eigen' | 'inherit'</code> / <code>exportPurposes</code> / <code>withholdPurposes</code> in <code>lib/js/compositor/</code>:</strong>
+<ul>
+<li>Extend scope construction with typed <code>ValueType&lt;T&gt;</code> / interned
+<code>PurposeKey&lt;T&gt;</code> keys inside one unified <code>CascadingMap</code> (no string-separator
+parsing) and author-ordered <code>PatchBinding</code> overlay layers (supporting both
+<code>defaultApplyMode: 'direct'</code> and <code>'ignore'</code> opt-in cherry-picking),
+injecting overlays <strong>only where attached</strong> so normal ancestor inheritance
+carries them downward without clobbering intermediate <code>TypeSpec</code> overrides.</li>
+<li>Implement <code>boundary.mode: 'open' | 'sealed'</code> (Wall B strictly between
+<code>S</code>’s own layers/overlays and <code>parent</code>, with Wall A per-property
+<code>inputMode</code> between <code>ownLayer</code> and <code>overlays</code>) + universal local-first
+resolution + first-hit <code>slotPurposes</code> lookup across <code>[S.overlays, parentOutbound]</code> + <code>DEMARCATION_INHERITANCE</code> compilation for
+<code>propagation: 'eigen' | 'inherit'</code>, <code>exportPurposes</code>, and
+<code>withholdPurposes</code> (<code>TOMBSTONE</code>), plus <code>scopePatchesSource</code>-keyed two-level
+<code>WeakMap</code>-cached auto-port discovery (<code>portLayer</code>) for nested <code>'sealed'</code>
+subtrees.</li>
+<li>Implement the lazy <code>scope.explain(propKey)</code> provenance API (winner,
+purpose-chain trace, and shadowed layers — zero allocation on normal
+<code>get()</code>).</li>
+<li>Verify <strong>zero-config parity</strong>: empty <code>overlays</code> + default <code>boundary</code> passes
+the full Stage 0 parity suite unchanged.</li>
+</ul>
+</li>
+<li><strong>Scope Patches (<code>SimplePatch</code> / <code>CompositePatch</code>), <code>OverlayStackModel</code>, <code>PatchBindingModel</code>, &amp; <code>ScopeBoundaryModel</code> Metamodel structs:</strong>
+<ul>
+<li>Add <code>ScopePatchesMapModel</code> (<code>scopePatchesSource</code>) /
+<code>availableScopePatchTypes</code> via <code>createDynamicModel</code> with sparse (<code>OrEmpty</code>)
+Domain Patches, following the <code>StylePatchesMapModel</code> /
+<code>AvailableStylePatchTypesModel</code> pattern — starting by extracting
+<code>TypographyPatch</code> from <code>TypeSpecModel</code>’s flat property mixins (excluding
+<code>children</code>, <code>noStyler</code>, <code>excludeFromFallback</code>) so <code>TypeSpecModel</code> and
+overlay <code>TypographyPatch</code>es share one property surface,
+<code>CoherenceFunction</code>s, and editors (preserving existing <code>TypeSpecModel</code>
+serialized paths during Stage 3). StylePatches keep their registry and
+inline field set.</li>
+<li>Reuse the single <code>PatchBindingModel</code> (<code>OverlaySourceModel</code> = <code>PatchRef | InlinePatch</code>, <code>defaultApplyMode: 'direct' | 'ignore'</code>, plus <code>exportRules</code>
+with per-property <code>PatchApplyModeModel</code> =
+<code>'direct' | 'export-only' | 'both'</code> and <code>asPurposes</code>) identically for
+both scope <code>overlays</code> (<code>OverlayStackModel</code>) and <code>CompositePatch</code> items
+(following <code>CompositeStylePatchModel</code>’s cycle-safe composition), and
+reverse legacy <code>CompositeStylePatch</code>’s base → override order via a schema
+migration (step 0 versioned envelope) so StylePatches and scope Patches
+share one precedence order. Missing composite members emit a diagnostic
+instead of silently resolving to <code>[]</code>.</li>
+<li>Add <code>ScopeBoundaryModel</code> (<code>mode</code>, <code>propertyRules</code>, <code>purposePorts</code>,
+<code>withholdPurposes</code>) separate from <code>overlays: OverlayStackModel</code> (via
+shared <code>scopeCompositorMixin</code>) with non-destructive toggling,
+deduplicating <code>CoherenceFunction</code>s, strict key validation, and strictly
+declarative routing (no serialized JS closures).</li>
+<li>Ship the Metamodel-driven editing UI for <code>overlays</code> and <code>boundary</code>
+together with the models, on every scope model that gains
+<code>scopeCompositorMixin</code>, grouped by settings tier
+(<code>purpose-slot-routing.md</code> §4).</li>
+</ul>
+</li>
+<li><strong>Language Patch attachment (<code>LanguageTagModel</code> + <code>PatchRef</code>) &amp; Provenance Inspector UI:</strong>
+<ul>
+<li>Attach Language Patches explicitly via <code>PatchRef</code> on document root / block
+<code>TypeSpec</code>s (inline spans keep using StylePatch links), keeping
+<code>LanguageTagModel</code> as the
+styler-owned source of truth for HTML <code>lang</code> (no content-side <code>lang</code>
+auto-selector), working seamlessly alongside existing relative
+<code>nodeSpecToTypeSpec</code> structural links in the single <code>TypeSpec</code> tree.
+<ul>
+<li>Preserve <code>PatchedScopeProperties</code> (<code>createPatched</code> +
+<code>CONTAINING_FONT_SIZE</code>) for inline StylePatches and the <code>typeSpecnion</code>
+→ <code>DocumentNodesMeta</code> two-channel cascade boundary where <code>TypeSpec</code>
+overlays meet per-node geometry (<code>available-width</code>, <code>host-reference</code>).</li>
+<li>Extend <code>requireHyphenationPatternsCoherenceFn</code>
+(<code>hyphenation-pattern-languages.mjs</code>) to walk <code>scopePatchesSource</code> / attached
+<code>PatchBinding</code>s (in addition to <code>stylePatchesSource</code>, already covered by
+<code>walkStylePatchLanguages</code>) so Language Patches trigger hyphenation pattern
+<code>ResourceRequirement</code>s before Property Derivation runs.</li>
+</ul>
+</li>
+<li>Ship the <strong>Provenance Inspector UI</strong> backed by <code>scope.explain(propKey)</code>
+(showing which labeled <code>CascadingMap</code> layer / Patch / ancestor supplied
+each resolved property and which lower layers were shadowed) as a required
+deliverable of Stage 3 — not an afterthought.</li>
+</ul>
+</li>
+<li><strong>Pilot 1 — Multilingual Language Patches (<code>de</code> over <code>Latn</code>, <code>ar</code> over <code>Arab</code>):</strong>
+<ul>
+<li>Author <code>Latn</code>, <code>de</code> (<code>CompositePatch [de-deltas, Latn]</code>), <code>en</code>, and
+<code>Arab</code>/<code>ar</code> (<code>CompositePatch [ar-deltas, Arab]</code>) patches using
+<code>SimplePatch</code> / <code>CompositePatch</code> + <code>overlays</code> / <code>ScopeBoundaryModel</code>
+(direct inheritance for <code>languageTag</code>, <code>direction</code>, <code>horizontalLayout</code>,
+<code>leading</code>, <code>markStyleLinks</code>; purpose exports strictly for <code>font</code> roles
+<code>&quot;body&quot;</code> / <code>&quot;heading&quot;</code>).</li>
+<li>Add a <strong>Font Harmonization Runion</strong> consuming <code>font:&quot;body&quot;</code> +
+<code>exportPurposes</code> <code>metrics:&quot;host-reference&quot;</code> for side-by-side multilingual
+blocks/spans.</li>
+</ul>
+</li>
+<li><strong>Pilot 2 — Non-language overlay proof (Dark-Mode <code>GRAD</code> Theme or Typeface Patch):</strong>
+<ul>
+<li>Validate author-controlled layer reordering (dragging Theme / Typeface /
+Language Patch / Proofing Patch order in the overlay stack) and confirm no
+language-specific special cases leaked into the engine.</li>
+</ul>
+</li>
+<li><strong>Switch <code>Scope</code> to deep demand-driven <code>SyntheticValue</code> evaluation:</strong>
+<ul>
+<li>Replace Stage 2’s eager per-scope settlement with demand-driven, memoized
+evaluation behind the same <code>resolveKey</code> (per-scope <code>_synthCache</code>): only
+the winning <code>SyntheticValue</code> and its transitive dependencies execute, in
+the scope that owns the evaluation (<code>&quot;defining&quot;</code> or <code>&quot;consuming&quot;</code>).
+Results stay identical; only <em>when</em> entries evaluate changes.</li>
+<li>Rewrite <code>getInheritableProperties()</code> from copying <code>new Map(ownProperties)</code>
+into a <strong>lazy, memoized outbound projection facade</strong> over
+<code>[tombstones, outboundControls, ownLayer]</code> (zero copy, zero iteration,
+preserving object identity for <code>StateComparison</code>) so a <code>SyntheticValue</code>
+three scopes up stays unevaluated until a descendant reads it.</li>
+<li>Keep Stage 2’s always-on structural validation; add a runtime throw on
+<code>get()</code> for required dependencies that decline at runtime (<code>mayDecline</code> /
+<code>optional</code>) and an in-progress set for cycles through inherited
+<code>&quot;consuming&quot;</code> synthetics.</li>
+<li><strong>Why:</strong> forward-looking, not driven by today’s consumers (the TypeStage
+styler reads nearly every key anyway): Patch/overlay Runions (Font
+Harmonization, Dark-Mode <code>GRAD</code>, Proofing Lenses) and inherited
+<code>&quot;consuming&quot;</code> formulas pay only where read, plugin/portable actors don’t
+pay for unread ports, and the Provenance Inspector gains a truthful
+<code>unevaluated</code> status.</li>
+<li>Scheduled after Pilots 1–2 so the switch is verified against real
+overlay-heavy documents: Stage 0 parity, Pilot tests, and the
+evaluation-count probe compared against its Stage 2 baseline.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Positive change shipped at Stage 3:</strong> Language Patches without duplicated <code>TypeSpec</code> subtrees, scope
+Patches sharing one mechanism and one precedence order with StylePatches,
+multilingual side-by-side documents with optical harmonization, inspectable
+property provenance, author-controlled overlays for themes, typeface
+comparisons, and proofing lenses, and demand-driven evaluation (unread or
+shadowed Runions never execute).</p>
+<hr>
+<h2><a id="stage-4--slim-layer--shell--ownproperties-plugin-actors--portable-actors" class="heading_anchor" href="#stage-4--slim-layer--shell--ownproperties-plugin-actors--portable-actors" aria-hidden="true">#</a>Stage 4 — Slim <code>Layer</code>, <code>Shell + ownProperties</code> Plugin Actors &amp; Portable Actors</h2>
+<p><strong>Goal:</strong> Eliminate <code>LayerActorModel</code> bloat, enable plugin-extensible actors
+and Domain Patches, and prove reusable, shareable <code>Actor</code>s (both leaf actors
+and container <code>Layer</code> actors) with <code>boundary.mode: 'sealed'</code> + slot/port
+boundaries across host configurations.</p>
+<p><strong>Commit-sized steps:</strong></p>
+<ol>
+<li><strong>Actor boundary encapsulation (<code>boundary.mode: 'sealed'</code> + slots &amp; auto-ports):</strong>
+<ul>
+<li>Small vertical slice: 1 composite actor / <code>Layer</code> with ~5 core purpose slots
+(<code>time:&quot;playback-time&quot;</code>, <code>font:&quot;body&quot;</code>, <code>length:&quot;body&quot;</code> for <code>fontSize</code>,
+<code>color:&quot;foreground&quot;</code>, <code>color:&quot;background&quot;</code>)
+and nested child slots surfaced via <code>WeakMap</code> auto-ports + explicit
+<code>purposePorts</code> overrides/blocks.</li>
+<li>Metamodel-driven <strong>Slot / Routing Inspector UI</strong> for viewing active
+bindings and rebinding any slot or port per instance, extending the
+existing <code>overlays</code> / <code>boundary</code> editors with effective, auto-discovered
+ports.</li>
+</ul>
+</li>
+<li><strong>Slim <code>Layer</code> &amp; <code>Shell + ownProperties</code> plugin-actor architecture:</strong>
+<ul>
+<li>Refactor <code>LayerActorModel</code> off the monolithic <code>TypeSettingKeyMomentModel</code>
+superset onto <code>Shell + LayerContainerPatch (ownProperties) + overlays</code>
+(reusing the exact same Domain Patch <code>SimplePatch</code> structs for
+<code>ownProperties</code> and <code>overlays</code>, either statically or per <code>KeyMoment</code>, with
+UI suggestions derived from child actors’ Patches/slots).</li>
+<li>Provide a generic <code>Shell + ownProperties</code> actor factory so new core and
+plugin actors wrap a single fixed <code>SimplePatch</code> + renderer without
+boilerplate, backed by a sequential schema migration (Stage 3 step 0, <code>vN → vN+1</code>
+rewriting legacy flat <code>LayerActorModel</code> / actor <code>KeyMoment</code> fields into
+<code>ownProperties</code> + <code>overlays</code>, verified against frozen <code>v0</code> fixtures).</li>
+<li>Move <code>font</code> inheritance from Metamodel <code>InternalizedDependency('parentFont')</code>
+to Compositor <code>slot([&quot;body&quot;])</code> on <code>font</code> and replace <code>_AbstractDynamicStructModel</code>’s
+hardcoded dependency lists (<code>actors-base.mjs</code>, <code>main-model.mjs</code>) with a
+uniform host-registry dependency so plugin actors and plugin Patches never
+require global root edits.</li>
+</ul>
+</li>
+<li><strong>Portable <code>Actor</code> serialization (leaf actors &amp; composite <code>Layer</code>s):</strong>
+<ul>
+<li>Load/save standalone <code>Actor</code>s (including container <code>Layer</code> subtrees, since
+<code>LayerActorModel</code> is itself an <code>Actor</code>) using the Stage 3 step 0 versioned
+envelope (<code>format: &quot;typeroof-actor&quot;</code>, <code>schemaVersion</code>, <code>ownProperties</code> +
+<code>overlays</code> + <code>boundary</code> + <code>keyMoments</code> + child actors) so older shared
+actors forward-port cleanly into newer hosts and adapt across at least two
+host contexts / distributions.</li>
+<li>Missing plugins never lose data: unknown property ids are kept and
+ignored with a diagnostic (<code>purpose-slot-routing.md</code> §4), and a dynamic
+struct whose plugin type is unregistered keeps its raw serialized data as
+a placeholder instead of <code>ForeignKey.SET_NULL</code>, so load → save
+round-trips it unchanged.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Positive change shipped at Stage 4:</strong> Shareable actor libraries and
+plugin-extensible actors/layers that adapt cleanly to host typography,
+palettes, and timelines without <code>Layer</code> bloat or global root edits.</p>
+<hr>
+<h2><a id="stage-5--cross-stage-host-embedding--super-proof-composition-output-surfaces--scope-compositor" class="heading_anchor" href="#stage-5--cross-stage-host-embedding--super-proof-composition-output-surfaces--scope-compositor" aria-hidden="true">#</a>Stage 5 — Cross-Stage Host Embedding &amp; Super-Proof Composition <em>(Output Surfaces + Scope Compositor)</em></h2>
+<p><strong>Goal:</strong> Combine previously separate layouts (<code>TypeStage</code>, <code>MotionStage</code>,
+<code>TypeToolsGrid</code>, <code>Ramp</code>) inside one document or Super-Proof — explicitly
+acknowledged as a <strong>host/renderer/scheduling</strong> effort built on top of
+the finished Stage 3–4 Compositor boundary (not pure Scope Compositor work).</p>
+<p><strong>Commit-sized steps:</strong></p>
+<ol>
+<li><strong>Split derivation from the widget tree &amp; add a hot frame lane:</strong>
+<ul>
+<li><em>Why:</em> each frame today is <code>changeState(t)</code> (<code>animation-t-generator.mjs</code>)
+→ <code>StateComparison</code> → full <code>_ui.update()</code>. That is acceptable inside
+<code>MotionStage</code>, but an actor embedded in a <code>TypeStage</code> document (step 3)
+must not push every frame through a tree that also hosts
+<code>DocumentNodesMeta</code> and <code>CompositionController</code>.</li>
+<li><strong>Two-phase cold pass:</strong> <code>ShellController</code> updates the derivation hosts
+(<code>TypeSpecMeta</code>, <code>StylePatchSourcesMeta</code>, <code>DocumentNodesMeta</code>,
+<code>CompositionController</code>, the Stage 1 scope bridge) as an explicit ordered
+list before the UI tree; widgets and renderers then read settled
+<code>@</code>-protocols. Inputs such as <code>EnvironmentProvider</code> stay as they are. The
+pass resets protocol logs once, deleting the layouts’ manual
+<code>resetUpdatedLog()</code> calls.</li>
+<li><strong>Order is declared, not just positional:</strong> each host states
+<code>dependsOn: [ids]</code> (e.g. the viewer bridge on <code>documentNodesMetaId</code>); the
+list runner checks locally that every dependency already ran in this
+pass and throws otherwise, so a reorder cannot silently reintroduce the
+one-cycle lag (today guarded only by the <code>ORDERING</code> comment in
+<code>type-stage/index.typeroof.jsx</code>). A topological sort can be added on top
+if the list grows complex.</li>
+<li><strong>Hot lane:</strong> a frame clock outside the Metamodel drives <code>t</code>. Hot
+consumers read the current scope snapshot’s hot values
+(<a href="../../../../docs/planning/compositor/temporal-keymoments-spike/">Temporal KeyMoments Spike</a> §3):
+no <code>changeState</code>, no <code>StateComparison</code>, no widget walk. Cold edits swap
+the snapshot.</li>
+<li><strong>Composition:</strong> hot frames never wait for <code>CompositionController</code>; they
+render the last published composition (hold, like discrete properties).
+Edge case: hot keys that are composition inputs (e.g. an animated <code>wght</code>
+changing line widths) take an unoptimized route — such frames run the
+cold pass including composition; optimizing it is out of scope.</li>
+<li><strong>Open:</strong> when <code>t</code> is committed to state (per frame as today, or on
+pause/seek/save, with time controls subscribing to the clock).</li>
+<li><strong>Verification (counters, no timing):</strong> N frames played with an embedded
+actor cause 0 <code>StateComparison</code>s, 0 <code>DocumentNodesMeta</code> walks and 0
+compositions; Stage 0 parity unchanged.</li>
+</ul>
+</li>
+<li><strong>Expose <code>TypeToolsGrid</code> and <code>Ramp</code> as slot-bound Actors:</strong>
+<ul>
+<li>Bind <code>font</code>, <code>colors</code>, <code>sampleText</code>, and <code>lang</code> via <code>slot</code>s, deleting the
+<code>_styleBackgroundElsewhereFN</code> hack and unlocking <strong>Super-Proof</strong> specimen
+combinations and 3rd-axis animated grids inside <code>MotionStage</code>.</li>
+</ul>
+</li>
+<li><strong>Embed animated actors inside <code>TypeStage</code> documents:</strong>
+<ul>
+<li>Host an animated actor inside a ProseMirror / <code>TypeStage</code> block (slots
+inherit document typography/palette; hot <code>t</code> frames run on the hot lane
+(step 1) without re-running cold text composition or ProseMirror layout).</li>
+</ul>
+</li>
+<li><strong>Embed <code>TypeStage</code> composed text inside <code>MotionStage</code> scenes:</strong>
+<ul>
+<li>Host HarfBuzz-composed <code>TypeStage</code> blocks inside <code>MotionStage</code> (continuous
+properties lerp; discrete properties hold-and-step; the hot lane (step 1)
+renders the last published HarfBuzz composition during frame playback).</li>
+</ul>
+</li>
+</ol>
+<p><strong>Positive change shipped at Stage 5:</strong> True cross-stage composition — live
+animated specimens inside editorial documents, Super-Proof dashboards, and
+composed typography inside motion scenes.</p>
+<hr>
+<h2><a id="risks--open-questions" class="heading_anchor" href="#risks--open-questions" aria-hidden="true">#</a>Risks &amp; Open Questions</h2>
+<ul>
+<li><strong>Commit J is unverified</strong> (Stage 0 step 2): reproduce the
+<code>language/*: null</code> leak before fixing it.</li>
+<li><strong>Accepted:</strong> JSON already in the new <code>CompositeStylePatch</code> order but
+without an envelope (e.g. a copied preset) loads as <code>v0</code> and is reversed
+again (Stage 3 step 0). Every new save writes an envelope.</li>
+<li><strong>Open:</strong> when <code>t</code> is committed to state (Stage 5 step 1).</li>
+<li><strong>Accepted:</strong> hot keys that are composition inputs take the unoptimized
+cold route (Stage 5 step 1).</li>
+<li><strong>Not yet planned:</strong> animated routing (<code>purpose-slot-routing.md</code> §7.1).</li>
+</ul>
+<hr>
+<h2><a id="summary-table" class="heading_anchor" href="#summary-table" aria-hidden="true">#</a>Summary Table</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Stage</th>
+<th style="text-align:left">Primary Deliverable</th>
+<th style="text-align:left">Key Deletions / Fixes</th>
+<th style="text-align:left">Risk Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>0. Safety Net &amp; Hygiene</strong></td>
+<td style="text-align:left">Golden parity suite in four commits (jsdom harness on protocol registries + key mapping; <code>MotionStage</code>/<code>Videoproof</code>; <code>TypeStage</code>/<code>Ramp</code>; <code>TypeToolsGrid</code>), <code>DEMARCATION_FALLBACK</code>, Runion contract tests, schema-snapshot drift CI + frozen <code>v0</code> fixtures</td>
+<td style="text-align:left">PPS bugs H &amp; I, StylePatch <code>language/*: null</code> leak (J), styler <code>getDefault</code> hacks</td>
+<td style="text-align:left">Baseline + schema drift alarm established</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>1. Unify Engine &amp; Port <code>Animanion</code></strong></td>
+<td style="text-align:left">Strict-TS <code>lib/js/compositor/</code>, temporal hot/cold eval <em>(spike first)</em>, <code>Videoproof</code> + <code>MotionStage</code> + aux callers ported, per-cell Grid scope eval</td>
+<td style="text-align:left"><code>LocalScopeAnimanion</code>, <code>HierarchicalScopeAnimanion</code>, <code>DependentValue</code>, manual <code>dependencyDepth</code>, <code>_applyDimensions</code> <code>autoOPSZ</code> hack</td>
+<td style="text-align:left">100% Stage 0 parity (all layouts)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>2. Retire PPS &amp; Fix Defaults</strong></td>
+<td style="text-align:left">Typed <code>PropertyKey&lt;T&gt;</code>, <code>SubScope&lt;T&gt;</code>, typed <code>SyntheticValue</code> + <code>NO_VALUE</code>, 4-step default lookup, lazy-ready <code>Scope</code> API (<code>declaredKeys()</code> / <code>peek()</code> / <code>materializeAll()</code>) with eager settlement + always-on structural validation, <code>evaluationScope: &quot;defining&quot; | &quot;consuming&quot;</code>, momentary KeyMoment properties (<code>propertyModes</code>)</td>
+<td style="text-align:left">~9 <code>get*PPSMap</code> factories (incl. <code>TypeToolsGrid</code>), <code>ProcessedPropertiesSystemRecord</code>, duplicated <code>getDefaults</code> &amp; primal-draft hacks, <code>return null</code> drop-semantics, implicit whole-scope iteration</td>
+<td style="text-align:left">100% Stage 0 parity + <code>tsc --strict</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>3. Overlays, Language Patches &amp; Provenance</strong></td>
+<td style="text-align:left">Schema versioning (envelope, <code>v0 → CURRENT</code> migrators, strict fixture loading), typed <code>PurposeKey&lt;T&gt;</code>, <code>overlays: OverlayStackModel</code> (<code>PatchBindingModel</code> w/ <code>defaultApplyMode</code> + <code>exportRules</code>), <code>boundary: ScopeBoundaryModel</code> (<code>mode</code>, <code>slotPurposes</code>, <code>propagation: 'eigen' | 'inherit'</code>, <code>exportPurposes</code>, <code>withholdPurposes</code>, lazy <code>WeakMap</code> auto-ports), scope Patches <code>SimplePatch</code>/<code>CompositePatch</code> (<code>scopePatchesSource</code>), <code>de</code>/<code>en</code>/<code>ar</code> Language Patches, <strong>Provenance Inspector UI</strong> (<code>scope.explain()</code>), demand-driven <code>Scope</code> evaluation</td>
+<td style="text-align:left">Eager per-scope settlement, copying <code>getInheritableProperties()</code></td>
+<td style="text-align:left">Zero-config = 100% Stage 0 parity + multilingual, provenance &amp; overlay tests + evaluation-count probe vs. Stage 2 baseline</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>4. Slim <code>Layer</code>, Plugin Actors &amp; Portable Actors</strong></td>
+<td style="text-align:left"><code>Shell + ownProperties</code> plugin actors, slim <code>Layer</code> (<code>LayerContainerPatch + overlays</code>), <code>'sealed'</code> portable <code>Actor</code>s (incl. <code>Layer</code>s) &amp; Slot Inspector UI</td>
+<td style="text-align:left"><code>TypeSettingKeyMomentModel</code> superset bloat on <code>Layer</code>, Metamodel <code>parentFont</code> wiring, hardcoded <code>_AbstractDynamicStructModel</code> root deps</td>
+<td style="text-align:left">Same serialized actor works in 2+ host contexts; plugin actor needs zero <code>Layer</code>/root edits</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>5. Cross-Stage Embedding &amp; Super-Proof</strong></td>
+<td style="text-align:left">Derivation hosts split from the widget tree (two-phase cold pass, <code>dependsOn</code> checks) + hot frame lane, <code>TypeToolsGrid</code> / <code>Ramp</code> as Actors, <code>TypeStage</code> ↔ <code>MotionStage</code> host-renderer/scheduler embedding</td>
+<td style="text-align:left"><code>_styleBackgroundElsewhereFN</code> hack, manual <code>resetUpdatedLog()</code> calls, comment-guarded widget ordering, per-frame <code>changeState(t)</code></td>
+<td style="text-align:left">60fps hot actor in <code>TypeStage</code> without cold relayout (0 diffs / 0 compositions per hot frame); Super-Proof composition</td>
+</tr>
+</tbody>
+</table>
+<h2><a id="related-documents" class="heading_anchor" href="#related-documents" aria-hidden="true">#</a>Related Documents</h2>
+<ul>
+<li><a href="../../../../docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a> — Target conceptual design for overlays, Language Patches, and shared actors.</li>
+<li><a href="../../../../docs/planning/compositor/temporal-keymoments-spike/">Compositor: Temporal KeyMoments Spike</a> — Stage 1 Step 3 specification for <code>getPropertyValue</code>, cold/hot classification, and <code>LAST_T</code>.</li>
+<li><a href="../../../../docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose &amp; Slot Routing</a> — Stage 3 implementation specification for typed <code>PurposeKey&lt;T&gt;</code>, scope Patches, <code>OverlayStackModel</code> / <code>PatchBindingModel</code>, <code>ScopeBoundaryModel</code> (<code>mode</code>, <code>purposePorts</code>, <code>propertyRules</code>, <code>withholdPurposes</code>), runtime resolution architecture, <code>DEMARCATION_INHERITANCE</code>, and <code>scope.explain()</code>.</li>
+<li><a href="../../../../docs/archive/planning/compositor/roadmap-2/">Compositor: Roadmap 2</a> &amp; <a href="../../../../docs/archive/planning/compositor/roadmap/">Compositor: Roadmap</a> — Earlier Compositor roadmaps and Stage 6 deferred horizon items.</li>
+<li><a href="../../../../docs/planning/overview/maturity-map/">Subsystem Maturity Map</a> — Overall subsystem maturity across TypeRoof.</li>
+<li><a href="../../../../docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/">PPS: Second Analysis</a> — PPS fixes H, I, and G.</li>
+<li><a href="../../../../docs/planning/compositor/DEMARCATION_FALLBACK/">DEMARCATION_FALLBACK</a> — Producer-side fallback specification.</li>
+<li><a href="../../../../docs/planning/runions/conceptual-model/">Runions: Conceptual Model</a> — Runion contracts and contract testing.</li>
+</ul>
+<hr /><small class="agent-created-note">This file was created with an agent.</small></article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>

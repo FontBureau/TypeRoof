@@ -1,6 +1,41 @@
 @import url("./main.css");
 
+code {
+    font-family: SudoUIVariable, monospace;
+    background-color: #efefef;
+
+    --font-wght: inherit;
+}
+
+em code,
+code em {
+    --font-ital: 1;
+
+    font-synthesis: none;
+}
+
+pre code {
+    font-family: SudoVariable, monospace;
+    background-color: #efefef;
+}
+
+/* override prism-tomorrow */
+.typeroof-docs {
+    code[class*="language-"],
+    pre[class*="language-"] {
+        font-family:
+            SudoVariable, Consolas, Monaco, "Andale Mono", "Ubuntu Mono",
+            monospace;
+    }
+}
+
 *,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
 button {
     --font-size: calc(var(--font-size-em, 1) * var(--doc-font-size-pt, 12));
 
@@ -8,11 +43,44 @@ button {
 
     --font-wdth: 100;
     --font-wght: 400;
+    --font-ital: 0;
 
     font-variation-settings:
         "opsz" var(--font-size),
         "wght" var(--font-wght),
-        "wdth" var(--font-wdth);
+        "wdth" var(--font-wdth),
+        "ital" var(--font-ital);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-weight: normal;
+
+    --font-wght: 750;
+}
+
+h1 {
+    --font-size-em: 2;
+}
+
+h2 {
+    --font-size-em: 1.5;
+}
+
+h3 {
+    --font-size-em: 1.17;
+}
+
+h5 {
+    --font-size-em: 0.83;
+}
+
+h6 {
+    --font-size-em: 0.75;
 }
 
 :root {
@@ -28,6 +96,11 @@ body {
 pre {
     max-width: 100%;
     overflow: auto;
+}
+
+strong,
+strong * {
+    --font-wght: 700;
 }
 
 .typeroof-docs {

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Archive - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li class="active"><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="archive" class="heading_anchor" href="#archive" aria-hidden="true">#</a>Archive</h1>
+<p>Historical, completed, and superseded documentation — kept for reference and architectural context.
+For active design work and roadmaps, see <a href="../../docs/development/planning/">Planning</a>.</p>
+<h2><a id="planning" class="heading_anchor" href="#planning" aria-hidden="true">#</a>planning/</h2>
+<ul>
+<li><a href="/docs/archive/planning/architecture-analysis-agent-friendliness/">Architecture Analysis: Agent-Friendliness</a></li>
+<li><a href="/docs/archive/planning/large-file-investigation-260723/">Large File Investigation — Split Candidates</a></li>
+</ul>
+<h3><a id="columns" class="heading_anchor" href="#columns" aria-hidden="true">#</a>columns/</h3>
+<ul>
+<li><a href="/docs/archive/planning/columns/REPORT/">Columns Runion — Analysis &amp; Design Report</a></li>
+</ul>
+<h3><a id="compositor" class="heading_anchor" href="#compositor" aria-hidden="true">#</a>compositor/</h3>
+<ul>
+<li><a href="/docs/archive/planning/compositor/roadmap/">Compositor - Concepts and Roadmap</a></li>
+<li><a href="/docs/archive/planning/compositor/roadmap-2/">Compositor — Staged Execution Roadmap (2026-11)</a></li>
+</ul>
+<h3><a id="inline-node-refinements" class="heading_anchor" href="#inline-node-refinements" aria-hidden="true">#</a>inline-node-refinements/</h3>
+<ul>
+<li><a href="/docs/archive/planning/inline-node-refinements/2026-10-13-phase4-viewer-channel-HANDOVER/">Handover: Phase 4 — inlineNodesStyleLinks viewer channel (sub-RPI seed)</a></li>
+<li><a href="/docs/archive/planning/inline-node-refinements/2026-10-13-phase6-composition-basis-HANDOVER/">Handover: Phase 6 — composition basis threading for nested leaves (sub-RPI seed)</a></li>
+</ul>
+<h3><a id="metamodel" class="heading_anchor" href="#metamodel" aria-hidden="true">#</a>metamodel/</h3>
+<ul>
+<li><a href="/docs/archive/planning/metamodel/assessment-2026-07/">Assessment of the Metamodel Module — 2026-07</a></li>
+<li><a href="/docs/archive/planning/metamodel/assessment-post-typing/">Assessment of the Metamodel Module — Post Strict Typing</a></li>
+<li><a href="/docs/archive/planning/metamodel/assessment-pre-typing/">Assessment of the Metamodel Module — Pre Strict Typing</a></li>
+</ul>
+<h3><a id="performance" class="heading_anchor" href="#performance" aria-hidden="true">#</a>performance/</h3>
+<ul>
+<li><a href="/docs/archive/planning/performance/performance-investigation-viewer-update-propagation-260820/">Performance: Viewer Update Propagation</a></li>
+</ul>
+<h3><a id="type-spec-resolution" class="heading_anchor" href="#type-spec-resolution" aria-hidden="true">#</a>type-spec-resolution/</h3>
+<ul>
+<li><a href="/docs/archive/planning/type-spec-resolution/2026-08-24-null-typespec-analysis_Kimi-K3/">NULL-TypeSpec — Independent Analysis (Kimi-K3)</a></li>
+<li><a href="/docs/archive/planning/type-spec-resolution/2026-08-24-null-typespec-analysis_Fable-5/">NULL-TypeSpec / Silent Nodes — Design Analysis</a></li>
+<li><a href="/docs/archive/planning/type-spec-resolution/2026-08-24-implementation-plan_Fable-5/">Shim Flags &amp; Relative TypeSpec Linking — Implementation Plan</a></li>
+<li><a href="/docs/archive/planning/type-spec-resolution/2026-08-26-silent-typespecs-user-doc-source_Fable-5/">Silent TypeSpecs and TypeSpec Flags (user-doc source)</a></li>
+</ul>
+<h3><a id="videoproof-contextual" class="heading_anchor" href="#videoproof-contextual" aria-hidden="true">#</a>videoproof-contextual/</h3>
+<ul>
+<li><a href="/docs/archive/planning/videoproof-contextual/post-mortem-agent-vs-human-2026-07/">Videoproof Contextual Post-Mortem (Agent vs Human, 2026-07)</a></li>
+<li><a href="/docs/archive/planning/videoproof-contextual/rewrite-plan/">Videoproof Contextual Rewrite Plan</a></li>
+<li><a href="/docs/archive/planning/videoproof-contextual/ui-usability-plan-2026-03-16/">Videoproof Contextual UI Usability Plan (2026-03-16)</a></li>
+</ul>
+<h3><a id="widgets" class="heading_anchor" href="#widgets" aria-hidden="true">#</a>widgets/</h3>
+<ul>
+<li><a href="/docs/archive/planning/widgets/design-analysis-self-describing-widget-setup/">Design Analysis: Self-Describing Widget Setup (RFC 1/3)</a></li>
+<li><a href="/docs/archive/planning/widgets/design-analysis-widget-setup-evaluation/">Design Analysis: Widget Setup Evaluation (RFC 2/3)</a></li>
+</ul>
+<h2><a id="agentic-artefactsthoughts" class="heading_anchor" href="#agentic-artefactsthoughts" aria-hidden="true">#</a>agentic-artefacts/thoughts/</h2>
+<ul>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/2026-10-06-1206-cycle-3-knuth-plass-plus-plus/">1206-cycle-3-knuth-plass-plus-plus</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/2026-10-06-0906-cycle-2-knuth-plass-plus-plus/">Cycle 2: Knuth–Plass++ research/design prerequisites</a></li>
+</ul>
+<h3><a id="notes" class="heading_anchor" href="#notes" aria-hidden="true">#</a>notes/</h3>
+<ul>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/notes/2026-09-07-2251-hostcontext-and-synthetics-decisions/">2251-hostcontext-and-synthetics-decisions</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/notes/2026-09-07-cascadingmap-reuse-phase6/">cascadingmap-reuse-phase6</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/notes/2026-09-07-editor-not-on-nodeProperties-channel/">editor-not-on-nodeProperties-channel</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/notes/2026-10-06-phase-6-session-failure-log/">phase-6-session-failure-log</a></li>
+</ul>
+<h3><a id="plan" class="heading_anchor" href="#plan" aria-hidden="true">#</a>plan/</h3>
+<ul>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-03-0933-composition-controller-milestone1/">0933-composition-controller-milestone1</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-07-29-1212-reproducing-atom-nodes/">1212-reproducing-atom-nodes</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-04-1222-per-run-style-spans/">1222-per-run-style-spans</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-07-1223-prosemirror-composition-decorations/">1223-prosemirror-composition-decorations</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-08-12-1241-keymoments-ownership/">1241-keymoments-ownership</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-11-1355-structure-marks-nested-combinables/">1355-structure-marks-nested-combinables</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-07-30-1422-style-link-inheritance/">1422-style-link-inheritance</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-08-20-1500-harfbuzzjs-v1-opentypejs-replacement/">1500-harfbuzzjs-v1-opentypejs-replacement</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-05-1554-cycle-1-performance-demand-measure-tracking/">1554-cycle-1-performance-demand-measure-tracking</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-03-1616-sprint-a-measurement-truth/">1616-sprint-a-measurement-truth</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-04-1717-justification-potentials-greedy-fit/">1717-justification-potentials-greedy-fit</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-08-03-1752-ingest-next-emission-rules/">1752-ingest-next-emission-rules</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-03-1943-sprint-b-harness-and-baseline/">1943-sprint-b-harness-and-baseline</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-03-2050-milestone-2-greedy-ragged/">2050-milestone-2-greedy-ragged</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-07-26-2130-prosemirror-semantic-marks/">2130-prosemirror-semantic-marks</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-14-2131-potentials-configurations/">2131-potentials-configurations</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-07-31-2156-two-map-style-links/">2156-two-map-style-links</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-07-29-2234-editable-element-attr-replay/">2234-editable-element-attr-replay</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-03-2256-milestone-3-hyphenation-uax14/">2256-milestone-3-hyphenation-uax14</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-12-2127-inline-node-refinements-approach-a/">Approach (a): font-size re-basing &amp; node style links — implementation plan</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/handoff-phase3-document-nodes-meta/">handoff-phase3-document-nodes-meta</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-09-30-1200-in-app-tour/">In-app tour for the Shell app, layout-agnostic, driver.js</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-13-1616-inline-styler-fresh-attach-membership/">Inline styler fresh-attach fix: _widgets membership for the inline style wrappers</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-08-22-1720-layout-sizing-foundation/">Layout sizing foundation: ClassesAndStylesManager, environment@ protocol, length models in type-stage</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-02-23-metamodel-typing-plan/">metamodel-typing-plan</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-09-05-1623-node-properties/">Node properties: per-document-node property channel parallel to the typeSpecnion</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-11-19-optimize-metamodel/">optimize-metamodel</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-09-06-1047-phase3-document-nodes-meta-attachment-interface/">Phase 3 implementation: DocumentNodesMeta attachment interface (DOM-free meta, viewer attaches)</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-09-05-2159-document-tree-walker-renderer-separation/">Phase 5a: document-tree walker/renderer separation (DocumentNodesMeta)</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-09-06-1613-phase-5b-node-to-node-channel/">Phase 5b: per-document-node nodeProperties@ channel (node→node) on DocumentNodesMeta</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-13-2222-phase6-nested-leaf-basis-resolution/">Phase 6: nested leaf/mark basis resolution — containing-spec anchor, measured==rendered</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-09-07-1915-phase-6-cascadingmap-merge/">Phase 6: typeSpecnion effective map merge -&gt; CascadingMap, shared base class</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-09-06-phase-5b-handoff/">phase-5b-handoff</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/PLAN_REFACTOR_METAMODEL/">PLAN_REFACTOR_METAMODEL</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-08-02-1920-prosemirror-menu-effective-style-links/">ProseMirror menus: read effective (inherited) style links</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-09-07-2228-resolution-logic-dedup/">Resolution-logic dedup: unify styleLink id resolution on derivations.mjs</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-10-08-1710-typespec-edit-perf-hyphenation-drive/">Type-spec edit performance: memoized hyphenation language walk + composition-drive dedupe/gate</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/TYPING-PLAN/">TYPING-PLAN</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/plan/2026-09-07-1440-editor-nodeproperties-wiring/">Wire nodeProperties@ to the editor styler (+ inheritance-policy socket in the node channel)</a></li>
+</ul>
+<h3><a id="research" class="heading_anchor" href="#research" aria-hidden="true">#</a>research/</h3>
+<ul>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-02-23-1151-metamodel-typing-order/">1151-metamodel-typing-order</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-07-26-2119-prosemirror-semantic-marks/">2119-prosemirror-semantic-marks</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-02-1800-composition-controller-integration/">Composition Controller integration into type-stage</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-05-1205-cycle-1-performance-demand-measure-tracking/">Cycle 1: text-composition performance, demand lifecycle, controllable measure, and tracking parity</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-09-05-2119-document-tree-walker-renderer-separation/">Document-tree walker/renderer separation (Phase 5a): responsibility map and extraction boundary</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-07-29-2210-editable-element-attr-replay/">Editable-element attr replay (Q1): collect-all/replay-all attributes on editable elements</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-09-07-1400-editor-viewer-styling-divergence/">Editor/viewer styling divergence: nodeProperties@ channel wiring</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-07-1057-prosemirror-state-replacement-feasibility/">Feasibility: replacing ProseMirror&#39;s state-holding classes with metamodel-draft-backed implementations</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-12-1723-font-size-resolution-and-rebasing/">Font-size resolution &amp; re-basing (relativeFontSize units &amp; nodeProperties basis threading)</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-07-28-1905-ingest-fidelity-attrs-reproducing-nodes/">Ingest fidelity: collect-all/replay-all attributes and selector-configured reproducing atom nodes</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-07-30-0957-style-link-inheritance-typespecnion/">Inheritance of style-links in TypeSpecs via the typeSpecnion (incl. NULL-STYLE tombstone)</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-04-1644-justification-potentials/">Justification potentials / Treatment Planner (milestone 4 prep)</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-09-04-2344-layout-channel/">Layout channel: DEMARCATION_LAYOUT + parent-node layout facts propagation</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-11-1300-structure-marks-for-nested-combinable-chains/">Mark machinery as-is: structure marks for nested combinable chains (Variant A groundwork)</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-02-23-metamodel-consumer-api-research/">metamodel-consumer-api-research</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-03-2018-milestone-2-greedy-ragged/">Milestone 2: greedy ragged algorithm (+ hyphenation data question)</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-03-2227-milestone-3-hyphenation-uax14/">Milestone 3: hyphenation + UAX#14 segmentation</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-14-1810-potentials-configurations/">Named justification-potentials configurations (selection, graceful application, generalized treatment config)</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-13-2135-nested-leaf-mark-style-resolution/">Nested leaf/mark style resolution — measured vs rendered basis for phase 6</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-04-1155-per-run-style-spans/">Per-run style spans (inline styles/marks) for text composition</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-09-06-1536-phase-5b-node-to-node-channel/">Phase 5b: per-document-node nodeProperties@ channel (node→node) on DocumentNodesMeta</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-09-07-1918-phase-6-cascadingmap-merge/">Phase 6 pre-state: typeSpecnion effective-map construction vs CascadingMap</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-09-07-2226-resolution-logic-dedup/">Resolution-logic dedup: getTypeSpecPropertiesIdMethod + styleLink resolution shared between editor and viewer/meta</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-03-1549-sprint-a-measurement-truth/">Sprint A: measurement truth (per-run fonts, current axes location, property-aware filtering)</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-03-1922-sprint-b-harness-and-baseline/">Sprint B: testing harness + performance baseline (text-composition)</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-08-03-1657-wikipedia-ingest-next-structure/">Structure of lib/js/wikipedia/ingest_next.ts: engine vs. configuration, duplication, test-file growth</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-07-31-2036-two-map-style-links/">Two-map style-links redesign: intentStyleLinks + markStyleLinks</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-06-2252-type-stage-perf-regression-viewer-inactive/">Type-stage main-loop performance regression with inactive text-composition viewer</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-08-02-1851-prosemirror-style-menu-nested-typespecs/">UIProseMirrorMenuStyles shows no style-link buttons with nested type-specs</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-08-22-1454-layout-sizing-strategy/">Unified layout sizing strategy — current state of stage sizing, backgrounds, and container styling across layouts</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-08-20-1445-harfbuzzjs-upgrade-opentypejs-replacement/">Upgrade harfbuzzjs to upstream v1.x and replace opentype.js with harfbuzzjs</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-08-12-1040-keymoments-ownership/">Videoproof keyMoments ownership: axesMath-generated vs property-setting user data</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-13-1503-viewer-fresh-attach-inline-styler/">Viewer fresh-attach lifecycle: why inline style stylers never apply after a mode switch</a></li>
+<li><a href="/docs/archive/agentic-artefacts/thoughts/research/2026-10-08-1550-wght-axis-drag-perf-regression/">wght axis-drag lag in type-stage: composition demand outlives &#39;Compose Text in Editor&#39; OFF</a></li>
+</ul>
+</article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>

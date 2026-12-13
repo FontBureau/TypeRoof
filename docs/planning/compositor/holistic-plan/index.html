@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Compositor — Holistic Plan (Overlays, Language Patches &amp; Shared Actors) - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a><ul><li class="active"><a href="/docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a></li>
+<li><a href="/docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3 (Progression)</a></li>
+<li><a href="/docs/planning/compositor/temporal-keymoments-spike/">Compositor: Temporal KeyMoments Spike</a></li>
+<li><a href="/docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose & Slot Routing</a></li>
+<li><a href="/docs/planning/metamodel/path-to-standalone/">Metamodel: Standalone Lib</a></li>
+<li><a href="/docs/planning/widgets/design-analysis-composable-widget-system/">Widgets RFC 3: Composable</a></li>
+<li><a href="/docs/planning/widgets/polish-discussion/">Widgets: Polish Discussion</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-initial-analysis/">PPS: Initial Analysis</a></li>
+<li><a href="/docs/planning/overview/architectural-overview/">Architectural Overview</a></li>
+<li><a href="/docs/planning/overview/maturity-map/">Subsystem Maturity Map</a></li>
+<li><a href="/docs/planning/runions/conceptual-model/">Runions: Conceptual Model</a></li>
+<li><a href="/docs/planning/performance/performance-investigation-viewer-update-propagation-261126/">Perf: Update Propagation (2026-11)</a></li>
+<li><a href="/docs/planning/compositor/DEMARCATION_FALLBACK/">DEMARCATION_FALLBACK</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/">PPS: Second Analysis (Fable-5.1)</a></li>
+<li><a href="/docs/planning/inline-node-refinements/ROADMAP/">Inline Node Refinements: ROADMAP</a></li>
+<li><a href="/docs/planning/text-composition/ROADMAP/">Text Composition: Roadmap</a></li>
+<li><a href="/docs/planning/text-composition/avar2-potentials-anchoring/">Text Composition: avar2 Potentials Anchoring</a></li></ul></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="compositor--holistic-plan-overlays-language-patches--shared-actors" class="heading_anchor" href="#compositor--holistic-plan-overlays-language-patches--shared-actors" aria-hidden="true">#</a>Compositor — Holistic Plan (Overlays, Language Patches &amp; Shared Actors)</h1>
+<p><em>One composable scope-overlay primitive unifying Language Patches, Typeface Patches, Dark-Mode Themes, Print/Screen Media, Proofing Lenses, and Reusable Shared Actors.</em></p>
+<blockquote>
+<p><strong>Status:</strong> Target architectural design (November 2026). Builds on
+<a href="../../../../docs/archive/planning/compositor/roadmap/">Compositor: Roadmap</a> and
+<a href="../../../../docs/archive/planning/compositor/roadmap-2/">Compositor: Roadmap 2</a>.
+For the step-by-step migration sequence and Stage-level implementation specs,
+see <a href="../../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a>,
+<a href="../../../../docs/planning/compositor/temporal-keymoments-spike/">Compositor: Temporal KeyMoments Spike</a>,
+and <a href="../../../../docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose &amp; Slot Routing</a>.</p>
+</blockquote>
+<h2><a id="1-the-core-problem-orthogonal-contexts-vs-a-single-tree" class="heading_anchor" href="#1-the-core-problem-orthogonal-contexts-vs-a-single-tree" aria-hidden="true">#</a>1. The Core Problem: Orthogonal Contexts vs. a Single Tree</h2>
+<p>A single document node — for example, an emphasized Arabic phrase inside a
+German article rendered in dark mode for print proofing — sits at the
+intersection of <strong>multiple orthogonal contexts</strong>:</p>
+<ol>
+<li><strong>Document / editorial role:</strong> <code>article → blockquote → paragraph → em</code>
+(structural hierarchy, margins, relative scales).</li>
+<li><strong>Language &amp; script culture:</strong> <code>de → Latn</code> vs. <code>ar → Arab</code> (fonts,
+direction, hyphenation vs. kashida justification, column Runion tuning,
+cultural <code>em</code> style-linking).</li>
+<li><strong>Typeface, theme, and output medium:</strong> variable-font potentials, dark-mode
+optical <code>GRAD</code> compensation, screen vs. print geometry.</li>
+<li><strong>Enclosing optical &amp; geometric context:</strong> parent <code>layout/availableWidth</code>
+and surrounding font metrics (for multiscript optical harmonization).</li>
+</ol>
+<p>A single-parent <code>TypeSpec</code> tree cannot represent orthogonal dimensions cleanly:
+trying to nest <code>de → latin/{h1,p}</code> works only for a single language unless you
+duplicate roles per language (<code>de/h1</code>, <code>en/h1</code>, <code>ar/h1</code>) or bolt on symlink
+edges that collide on diamond precedence.</p>
+<p>Meanwhile, <strong>reusable animated actors</strong> face the exact same boundary problem:
+an actor needs to keep its internal craft encapsulated while binding open
+channels (font, palette, playback time <code>t</code>) from whatever host stage or
+document it is dropped into.</p>
+<h2><a id="2-two-primitives-working-together" class="heading_anchor" href="#2-two-primitives-working-together" aria-hidden="true">#</a>2. Two Primitives Working Together</h2>
+<p>TypeRoof does <strong>not</strong> need a CSS-like selector/specificity engine. Two simpler,
+deterministic primitives compose cleanly:</p>
+<h3><a id="21-relative-paths-for-structural-roles-already-in-production" class="heading_anchor" href="#21-relative-paths-for-structural-roles-already-in-production" aria-hidden="true">#</a>2.1 Relative Paths for Structural Roles (Already in Production)</h3>
+<p><code>nodeSpecToTypeSpec</code> already supports parent-anchored relative paths
+(<code>paragraph</code>, <code>./paragraph</code>, <code>../hr</code>) alongside <code>noStyler</code> shims and
+<code>excludeFromFallback</code> (<code>lib/js/components/type-spec/paths.mjs</code>).</p>
+<ul>
+<li>A single <code>paragraph</code>, <code>blockquote</code>, or <code>heading</code> <code>nodeSpec</code> works across
+every branch — no need to invent <code>de-paragraph</code> vs. <code>ar-paragraph</code>.</li>
+<li>Relative paths excel at <strong>structural navigation</strong> (<code>container → quote → paragraph</code>)
+and cultural specializations when a script genuinely wants distinct role
+structure (e.g. <code>/ar/blockquote/paragraph</code>).</li>
+<li>What relative paths <strong>cannot</strong> do on their own is compose a shared
+<code>/latin/heading</code> <em>under</em> <code>/de</code> without losing <code>/de</code>’s inherited properties,
+or switch language patches cleanly mid-document without duplicating editorial
+<code>TypeSpec</code> subtrees per language.</li>
+</ul>
+<h3><a id="22-author-ordered-scope-overlays--purposeslot-routing-scopecompositor" class="heading_anchor" href="#22-author-ordered-scope-overlays--purposeslot-routing-scopecompositor" aria-hidden="true">#</a>2.2 Author-Ordered Scope Overlays &amp; Purpose/Slot Routing (ScopeCompositor)</h3>
+<p>The ScopeCompositor complements structural <code>TypeSpec</code> paths with <strong>composable,
+purpose-providing scope overlays</strong> layered in <code>CascadingMap</code> (full Stage 3
+specification in <a href="../../../../docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose &amp; Slot Routing</a>):</p>
+<ul>
+<li><strong>Author-defined layer order (no CSS specificity):</strong> Every scope carries
+<code>overlays: OverlayStackModel</code> — an <strong>ordered list of <code>PatchBinding</code>s stored in
+the Metamodel</strong> alongside its <code>ownProperties</code> (reorderable in the UI,
+serialized with the document, diffed via <code>StateComparison</code>). Each
+<code>PatchBinding</code> resolves a <code>PatchRef</code> or <code>InlinePatch</code> (plus
+<code>defaultApplyMode: 'direct' | 'ignore'</code> and optional per-property
+<code>exportRules</code> specifying <code>applyMode: 'direct' | 'export-only' | 'both'</code> and
+<code>asPurposes</code>) into labeled <code>CascadingMap</code> layer(s), so inspectors can
+explain <em>exactly</em> which layer supplied every resolved property — and generic
+central Patches can be cherry-picked/adapted at the binding site without
+modifying the Patch.</li>
+<li><strong>Explicit attachment &amp; normal inheritance (no automatic child re-injection):</strong>
+An overlay injects a <code>CascadingMap</code> layer <em>only at the scope where it is
+attached</em> (for example, <code>PatchRef('de')</code> on the document root, and
+<code>PatchRef('ar')</code> on an Arabic blockquote <code>TypeSpec</code> — where
+<code>LanguageTagModel</code> is the styler-owned source of truth for HTML <code>lang</code>, never
+a content-driven auto-selector). Unchanged overlays are carried downward by
+normal ancestor inheritance and are <strong>never</strong> re-stacked on every descendant,
+so intermediate <code>TypeSpec</code> overrides (such as a <code>blockquote</code>’s own quote font)
+are never clobbered.</li>
+<li><strong>Typed <code>ValueType&lt;T&gt;</code>, <code>PropertyKey&lt;T&gt;</code>, interned <code>PurposeKey&lt;T&gt;</code> &amp; <code>SubScope&lt;T&gt;</code>:</strong>
+Replace untyped string-split PPS keys with typed descriptors stored directly
+as object-identity keys in one unified <code>CascadingMap</code>. Because
+<code>purposeKey(VALUE_FONT, 'heading')</code> and <code>purposeKey(VALUE_COLOR, 'heading')</code>
+are distinct typed keys, untyped or cross-type collisions are impossible
+without string-separator parsing or forbidden characters. <code>SubScope&lt;T&gt;</code>
+containers (<code>ColorValue</code>, <code>AxisLocationsValue</code>, <code>LanguageTag</code>, <code>Margins</code>)
+are typed composites with named entries: <code>get(key)</code> returns one merged,
+immutable value (retiring prefix scans and <code>hasParentProperty()</code>
+null-patching). They merge <strong>per entry</strong> by default, matching today’s
+per-channel/per-axis/per-subtag keys (a child setting only OKLCH <code>L</code>
+inherits the parent’s <code>C</code>/<code>H</code>; “bold italic” keeps <code>wght</code> + <code>slnt</code>); <code>unit</code>
+merging is configurable per scope (<code>boundary.propertyRules[k].mergeMode</code>),
+per key (<code>PropertyKey.defaultMerge</code>), and per type (<code>ValueType.defaultMerge</code>).</li>
+<li><strong><code>boundary: ScopeBoundaryModel</code> (<code>mode: 'open' | 'sealed'</code>) + local-first <code>slotPurposes</code> / <code>exportPurposes</code> / <code>propagation: 'eigen' | 'inherit'</code> / <code>withholdPurposes</code>:</strong>
+<ul>
+<li>Ordinary properties (<code>languageTag</code>, <code>direction</code>, <code>horizontalLayout</code>,
+<code>leading</code>, <code>textCompositionAlgorithm</code>, <code>markStyleLinks</code>) inherit directly
+through <code>CascadingMap</code> by <code>PropertyKey&lt;T&gt;</code> — do <strong>not</strong> wrap them in
+redundant purpose aliases.</li>
+<li><strong><code>boundary.mode</code></strong> controls the inbound inheritance wall strictly between
+this scope (<code>ownLayer</code> from <code>ownProperties</code> + own <code>overlays</code>) and its
+parent: <code>'open'</code> (default) allows normal <code>CascadingMap</code> inheritance <em>plus</em>
+explicit slots; <code>'sealed'</code> (reusable actors / layers) blocks parent
+inheritance so only the actor’s <code>ownProperties</code>, attached <code>overlays</code>,
+explicit property slots, and effective <code>purposePorts</code> (auto-discovered
+lazily via <code>WeakMap</code> from unbound child slots and merged with explicit port
+overrides or blocks) apply. Keeping <code>boundary: ScopeBoundaryModel</code> separate
+from <code>overlays: OverlayStackModel</code> lets <code>KeyMoment</code>s carry <code>ownProperties</code>
+(+ optional <code>overlays</code>) while boundary routing stays static on the Scope
+itself.</li>
+<li>Every property resolves <strong>local-first</strong>: local value → <code>slotPurposes</code> lookup
+across the composed <code>CascadingMap</code> (or <code>[ownOverlays, parentOutbound]</code> in
+<code>'open'</code> scopes / <code>ownOverlays</code> only in <code>'sealed'</code> scopes) →
+<code>DEMARCATION_FALLBACK</code> → <code>PropertyKey.defaultValue</code>.</li>
+<li>Outbound propagation is orthogonal to inbound reading: <code>propagation: 'eigen'</code>
+(and <code>PropertyKey.defaultPropagation: 'eigen'</code> for properties like
+<code>backgroundColor</code>, <code>x</code>, <code>y</code>) consumes a property locally (<code>TOMBSTONE</code> on
+<code>DEMARCATION_INHERITANCE</code>), while <code>propagation: 'inherit'</code> overrides it to
+pass down.</li>
+<li>Use <strong><code>slotPurposes</code></strong>, <strong><code>exportPurposes</code></strong> (emitting into
+<code>DEMARCATION_INHERITANCE</code> so a scope never clobbers itself — and works even
+when <code>propagation: 'eigen'</code>), and <strong><code>withholdPurposes</code></strong> (emitting
+<code>TOMBSTONE</code> into <code>DEMARCATION_INHERITANCE</code>) strictly for:
+<ol>
+<li><strong>Multi-role disambiguation</strong> when multiple semantic roles share the
+same <code>ValueType&lt;T&gt;</code> (<code>font:&quot;heading&quot;</code> vs. <code>font:&quot;body&quot;</code>,
+<code>color:&quot;foreground&quot;</code> vs. <code>color:&quot;accent&quot;</code> / <code>color:&quot;surface&quot;</code>, or
+propagating settled metrics as <code>metrics:&quot;host-reference&quot;</code> /
+<code>length:&quot;available-width&quot;</code>).</li>
+<li><strong>Encapsulation boundaries</strong> on reusable <code>'sealed'</code> actors (local values
+stay encapsulated and travel with the actor; slots pull from
+ancestor/overlay scopes via deterministic first-match <code>slotPurposes</code>).</li>
+</ol>
+</li>
+</ul>
+</li>
+<li><strong>Zero-config identity guarantee:</strong> When <code>overlays</code> is empty and
+<code>scope.boundary</code> is at its default state (<code>mode: 'open'</code>, no rules), a scope
+resolves as a single-parent <code>CascadingMap</code> with <code>'open'</code> default inheritance
+— preserving 100% of current <code>TypeStage</code> and <code>MotionStage</code> behavior.</li>
+</ul>
+<pre><code>Example author-ordered overlay stack at an attachment boundary
+(highest precedence first; unchanged overlays are NOT re-injected on children):
+  1. Local TypeSpec / ownProperties   (document author's explicit overrides)
+  2. Attached Proofing / QA Patch     (optional top-of-stack overlay)
+  3. Language Patch (e.g. PatchRef('de') at root, PatchRef('ar') on Arabic block)
+  4. Typeface Patch                   (font reference, axis defaults, potentials)
+  5. Theme / Polarity Patch           (palette, light/dark polarity)
+  6. Output Medium Patch              (screen / print / projection)
+  7. Enclosing Document Node scope    (parent overrides, available-width, host-reference)
+  8. Schema Defaults                  (PropertyKey.defaultValue)
+</code></pre>
+<p>Because the author controls the order, they decide how overlaps resolve:</p>
+<ul>
+<li>For a Latin font-comparison specimen, place <strong>Typeface Patch</strong> above <strong>Language Patch</strong>.</li>
+<li>For a bilingual German/Arabic publication, place <strong>Language Patch</strong> above the
+default <strong>Typeface Patch</strong> so Arabic blocks switch cleanly to an Arabic font.</li>
+<li>For a QA pass, attach a <strong>Proofing Lens</strong> Patch at the top of the root overlay
+stack (or toggle it off non-destructively) without editing a single <code>TypeSpec</code>.</li>
+</ul>
+<p><em>(In <code>TypeStage</code>, note the two-channel boundary: <code>PatchBinding</code> overlays attach
+to <code>TypeSpec</code> scopes, while inline StyleLink patches stay in their own channel —
+preserving <code>PatchedScopeProperties</code> (<code>createPatched</code>) and its
+<code>CONTAINING_FONT_SIZE</code> merge basis — and meet per-node geometry such as
+<code>length:&quot;available-width&quot;</code> and enclosing <code>metrics:&quot;host-reference&quot;</code> in the
+<code>DocumentNodesMeta</code> node-channel cascade.)</em></p>
+<h3><a id="23-domain-patches--simplepatch--compositepatch---actors-as-shell--ownproperties" class="heading_anchor" href="#23-domain-patches--simplepatch--compositepatch---actors-as-shell--ownproperties" aria-hidden="true">#</a>2.3 Domain Patches (<code>SimplePatch</code> + <code>CompositePatch</code>) &amp; Actors as <code>Shell + ownProperties</code></h3>
+<p>Patches do <strong>not</strong> reuse <code>TypeSpecModel</code>’s recursive <code>children</code> tree, nor do
+containers try to manage an unbounded per-property polymorphic map (which
+would break <code>CoherenceFunction</code>s and <code>ForeignKey</code>/<code>ValueLink</code> pairs). Instead,
+TypeRoof implements <strong>scope Patches</strong> (<code>ownProperties</code>, <code>overlays</code>) and the
+existing inline <strong><code>StylePatch</code>es</strong> with the same mechanism — sparse-property
+structs built with the Metamodel’s <code>createDynamicModel</code> pattern, named Patches
+resolved by <code>PatchRef</code> against a registry, <code>CompositePatch</code> composition, and
+labeled layers for provenance — while their semantics follow from where they
+attach (see the attachment-positions bullet below). Meanwhile <strong><code>Actor</code></strong> (which
+includes container **<code>Layer</code>**s, since <code>LayerActorModel</code> extends
+<code>_BaseActorModel</code>) is already the portable structural/visual unit (leaving the
+word <em>Pack</em> free for broader ecosystem distributions bundling fonts, plugins,
+actors, dictionaries, and patches):</p>
+<ul>
+<li><strong>Structure stays in one tree:</strong> The document’s <code>TypeSpecModel</code> tree +
+relative <code>nodeSpecToTypeSpec</code> paths own structural roles (<code>heading</code>,
+<code>blockquote</code>, <code>paragraph</code>).</li>
+<li><strong>Sparse Domain Patches preserve Metamodel invariants:</strong> Every domain ships a
+flat, sparse (<code>OrEmpty</code> / unset-transparent) Patch struct — e.g.,
+<code>TypographyPatch</code> (extracted from <code>TypeSpecModel</code>’s flat property mixins,
+without <code>children</code>, <code>noStyler</code>, or <code>excludeFromFallback</code>),
+<code>SVGPresentationPatch</code>, <code>LayerContainerPatch</code>, or a plugin’s
+<code>ParticlePhysicsPatch</code> — keeping its own <code>CoherenceFunction</code>s
+(<code>sanitizeAxes</code>), <code>ForeignKey</code>/<code>ValueLink</code>s, generator, and UI panel intact.
+Patches can also carry flat <code>markStyleLinks</code> / <code>intentStyleLinks</code> maps (so
+<code>em</code> binds to italic in Latin and overline/weight in Arabic) and optional
+named purpose exports (e.g., <code>font:&quot;body&quot;</code>, <code>font:&quot;heading&quot;</code>, <code>font:&quot;mono&quot;</code>).</li>
+<li><strong><code>SimplePatch</code> + <code>CompositePatch</code> (mechanism shared with <code>StylePatchModel</code>):</strong>
+Following <code>SimpleStylePatchModel</code> / <code>CompositeStylePatchModel</code>
+(<code>lib/js/components/type-spec/models.mjs</code>: cycle-safe recursive resolution,
+missing-key tolerant, raw entries merged before <code>SyntheticValue</code> settlement),
+a new registry (<code>ScopePatchesMapModel</code> / <code>scopePatchesSource</code>, with
+<code>availableScopePatchTypes</code>) holds named scope Patches; inline StylePatches stay
+in their existing home (<code>StylePatchesMapModel</code> / <code>stylePatchesSource</code>):
+<ul>
+<li><strong><code>SimplePatch</code>:</strong> A dynamic struct instance from <code>availableScopePatchTypes</code>
+(pure domain properties — typography, SVG, plugin domain, etc. — keeping
+purpose-routing metadata on the <code>PatchBinding</code> that attaches it).</li>
+<li><strong><code>CompositePatch</code>:</strong> An ordered list of <code>PatchBinding</code> items (reusing the
+exact same <code>PatchBindingModel</code> as scope <code>overlays</code>:
+<code>PatchRef | InlinePatch</code> + <code>defaultApplyMode</code> + per-property <code>exportRules</code>),
+ordered <strong>highest-precedence first</strong> (matching scope <code>overlays</code> and
+<code>CascadingMap</code> — reversing legacy <code>CompositeStylePatch</code>’s base → override
+order via a schema migration (Roadmap 3 Stage 3 step 0 versioned
+envelope) so StylePatches and scope Patches share one ordering rule),
+composed as raw layers (<code>de = [de-deltas, Latn]</code>,
+<code>de-AT = [de-AT-deltas, de]</code>, <code>ar = [ar-deltas, Arab]</code>, or preset stacks
+like <code>[dark-grad, AmstelvarA2, de, Latn]</code>), so deltas feed directly into
+base Runions before a single <code>resolveSyntheticProperties</code> pass.</li>
+</ul>
+</li>
+<li><strong>Two attachment positions, two Patch kinds (same mechanism, different semantics):</strong>
+<ul>
+<li><strong>Scope Patches (<code>S.ownProperties</code>, <code>S.overlays</code>, <em>before</em> <code>S</code> settles):</strong>
+<code>ownProperties</code> is strictly a single fixed <strong><code>SimplePatch</code></strong> (never a
+<code>CompositePatch</code> — patch composition belongs in <code>overlays</code> so <code>ownLayer</code>
+stays a single layer and Wall A has one unambiguous position), and it is
+the <strong>exact same Domain Patch Metamodel struct</strong> as the <code>SimplePatch</code> inside
+any overlay <code>PatchBinding</code>. <code>ownProperties</code> compiles to cascade level 1
+(<code>ownLayer</code>, local-first); <code>PatchBinding</code>s compile to cascade level 2
+(<code>overlayLayers[]</code>, below <code>ownLayer</code> and above the <code>sealed</code> wall). Scope
+Patches use the TypeSpec vocabulary (paragraph fields, <code>baseFontSize</code>, units
+without <code>em</code>) and the TypeSpec property generators.</li>
+<li><strong>StylePatches (<code>markStyleLinks</code> / <code>intentStyleLinks</code> /
+<code>inlineNodesStyleLinks</code>, <em>after</em> <code>S</code> settles):</strong> evaluate as a derived view
+over <code>S</code> (<code>PatchedScopeProperties</code> / <code>createPatched</code>) that overrides <code>S</code>’s
+settled properties without mutating <code>S</code>. They keep the inline vocabulary (no
+paragraph fields, no <code>baseFontSize</code>; <code>em</code> composes against <code>S</code>’s settled
+<code>fontSize</code> via <code>CONTAINING_FONT_SIZE</code>) and their own generator set
+(<code>STYLE_PATCH_PROPERTIES_GENERATORS</code>).</li>
+<li>Each attachment point accepts only Patches of its own kind.</li>
+</ul>
+</li>
+<li><strong>Actor (including <code>Layer</code>) = Structural Shell + <code>ownProperties</code> (+ <code>overlays</code> + <code>boundary</code>):</strong>
+Instead of flattening every child property mixin onto container structs (the
+root cause of <code>LayerActorModel</code> / <code>TypeSettingKeyMomentModel</code> bloat today):
+<ul>
+<li>Most leaf actors become thin generic wrappers around a single fixed
+<strong><code>ownProperties</code></strong> (<code>SimplePatch</code>, whose sparse fields still inherit when
+unset — distinct from <code>scope.boundary.mode: 'sealed'</code>) plus a renderer.</li>
+<li>Containers like <code>Layer</code> (<code>LayerActorModel</code> is itself an <code>Actor</code>) hold only
+a small fixed <strong><code>ownProperties</code></strong> (<code>LayerContainerPatch</code>: geometry,
+transform, 3D/perspective, <code>backgroundColor</code>) plus the standard
+<strong><code>overlays</code></strong> (<code>OverlayStackModel</code>) where authors attach any core or
+plugin Patch (guided by the Patches/slots consumed by the Layer’s
+children), either statically or per <code>KeyMoment</code>. Adding a new plugin actor
+never bloats <code>Layer</code>’s struct or UI.</li>
+</ul>
+</li>
+</ul>
+<h2><a id="3-six-capabilities-unlocked-by-the-same-primitive" class="heading_anchor" href="#3-six-capabilities-unlocked-by-the-same-primitive" aria-hidden="true">#</a>3. Six Capabilities Unlocked by the Same Primitive</h2>
+<p>Author-ordered scope overlays + <code>slotPurposes</code> are intended to serve six
+distinct TypeRoof goals with one mechanism (to be validated by the vertical
+slices in §5, Feasibility Guardrails, rule 6):</p>
+<h3><a id="31-multilingual-language-patches--optical-harmonization" class="heading_anchor" href="#31-multilingual-language-patches--optical-harmonization" aria-hidden="true">#</a>3.1 Multilingual Language Patches &amp; Optical Harmonization</h3>
+<ul>
+<li>A <strong>Language Patch</strong> is authored as a flat <code>SimplePatch</code> or <code>CompositePatch</code>
+(reusing <code>TypeSpecModel</code>’s flat property mixins + <code>PatchBindingModel</code> /
+<code>ScopeBoundaryModel</code>, no parallel property schema). Ordinary properties
+(<code>languageTag</code>, <code>direction</code>,
+<code>horizontalLayout</code>, <code>leading</code>, <code>textCompositionAlgorithm</code>, <code>markStyleLinks</code>)
+inherit directly via <code>CascadingMap</code>; named purpose exports are kept strictly
+to multi-role disambiguation (e.g., <code>font</code> purposes <code>&quot;body&quot;</code>, <code>&quot;heading&quot;</code>,
+<code>&quot;mono&quot;</code>).</li>
+<li><code>de</code> is a <code>CompositePatch</code> <code>[de-deltas, Latn]</code> overriding only its deltas
+(<code>lang: &quot;de&quot;</code>, German column Runion tuning); <code>en</code> composes <code>[en-deltas, Latn]</code>;
+<code>ar</code> composes <code>[ar-deltas, Arab]</code> with RTL direction, Arabic font, Arabic
+<code>markStyleLinks</code> (e.g. <code>em</code> → an Arabic emphasis StylePatch), and Arabic
+justification Runions.</li>
+<li><strong>Side-by-side multilingual documents &amp; harmonization:</strong> When an Arabic
+blockquote (or inline styled span) sits inside a German article, the German
+block <code>exportPurposes</code>-exports its settled metrics as <code>metrics:&quot;host-reference&quot;</code>.
+The Arabic node’s <code>TypeSpec</code> attaches <code>PatchRef('ar')</code>
+(whose <code>LanguageTagModel</code> emits HTML <code>lang=&quot;ar&quot;</code> as the styler-owned source
+of truth) while still reading <code>metrics:&quot;host-reference&quot;</code> and
+<code>length:&quot;available-width&quot;</code> from its German parent; a <strong>Font Harmonization
+Runion</strong> (<code>SyntheticValue</code>) consumes both and computes a harmonized
+<code>fontSize</code> / <code>leading</code>. (An inline Arabic span instead links an inline Arabic
+StylePatch carrying <code>lang</code>, font, and marks.)</li>
+</ul>
+<h3><a id="32-typeface-patches--side-by-side-super-proof" class="heading_anchor" href="#32-typeface-patches--side-by-side-super-proof" aria-hidden="true">#</a>3.2 Typeface Patches &amp; Side-by-Side “Super-Proof”</h3>
+<ul>
+<li>A Typeface Patch carries a font reference with its optical defaults, <code>avar2</code>
+axis ranges, and justification potentials.</li>
+<li>Two panes sharing the exact same live document, editorial <code>TypeSpec</code>s, and
+Language Patch can attach different Typeface Patches (<code>AmstelvarA2</code> vs.
+<code>RobotoDelta</code>, or font <code>v1</code> vs. <code>v2</code>) for live side-by-side comparison.</li>
+<li>Specimen layouts like <code>TypeToolsGrid</code> and <code>Ramp</code> participate in the exact
+same model: each grid cell evaluates as a lightweight child scope over the
+root (so derived axes like <code>autoOPSZ</code>, <code>GRAD</code>, and Runions resolve per cell
+rather than via ad-hoc map cloning), and the whole Grid or Ramp can be
+dropped as a slot-bound Actor into a Super-Proof, <code>TypeStage</code>, or
+<code>MotionStage</code> (e.g., animating a 3rd axis across a 2D specimen matrix).</li>
+</ul>
+<h3><a id="33-theme--polarity-patches-with-dark-mode-optical-grad-" class="heading_anchor" href="#33-theme--polarity-patches-with-dark-mode-optical-grad-" aria-hidden="true">#</a>3.3 Theme / Polarity Patches (with Dark-Mode Optical <code>GRAD</code>)</h3>
+<ul>
+<li>A Theme Patch exports <code>&quot;foreground&quot;</code>, <code>&quot;background&quot;</code>, <code>&quot;accent&quot;</code>, and
+<code>&quot;polarity&quot;</code> (<code>light</code> / <code>dark</code>).</li>
+<li>A Runion reads <code>polarity:&quot;polarity&quot;</code> + <code>font:&quot;body&quot;</code> and applies variable-font <code>GRAD</code>
+(or weight) optical compensation automatically across all headings, body
+text, and embedded actors — without duplicating <code>TypeSpec</code>s for dark mode.</li>
+</ul>
+<h3><a id="34-output-medium-patches-screen-print--pdf-projection" class="heading_anchor" href="#34-output-medium-patches-screen-print--pdf-projection" aria-hidden="true">#</a>3.4 Output Medium Patches (Screen, Print / PDF, Projection)</h3>
+<ul>
+<li>Swapping the Medium Patch overlay changes color space / ink-safe palettes,
+page-margin geometry, leading/grade tightness, and link treatment without
+duplicating document structure or language setups.</li>
+</ul>
+<h3><a id="35-reusable-shared-actors--plugin-extensible-layers-cross-stage--cross-distribution" class="heading_anchor" href="#35-reusable-shared-actors--plugin-extensible-layers-cross-stage--cross-distribution" aria-hidden="true">#</a>3.5 Reusable Shared Actors &amp; Plugin-Extensible Layers (Cross-Stage &amp; Cross-Distribution)</h3>
+<ul>
+<li>Because an actor (leaf or container <code>Layer</code>) splits into <strong>Structural Shell +
+<code>ownProperties</code></strong>, most leaf actors are thin generic wrappers over a sparse
+Domain Patch (<code>SimplePatch</code>) + renderer, and generic containers like <code>Layer</code>
+stay slim (<code>LayerContainerPatch</code> + attached <code>overlays</code>) instead of
+accumulating every child actor’s properties.</li>
+<li>At its boundary, a reusable actor (or <code>Layer</code> subtree) sets
+<code>boundary.mode: 'sealed'</code> so its internal choreography and ratios stay
+encapsulated, while declaring explicit property slots (<code>font:&quot;display&quot;</code>,
+<code>color:&quot;accent&quot;</code>, <code>time:&quot;playback-time&quot;</code>) and letting unbound child slots
+surface automatically via lazy <code>WeakMap</code>-cached <code>purposePorts</code> (overridable
+or blockable per instance).</li>
+<li>Dropping the same serialized <code>Actor</code> (leaf or composite <code>Layer</code>) into a
+German dark-mode <code>TypeStage</code> article or an English light-mode <code>MotionStage</code>
+scene binds its slots automatically to the active overlays at that insertion
+point, while users can still inspect and rebind any slot per instance — and
+3rd-party plugin actors can ship their own Patch type without modifying
+<code>Layer</code> or <code>MotionStage</code>.</li>
+</ul>
+<h3><a id="36-proofing-lenses--accessibility-overlays" class="heading_anchor" href="#36-proofing-lenses--accessibility-overlays" aria-hidden="true">#</a>3.6 Proofing Lenses &amp; Accessibility Overlays</h3>
+<ul>
+<li>Non-destructive top-of-stack overlays for type-designer QA (narrow-column
+justification stress lens, missing-glyph highlight) or reader needs
+(<code>large-print</code>, <code>high-contrast</code>, <code>reduced-motion</code> freezing <code>&quot;playback-time&quot;</code>).</li>
+</ul>
+<h2><a id="4-unified-default-fallback--demand-driven-resolution" class="heading_anchor" href="#4-unified-default-fallback--demand-driven-resolution" aria-hidden="true">#</a>4. Unified Default, Fallback &amp; Demand-Driven Resolution</h2>
+<p>Retiring PPS and <code>defaults.mjs</code>’s synthetic primal-draft hack gives one clear,
+non-ambiguous lookup order that works for both inheriting and non-inheriting
+properties (<code>x</code>, <code>y</code>, <code>backgroundColor</code>, <code>relativeFontSize</code>):</p>
+<pre><code>1. Local value (explicitly set or evaluated local SyntheticValue)
+2. Purpose / inheritance lookup (for a declared slot: first hit along
+   slotPurposes across [ownOverlays, parentOutbound]; for an unlisted property
+   in an 'open' scope: [ownOverlays, parentOutbound] where parent 'eigen'
+   properties are already tombstoned outbound; for an unlisted property in a
+   'sealed' scope: ownOverlays only; skipped for 'local-only')
+3. Producer-side fallback (DEMARCATION_FALLBACK — scope-local, non-inheritable,
+   survives optional-synthetic pruning)
+4. Schema default (PropertyKey.defaultValue — single source of truth)
+</code></pre>
+<p><code>&quot;eigen&quot;</code> properties (such as <code>backgroundColor</code>, <code>x</code>, <code>y</code> via
+<code>defaultPropagation: 'eigen'</code>, scope policies, or author <code>propagation: 'eigen'</code>)
+are tombstoned outbound in <code>getInheritableProperties()</code> — so direct overlays on
+the scope still apply while children never inherit them — eliminating
+consumer-side <code>getDefault</code> hacks and duplicated <code>getDefaults</code> implementations.</p>
+<h3><a id="41-deep-demand-driven-evaluation-inspection-api--explicit-absence--no_value-" class="heading_anchor" href="#41-deep-demand-driven-evaluation-inspection-api--explicit-absence--no_value-" aria-hidden="true">#</a>4.1 Deep Demand-Driven Evaluation, Inspection API &amp; Explicit Absence (<code>NO_VALUE</code>)</h3>
+<p>To let Domain Patches carry rich derived Runions (optical harmonization,
+dark-mode <code>GRAD</code>, print margins) without paying a performance tax on scopes
+that shadow or never read them — <strong>even across arbitrary ancestor depth</strong> (for
+example, a <code>SyntheticValue</code> three scopes up re-exported via <code>exportPurposes</code> /
+<code>DEMARCATION_INHERITANCE</code>):</p>
+<ul>
+<li><strong>Two independent dimensions — do not conflate them:</strong>
+<ul>
+<li><strong>Evaluation scope (where; per <code>SyntheticValue</code> definition):</strong>
+<code>evaluationScope: &quot;defining&quot;</code> (default, today’s behavior — evaluates in the
+scope that yields it; descendants inherit the settled value) or
+<code>&quot;consuming&quot;</code> (descendants inherit the formula, which evaluates against
+each consuming scope’s own inputs, e.g. <code>autoOPSZ</code> following a child’s own
+<code>fontSize</code>). This changes results by design; it is an option next to
+<code>optional</code> and works with eager evaluation (Roadmap 3, Stage 2 step 6).</li>
+<li><strong>Evaluation timing (when; engine-wide strategy):</strong> eager settlement at
+scope construction (today, kept through Stage 2) or demand-driven on first
+read (Roadmap 3, Stage 3 step 6). Timing never changes results — Stage 0
+parity holds across the switch — only cost and which unread Runions
+execute. It is never an option on a <code>SyntheticValue</code>.</li>
+<li>Scopes stay immutable snapshots replaced on change; memo caches live and
+die with the instance (no per-key change notification — hot per-frame
+values go through the hot/cold partition).</li>
+</ul>
+</li>
+<li><strong>Direct layer walk on <code>CascadingMap.get/has</code>:</strong> Point lookups walk layers
+directly ($O(\text{layers})$, zero allocation) rather than eagerly building
+an <code>_indexCache</code> across all keys of all layers on the first <code>get()</code>.</li>
+<li><strong>Deep lazy, memoized <code>SyntheticValue</code> evaluation (target strategy, Roadmap 3 Stage 3 step 6):</strong> Each scope stores its
+plain entries, unevaluated <code>SyntheticValue</code>s, and a per-scope <code>_synthCache</code>
+(<code>RESOLVED(value) | ABSENT</code>). Calling <code>scope.get(key)</code> walks overlays and
+ancestors on demand and evaluates + memoizes <strong>only</strong> the winning
+<code>SyntheticValue</code> and its transitive dependencies in the scope that owns it.
+Shadowed or unread Runions anywhere in the ancestor chain never execute;
+multi-output Runions (<code>_geometry</code>, <code>_runion</code>) still compute once per scope;
+sibling reads hit the ancestor’s cache in $O(1)$. A structural check at
+scope construction (zero synthetic evaluation, <strong>always on</strong> in every build,
+from Stage 2 onward) validates missing required dependencies
+(<code>UnresolvableDependenciesError</code>, <code>TOMBSTONE</code>-aware) and cycles over the
+declared dependency names; <code>get()</code> additionally throws on required
+dependencies that decline at runtime, and an in-progress set catches cycles
+through inherited <code>&quot;consuming&quot;</code> synthetics.
+<ul>
+<li><strong>Retire <code>localDependencies === 0</code> silent drop:</strong> Legacy
+<code>LocalScopeProperties.resolveSyntheticProperties</code> (<code>scope-resolution.mjs</code>)
+dropped synthetics whose dependencies lived solely in the parent unless
+<code>allowParentOnlyResolution</code> was set. With lazy evaluation, explicit
+<code>NO_VALUE</code>, and overlay/purpose-reading Runions (such as Font Harmonization
+consuming parent <code>metrics:&quot;host-reference&quot;</code> + overlay <code>font:&quot;body&quot;</code>, or
+Dark-Mode <code>GRAD</code> consuming <code>polarity:&quot;polarity&quot;</code> + <code>font:&quot;body&quot;</code>), local
+synthetics with only ancestor/overlay dependencies <strong>must</strong> be allowed to
+evaluate.</li>
+</ul>
+</li>
+<li><strong>Explicit <code>Scope</code> API — no accidental whole-scope reads:</strong> Hot <code>Scope</code>
+instances omit implicit full-map iteration (<code>[Symbol.iterator]</code>, <code>entries()</code>,
+<code>values()</code>, <code>forEach()</code>, <code>size</code>) so consumers cannot silently defeat laziness:
+<ul>
+<li><code>scope.get(key)</code> / <code>scope.has(key)</code> — demand-driven read of a single key.</li>
+<li><code>scope.declaredKeys()</code> — cheap, zero-evaluation structural superset of keys
+present in this scope / its overlays / its ancestors.</li>
+<li><code>scope.peek(key)</code> — <strong>non-forcing</strong> deep walk returning the winning layer’s
+evaluation status (<code>'plain' | 'resolved' | 'absent' | 'unevaluated' | 'unset'</code>)
+and cached value if already settled, without triggering any <code>SyntheticValue</code>.</li>
+<li><code>scope.explain(key)</code> — on-demand provenance trace (layer winner,
+<code>slotPurposes</code> hits/misses, shadowed layers, blocks) for the Inspector UI.</li>
+<li><code>scope.materializeAll()</code> — intentionally loud escape hatch for tests,
+snapshots, and an Inspector <em>“Evaluate all”</em> action.</li>
+<li><strong>Opt-in read tracking (<code>compositor.setReadTracking(boolean)</code> +
+<code>scope.getReadKeys()</code>):</strong> Zero-cost when off (no <code>Set</code> allocation); when
+toggled on in the Inspector or profiler, records every key touched via
+<code>get()</code> / <code>has()</code> on that scope so developers can display only
+consumer-touched properties and immediately spot “hungry” consumers.</li>
+</ul>
+</li>
+<li><strong>Retire <code>return null</code> drop semantics in favor of <code>NO_VALUE</code>:</strong> Demarcations
+(<code>DEMARCATION_PROPERTY</code>, <code>DEMARCATION_INHERITANCE</code>, <code>DEMARCATION_FALLBACK</code>)
+remain yield-time routing channels, while runtime outcomes use explicit
+sentinels: <code>null</code> is a legitimate value when a property’s <code>ValueType&lt;T&gt;</code>
+allows it; <code>TOMBSTONE</code> (valid only in <code>DEMARCATION_INHERITANCE</code>) withholds a
+key from descendants; and a dedicated <strong><code>NO_VALUE</code></strong> symbol returned by a
+<code>SyntheticValue</code> explicitly signals <em>“produced nothing — treat as absent in
+this layer and fall through to parent / <code>DEMARCATION_FALLBACK</code> / default.”</em></li>
+</ul>
+<h4><a id="eager-traps-to-avoid-required-invariants-for-deep-laziness" class="heading_anchor" href="#eager-traps-to-avoid-required-invariants-for-deep-laziness" aria-hidden="true">#</a>Eager Traps to Avoid (Required Invariants for Deep Laziness)</h4>
+<p>Deep lazy evaluation breaks silently if any of these four traps slip back in:</p>
+<ol>
+<li><strong>Copying <code>ownProperties</code> in <code>getInheritableProperties()</code>:</strong> Today
+<code>_resolveInheritableProperties()</code> (<code>scope-resolution.mjs</code>) builds
+<code>new Map(ownProperties)</code> and iterates <code>Array.from(ownProperties.keys())</code>.
+Copying a parent map when building a child scope forces <em>every</em> synthetic in
+the parent immediately. Instead, <code>getInheritableProperties()</code> must return a
+<strong>lazy, memoized outbound projection facade</strong> over
+<code>[tombstones, outboundControls, ownLayer]</code> (zero copy, zero iteration,
+stable object identity preserved for <code>StateComparison</code>).</li>
+<li><strong>Generator-time <code>inputCascade.get()</code> / <code>hasParentProperty()</code> on derived keys:</strong>
+<ul>
+<li>The legacy <code>hasParentProperty()</code> null-patching sites in
+<code>properties-generators.mjs</code> (<code>languageTagGen</code>, <code>blockMarginsGen</code>,
+<code>inlineMarginsGen</code>) exist only because <code>SubScope&lt;T&gt;</code> did not exist yet —
+Stage 2 <code>SubScope&lt;T&gt;</code> eliminates all three.</li>
+<li>Generators in <code>node-properties-generators.mjs</code> may call
+<code>inputCascade.get()</code> <strong>only</strong> for plain configuration/algorithm selectors
+(e.g., <code>horizontalLayout/algorithm</code>, <code>leading/algorithm</code>), never for
+derived Runion outputs — any Runion depending on another derived value
+must declare it in <code>SyntheticValue.dependencies</code>. Specifically,
+<code>availableSizesGen</code> (<code>node-properties-generators.mjs:58</code>) currently calls
+<code>inputCascade.get()</code> on parent-derived <code>layout/width</code> / <code>layout/height</code>
+and must be refactored to emit a <code>SyntheticValue</code> dependency instead.</li>
+</ul>
+</li>
+<li><strong>Implicit whole-scope scans &amp; prefix loops:</strong> Any <code>for (const [k, v] of map)</code>
+consumer (<code>setTypographicPropertiesToSample</code>, <code>getAxesLocations</code>,
+<code>getStyleLinks</code>, the property listings in <code>processed-properties.mjs</code> /
+<code>animation-animanion.mjs</code> / <code>motion-stage.mjs</code>, <code>axes-parameters.mjs</code>,
+prefix-based <code>inheritancePolicyGen</code>) forces every key in the scope
+(<code>actorApplyCssProperties</code> already uses point lookups). Stage 2 eliminates
+these via <code>SubScope&lt;T&gt;</code>, <code>PropertyKey.defaultPropagation</code> metadata, and removing
+<code>[Symbol.iterator]</code> from <code>Scope</code>.</li>
+<li><strong>Unmarked declining synthetics forcing <code>has(key)</code>:</strong> If any <code>SyntheticValue</code>
+can return <code>NO_VALUE</code>, <code>scope.has(key)</code> must evaluate it to know whether to
+fall through. Type/mark declining synthetics explicitly
+(<code>SyntheticValue&lt;T | typeof NO_VALUE&gt;</code> / <code>{ mayDecline: true }</code>) so
+non-declining synthetics answer <code>has(key)</code> without executing, and <code>peek(key)</code>
+can accurately flag unevaluated <code>mayDecline</code> entries that might fall through.</li>
+</ol>
+<h2><a id="5-feasibility-guardrails" class="heading_anchor" href="#5-feasibility-guardrails" aria-hidden="true">#</a>5. Feasibility Guardrails</h2>
+<p>To keep this powerful without becoming an unreadable tangle:</p>
+<ol>
+<li><strong>Small core purpose vocabulary + instance rebinding UI:</strong> Standardize a
+compact core vocabulary strictly for multi-role disambiguation and actor
+slots (<code>&quot;body&quot;</code>, <code>&quot;heading&quot;</code>, <code>&quot;mono&quot;</code>, <code>&quot;foreground&quot;</code>, <code>&quot;background&quot;</code>,
+<code>&quot;accent&quot;</code>, <code>&quot;polarity&quot;</code>, <code>&quot;playback-time&quot;</code>, <code>&quot;available-width&quot;</code>,
+<code>&quot;host-reference&quot;</code> — each scoped by its <code>ValueType&lt;T&gt;</code>), and let authors rebind any slot explicitly per
+instance so naming drift never traps users.</li>
+<li><strong>Mandatory Provenance Inspector alongside overlays:</strong> Because <code>CascadingMap</code>
+layers are labeled, ship a Provenance Inspector (“which layer / Patch /
+ancestor supplied this resolved value, and which lower layers were shadowed?”)
+at the same time overlays land so precedence never becomes as opaque as CSS.</li>
+<li><strong>Keep <code>boundary.mode: 'sealed'</code> at encapsulation boundaries:</strong> Normal
+<code>TypeSpec</code> children stay <code>'open'</code> and use ordinary <code>CascadingMap</code>
+inheritance (with optional explicit slots); <code>'sealed'</code> acts as the inbound
+encapsulation wall of reusable actors.</li>
+<li><strong>Pure declarative routing in <code>overlays</code> + <code>ScopeBoundaryModel</code>:</strong> Overlay
+order (<code>PatchBindingModel</code> with <code>defaultApplyMode</code> + <code>exportRules</code>),
+<code>boundary.mode</code>, <code>propertyRules</code> (<code>inputMode</code>,
+<code>slotPurposes</code>, <code>propagation</code>, <code>exportPurposes</code>), <code>purposePorts</code>, and
+<code>withholdPurposes</code> are serializable
+Metamodel data. Never serialize arbitrary JS transform closures — keep math
+in Runions (<code>SyntheticValue</code>) or existing <code>AxesMath</code> models.</li>
+<li><strong>Script-aware font resolution:</strong> When a Language Patch changes script (e.g.
+<code>Latn</code> → <code>Arab</code>), either the author places the Language Patch above the
+Typeface Patch, or Typeface Patches export script-qualified purposes
+(e.g., <code>font:&quot;body:Latn&quot;</code>, <code>font:&quot;body:Arab&quot;</code>).</li>
+<li><strong>Validate with vertical slices before generalizing:</strong> Prove each new layer
+capability on one real use case (first <code>MotionStage</code> parity, then one
+Language Patch pair <code>de</code>/<code>ar</code>, then one shared actor across two hosts).</li>
+<li><strong>Schema versioning, forward-porting &amp; automated drift detection:</strong> Every
+serialized payload (full states, <code>#from-hash:</code> URLs, standalone Patches, and
+portable Actors) uses a versioned envelope (<code>{ format, schemaVersion, data }</code>), treating legacy unversioned payloads as <code>v0</code>. Pure sequential
+JSON → JSON migrators (<code>v0 → v1 → … → CURRENT</code>) run <em>before</em> Metamodel
+instantiation (never keeping historical Metamodel classes alive), failing
+fast when <code>schemaVersion &gt; CURRENT</code>. A CI <strong>Metamodel schema-snapshot
+test</strong> diffs static struct metadata to classify additive vs. breaking schema
+changes automatically, backed by frozen per-version fixtures deserialized
+with strict unknown-key rejection. Property-id keys (routing rules,
+<code>propertyModes</code>) are the exception: unknown ids load, round-trip, and
+surface as diagnostics, so portable Actors survive missing plugins.</li>
+</ol>
+<h2><a id="related-documents" class="heading_anchor" href="#related-documents" aria-hidden="true">#</a>Related Documents</h2>
+<ul>
+<li><a href="../../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a> — Staged progression from today’s codebase to this plan.</li>
+<li><a href="../../../../docs/planning/compositor/temporal-keymoments-spike/">Compositor: Temporal KeyMoments Spike</a> — Stage 1 Step 3 specification for <code>getPropertyValue</code>, cold/hot classification, and <code>LAST_T</code>.</li>
+<li><a href="../../../../docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose &amp; Slot Routing</a> — Stage 3 implementation specification for typed <code>PurposeKey&lt;T&gt;</code>, <code>OverlayStackModel</code> / <code>PatchBindingModel</code>, <code>ScopeBoundaryModel</code> (<code>mode</code>, <code>purposePorts</code>, <code>propertyRules</code>, <code>withholdPurposes</code>), runtime resolution architecture, <code>DEMARCATION_INHERITANCE</code>, and <code>scope.explain()</code>.</li>
+<li><a href="../../../../docs/archive/planning/compositor/roadmap-2/">Compositor: Roadmap 2</a> &amp; <a href="../../../../docs/archive/planning/compositor/roadmap/">Compositor: Roadmap</a> — Prior Compositor roadmaps (<code>hot/cold</code> partitioning, <code>SubScope&lt;T&gt;</code>, <code>ValueSpace</code>).</li>
+<li><a href="../../../../docs/planning/runions/conceptual-model/">Runions: Conceptual Model</a> — Runion contracts and shared contract tests.</li>
+<li><a href="../../../../docs/planning/compositor/DEMARCATION_FALLBACK/">DEMARCATION_FALLBACK</a> — Producer-side scope-local fallbacks.</li>
+<li><a href="../../../../docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/">PPS: Second Analysis</a> — PPS diagnosis and retirement directions.</li>
+<li><a href="../../../../docs/planning/overview/maturity-map/">Subsystem Maturity Map</a> — Subsystem maturity across TypeRoof.</li>
+</ul>
+<hr /><small class="agent-created-note">This file was created with an agent.</small></article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>

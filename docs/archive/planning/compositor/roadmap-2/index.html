@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Compositor — Staged Execution Roadmap (2026-11) - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../../../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="compositor--staged-execution-roadmap-2026-11" class="heading_anchor" href="#compositor--staged-execution-roadmap-2026-11" aria-hidden="true">#</a>Compositor — Staged Execution Roadmap (2026-11)</h1>
+<blockquote>
+<p><strong>Superseded for execution order:</strong> <a href="../../../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a>
+is the authoritative staged plan (unifying <code>MotionStage</code>/<code>Animanion</code> onto
+<code>scope-resolution</code> in Stage 1 <em>before</em> retiring PPS in Stage 2). This document
+remains useful for background rationale and Stage 6 deferred Rust/WASM
+wire-contract notes.</p>
+</blockquote>
+<h2><a id="context--evolution-since-roadmapmd-2026-07" class="heading_anchor" href="#context--evolution-since-roadmapmd-2026-07" aria-hidden="true">#</a>Context &amp; Evolution Since <code>roadmap.md</code> (2026-07)</h2>
+<p>This document builds on <a href="../../../../../docs/archive/planning/compositor/roadmap/"><code>roadmap.md</code></a> (written 2026-07, with its
+2026-07-20 addendum on runions, discrete steps, and hot/cold partitioning) and
+incorporates four major developments between July and November 2026:</p>
+<ol>
+<li><strong>Significant <code>type-stage</code> evolution.</strong> <code>type-stage</code> has already
+battle-tested much of the static (“cold”) half of the Compositor in
+production: <code>scope-resolution.mjs</code> (<code>CascadingMap([local, inherited, defaults])</code>, <code>TOMBSTONE</code>, <code>DEMARCATION_PROPERTY</code>, <code>DEMARCATION_INHERITANCE</code>),
+runion-style generators (<code>leadingGen</code>, <code>manualHorizontalLayoutRunion</code>),
+<code>nodeProperties</code> channels, and text-composition potentials. Meanwhile,
+<code>motion-stage</code> (<code>animation-animanion.mjs</code>, <code>DependentValue</code>) still runs on
+the older parallel ancestor.</li>
+<li><strong>Diagnosis of the Processed Properties System (PPS).</strong> Two independent
+analyses in <a href="../../../../../docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/"><code>pps-system/</code></a>
+identified why PPS is painful to extend:
+<ul>
+<li>Generators flatten nested structs into ad-hoc path strings in one module,
+while UI <code>get*PPSMap</code> factories guess and reconstruct those strings in
+another — with no shared contract between them.</li>
+<li><code>getFromRegistry</code> / <code>isInheritingPropertyFn</code> split keys on the first <code>/</code>,
+causing registry misses and silent <code>{ inherit: true }</code> fallbacks for
+re-rooted nested keys.</li>
+<li><code>prefix</code> is overloaded across three concerns: registry namespace, runtime
+path base, and read-strategy flag.</li>
+</ul>
+</li>
+<li><strong>Metamodel hardened and 8× faster (<code>optimize/metamodel</code>, 2026-11).</strong>
+TypeRoof’s Metamodel (<code>lib/js/metamodel</code>) now has a 30-test behavioral suite,
+a pure-Node SHA-256 verification/benchmark harness (<code>scripts/bench-metamodel.mjs</code>),
+V8 fast properties across all model classes (<code>%HasFastProperties === true</code>),
+8.00× faster overall performance (50×–160× on deep edits and no-op proxy
+drafts, 8×–12.5× on <code>StateComparison</code>, 66%–99.7% less heap), and a flat V8
+CPU profile (GC at 3.7%). Cold invalidation via <code>StateComparison</code> is fast
+enough to drive the Compositor comfortably in pure JS/TS.</li>
+<li><strong>Community Protocol &amp; Ecosystem Framing (<code>docs/community/</code>).</strong>
+TypeRoof’s Metamodel is intended to serve as the shared state and
+serialization contract across autonomous distributions — and the Compositor
+sits directly on top of it so reusable animated actors and stage documents
+can travel cleanly across distributions.</li>
+</ol>
+<hr>
+<h2><a id="product-goal-why-unify-type-stage-and-motion-stage" class="heading_anchor" href="#product-goal-why-unify-type-stage-and-motion-stage" aria-hidden="true">#</a>Product Goal: Why Unify <code>type-stage</code> and <code>motion-stage</code></h2>
+<p>The primary driver is <strong>not</strong> architectural elegance for its own sake — it is
+making TypeRoof genuinely useful for typographers and motion designers:</p>
+<ol>
+<li>
+<p><strong>Reusable libraries of animated actors.</strong>
+An actor carries two kinds of properties (from <a href="../../../../../docs/archive/planning/compositor/roadmap/"><code>roadmap.md</code></a>):</p>
+<ul>
+<li><strong>Eigen-properties:</strong> intrinsic to the actor itself (its timing curve,
+choreography, relative weight swing, internal proportions) — fixed to the
+actor regardless of where it is placed.</li>
+<li><strong>Slots (with <code>purposeChain</code>):</strong> open channels bound from the host
+environment (e.g., <code>font ← [&quot;display-font&quot;, &quot;heading-font&quot;, &quot;body-font&quot;]</code>,
+<code>color ← [&quot;accent&quot;, &quot;foreground&quot;]</code>, <code>t ← [&quot;playback-time&quot;]</code>).</li>
+</ul>
+<p>Dropping a reusable actor into any document or distribution adapts it to the
+host’s typography, palette, and timeline while preserving its own craft.
+Because routing is data, users can inspect and rewire slots per instance.</p>
+</li>
+<li>
+<p><strong>Bidirectional <code>type-stage</code> ↔ <code>motion-stage</code> composition.</strong></p>
+<ul>
+<li><strong>Animation inside <code>type-stage</code>:</strong> embed animated actors (kinetic variable
+specimens, animated pull-quotes, interactive proofs) inside long-form
+documents; their slots inherit surrounding TypeSpec properties while their
+hot <code>t</code>-subgraph animates without disturbing cold layout.</li>
+<li><strong><code>type-stage</code> documents inside <code>motion-stage</code>:</strong> place rich multi-column,
+hyphenated, justified <code>type-stage</code> text blocks onto a timeline as actors;
+continuous properties lerp per frame while discrete properties (e.g.
+<code>columnCount</code>, algorithm choices) hold-and-step cleanly.</li>
+</ul>
+</li>
+<li>
+<p><strong>Distributable actor packages.</strong>
+Reusable actors become pure serialized Metamodel bundles (eigen values +
+<code>CompositorConfig</code> slot declarations + keyMoments) that any distribution
+sharing the Metamodel + Compositor core can load, edit, and run.</p>
+</li>
+</ol>
+<hr>
+<h2><a id="key-architectural-decisions" class="heading_anchor" href="#key-architectural-decisions" aria-hidden="true">#</a>Key Architectural Decisions</h2>
+<h3><a id="1-compositorconfig-lives-in-typeroofs-metamodel--split-cleanly-from-static-schema" class="heading_anchor" href="#1-compositorconfig-lives-in-typeroofs-metamodel--split-cleanly-from-static-schema" aria-hidden="true">#</a>1. <code>CompositorConfig</code> lives in TypeRoof’s Metamodel — split cleanly from static schema</h3>
+<p>Keep two layers distinct so simple actors stay zero-boilerplate while custom
+routing gets full Metamodel power:</p>
+<ul>
+<li><strong>Static property schema (code-level definition):</strong> property value type
+(<code>number</code>, <code>ColorValue</code>, <code>AxisLocationsValue</code>), default value,
+discrete-vs-continuous output policy, and runion function. Fixed at type
+definition time, providing compile-time TypeScript safety.</li>
+<li><strong>Instance routing &amp; inheritance config (<code>CompositorConfig</code> Metamodel struct):</strong>
+per-actor / per-node / per-layout overrides (<code>eigen</code> vs. <code>slot</code>,
+<code>purposeChain</code>, <code>propagate</code> / re-export purpose name, <code>inheritAsUnit</code> /
+partial override, frame-sync bindings). Because it is normal Metamodel state:
+<ul>
+<li>Routing is user-editable via generic Metamodel-driven UI widgets.</li>
+<li>Routing serializes and round-trips inside documents and actor packages.</li>
+<li><code>ForeignKey</code> and <code>CoherenceFunction</code> enforce invariants (e.g. an <code>eigen</code>
+property cannot declare a non-empty <code>purposeChain</code>).</li>
+<li><code>StateComparison</code> automatically tells the Compositor which subtrees need
+re-resolution when a routing binding changes.</li>
+</ul>
+</li>
+</ul>
+<h3><a id="2-typed-cascadingmap--extensible-propertykeyt-tokens-replacing-untyped-string-maps" class="heading_anchor" href="#2-typed-cascadingmap--extensible-propertykeyt-tokens-replacing-untyped-string-maps" aria-hidden="true">#</a>2. Typed <code>CascadingMap</code> + extensible <code>PropertyKey&lt;T&gt;</code> tokens (replacing untyped string maps)</h3>
+<p><code>type-stage</code> already replaced copy-merged Maps with <code>CascadingMap</code>
+(<code>lib/js/components/cascading-map.mjs</code> — read-only labeled layers like
+<code>[&quot;local&quot;, ...]</code>, <code>[&quot;parent&quot;, ...]</code>, <code>[&quot;defaults&quot;, ...]</code>), but keys are still
+untyped strings (<code>Map&lt;string, unknown&gt;</code>).</p>
+<p>Rather than a single closed TypeScript <code>interface</code> (which breaks down across
+autonomous distributions), the Compositor upgrades <code>CascadingMap</code> with
+<strong>typed <code>PropertyKey&lt;T&gt;</code> tokens</strong> plus <code>SubScope&lt;T&gt;</code> containers:</p>
+<pre class="language-ts"><code class="language-ts"><span class="token keyword">export</span> <span class="token keyword">interface</span> <span class="token class-name">PropertyKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span> <span class="token punctuation">{</span>
+    <span class="token keyword">readonly</span> id<span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">;</span>            <span class="token comment">// canonical namespaced id, e.g. "typeroof/fontSize"</span>
+    <span class="token keyword">readonly</span> defaultValue<span class="token operator">?</span><span class="token operator">:</span> <span class="token constant">T</span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> inherit<span class="token operator">:</span> <span class="token builtin">boolean</span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> discrete<span class="token operator">:</span> <span class="token builtin">boolean</span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> __type<span class="token operator">?</span><span class="token operator">:</span> <span class="token constant">T</span><span class="token punctuation">;</span>            <span class="token comment">// phantom TS type only</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">const</span> <span class="token constant">FONT_SIZE</span> <span class="token operator">=</span> <span class="token generic-function"><span class="token function">defineProperty</span><span class="token generic class-name"><span class="token operator">&lt;</span><span class="token builtin">number</span><span class="token operator">></span></span></span><span class="token punctuation">(</span><span class="token string">"typeroof/fontSize"</span><span class="token punctuation">,</span> <span class="token punctuation">{</span> inherit<span class="token operator">:</span> <span class="token boolean">true</span><span class="token punctuation">,</span> discrete<span class="token operator">:</span> <span class="token boolean">false</span> <span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> <span class="token constant">COLOR</span>     <span class="token operator">=</span> <span class="token generic-function"><span class="token function">defineProperty</span><span class="token generic class-name"><span class="token operator">&lt;</span>SubScope<span class="token operator">&lt;</span>ColorValue<span class="token operator">>></span></span></span><span class="token punctuation">(</span><span class="token string">"typeroof/color"</span><span class="token punctuation">,</span> <span class="token punctuation">{</span> inherit<span class="token operator">:</span> <span class="token boolean">true</span><span class="token punctuation">,</span> discrete<span class="token operator">:</span> <span class="token boolean">false</span> <span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token keyword">const</span> size <span class="token operator">=</span> scope<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token constant">FONT_SIZE</span><span class="token punctuation">)</span><span class="token punctuation">;</span>  <span class="token comment">// inferred: number | undefined</span>
+<span class="token keyword">const</span> col  <span class="token operator">=</span> scope<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token constant">COLOR</span><span class="token punctuation">)</span><span class="token punctuation">;</span>      <span class="token comment">// inferred: SubScope&lt;ColorValue> | undefined</span></code></pre>
+<p>Why this pattern fits TypeRoof:</p>
+<ul>
+<li><strong>Open &amp; distribution-friendly:</strong> any distribution or actor library can
+declare its own <code>PropertyKey&lt;MyType&gt;</code> tokens and store/read them in the same
+<code>CascadingMap</code> with full compile-time typing — no central interface to edit.</li>
+<li><strong>Kills PPS string-splitting:</strong> the token <em>is</em> both the lookup key and the
+static metadata handle (default, inherit, discrete, UI hints), eliminating
+<code>getFromRegistry</code>’s fragile split on <code>/</code>.</li>
+<li><strong>Clean serialization bridge to Metamodel:</strong> <code>PropertyKey&lt;T&gt;</code> tokens are
+<em>runtime</em> descriptors registered under their stable string <code>id</code> (e.g.
+<code>&quot;typeroof/fontSize&quot;</code>). They never get serialized directly as JS objects:
+<ul>
+<li><strong>Source values</strong> live in normal Metamodel fields (<code>NumberModel</code>,
+<code>ColorModel</code>, <code>OrderedMapModel</code>, <code>DynamicStructModel</code>) and serialize via
+Metamodel’s existing JSON serialization as always.</li>
+<li><strong>Routing config (<code>CompositorConfig</code>)</strong> references properties and purposes
+by their stable string <code>id</code> (validated via <code>ForeignKey</code> / registry against
+the registered <code>PropertyKey</code> table), so <code>CompositorConfig</code> serializes as
+plain Metamodel strings/enums/lists and round-trips cleanly across sessions
+and distributions.</li>
+<li><strong>Resolved <code>CascadingMap</code> / <code>SubScope&lt;T&gt;</code> values</strong> are <em>derived runtime
+output</em> of the Compositor — recomputed from Metamodel state, never
+serialized into the document.</li>
+</ul>
+</li>
+</ul>
+<h3><a id="3-stay-in-typescriptjavascript-keep-rustwasm-as-a-future-wire-contract-path" class="heading_anchor" href="#3-stay-in-typescriptjavascript-keep-rustwasm-as-a-future-wire-contract-path" aria-hidden="true">#</a>3. Stay in TypeScript/JavaScript; keep Rust/WASM as a future wire-contract path</h3>
+<ul>
+<li>Build the unified Compositor in strict TypeScript first (per <code>roadmap.md</code>’s
+hot/cold partition: only the small <code>t</code>-reachable subgraph runs per frame;
+everything else is change-driven via <code>StateComparison</code>).</li>
+<li>Keep declarative metadata declarative (<code>min</code>/<code>max</code>, <code>defaultValue</code>,
+<code>ForeignKey</code>, <code>Fallback</code>, <code>CompositorConfig</code>) and <code>CoherenceFunction</code>s pure
+and named, so a future mid-term JS ↔ Rust bridge can extract a canonical
+<strong>Schema IR</strong> from Metamodel definitions plus a compact <code>StateComparison</code>
+patch protocol without a big-bang rewrite.</li>
+</ul>
+<h3><a id="4-keep-metamodel-naming-aligned-with-the-codebase" class="heading_anchor" href="#4-keep-metamodel-naming-aligned-with-the-codebase" aria-hidden="true">#</a>4. Keep Metamodel naming aligned with the codebase</h3>
+<p>Keep <strong><code>TypeRoof's Metamodel</code> (TRM)</strong>, <code>draft</code>, and <code>metamorphose</code> /
+<code>metamorphoseGen</code> rather than introducing phantom renames (<code>Typecaster</code> /
+<code>cast</code>) in docs while code uses <code>metamodel</code> / <code>metamorphose</code>. Focus effort on
+shipping useful tooling and clear Developer Kit documentation.</p>
+<hr>
+<h2><a id="staged-execution-roadmap" class="heading_anchor" href="#staged-execution-roadmap" aria-hidden="true">#</a>Staged Execution Roadmap</h2>
+<p>Each stage ships concrete value behind behavioral and SHA-256 parity tests,
+avoiding big-bang rewrites.</p>
+<h3><a id="stage-0--land-completed-foundations-now-small" class="heading_anchor" href="#stage-0--land-completed-foundations-now-small" aria-hidden="true">#</a>Stage 0 — Land Completed Foundations <em>(Now, small)</em></h3>
+<ul>
+<li>Review and merge/port <strong><code>optimize/metamodel</code></strong> (8 isolated optimization
+commits + 30 behavioral tests + <code>scripts/bench-metamodel.mjs</code>; see
+<a href="../../../../../docs/archive/agentic-artefacts/thoughts/plan/2026-11-19-optimize-metamodel/"><code>2026-11-19-optimize-metamodel.md</code></a>).</li>
+<li>Publish the <strong>Developer Kit overview for TypeRoof’s Metamodel</strong> using actual
+codebase terminology (<code>metamodel</code>, <code>draft</code>, <code>metamorphose</code>) to eliminate the
+bus-factor risk.</li>
+<li><em>(Optional quick fixes from PPS Second Analysis)</em> Apply the two small,
+low-risk bug fixes while <code>type-stage</code> still uses PPS:
+<ul>
+<li><strong>H:</strong> fix nested-key lookup in <code>getFromRegistry</code> /
+<code>isInheritingPropertyFn</code> (eliminates silent <code>{ inherit: true }</code> bugs).</li>
+<li><strong>I:</strong> remove dead stubs (<code>_PPS_ENTRY_MARKER</code>, unused <code>parentPPSRecord</code>
+branches, debug noise).</li>
+</ul>
+</li>
+</ul>
+<h3><a id="stage-1--audit-current-reality-vs-roadmapmd-1-short-research-pass" class="heading_anchor" href="#stage-1--audit-current-reality-vs-roadmapmd-1-short-research-pass" aria-hidden="true">#</a>Stage 1 — Audit Current Reality vs. <code>roadmap.md</code> <em>(1 short research pass)</em></h3>
+<p>Because <code>type-stage</code> evolved extensively after <code>roadmap.md</code> was written in July:</p>
+<ul>
+<li>Inventory what already works in <code>type-stage</code> (<code>scope-resolution.mjs</code>,
+<code>CascadingMap</code>, <code>nodeProperties</code>, <code>properties-generators.mjs</code>, runions,
+<code>TOMBSTONE</code> / <code>DEMARCATION_*</code>).</li>
+<li>Inventory what still lives in <code>motion-stage</code> (<code>animation-animanion.mjs</code>,
+<code>DependentValue</code>, keyMoments, local <code>t</code> transforms) and <code>type-tools-grid</code>.</li>
+<li>Produce a crisp delta spec: which primitives can be lifted directly from
+<code>type-stage</code>, which gaps remain for <code>motion-stage</code> and routing, and what the
+exact minimal public surface of <code>lib/js/compositor</code> should be.</li>
+</ul>
+<h3><a id="stage-2--build-the-minimal-unified-compositor-core--libjscompositor-" class="heading_anchor" href="#stage-2--build-the-minimal-unified-compositor-core--libjscompositor-" aria-hidden="true">#</a>Stage 2 — Build the Minimal Unified Compositor Core (<code>lib/js/compositor</code>)</h3>
+<p>Build <code>lib/js/compositor</code> as a <strong>zero-DOM, strict-TypeScript, unit-tested leaf
+module</strong> (depending only on <code>lib/js/metamodel</code>), paired with a pure-Node
+benchmark and SHA-256 parity harness:</p>
+<ol>
+<li><strong>Typed <code>CascadingMap</code>, <code>PropertyKey&lt;T&gt;</code> tokens &amp; <code>SubScope&lt;T&gt;</code> containers:</strong>
+upgrade <code>lib/js/components/cascading-map.mjs</code> to accept typed
+<code>PropertyKey&lt;T&gt;</code> tokens (backed by canonical string <code>id</code>s) and
+inherit-as-unit <code>SubScope&lt;T&gt;</code> containers (<code>ColorValue</code>,
+<code>AxisLocationsValue</code>, <code>Leading</code>, <code>Margins</code>) with explicit opt-in partial
+override.</li>
+<li><strong>Unified runion graph:</strong> single dependency graph unifying <code>SyntheticValue</code>,
+<code>DependentValue</code>, and arity-0 manual overrides via <code>topologicalSortKahn</code>.</li>
+<li><strong>Cold / Hot partition &amp; discrete-step policy:</strong>
+<ul>
+<li>Cold subgraph: invalidated only by <code>StateComparison</code>, fully cached.</li>
+<li>Hot subgraph: reachable from <code>t</code>, recomputed per frame against cold-cached
+inputs.</li>
+<li>Per-output <code>discrete</code> (hold-then-step) vs. <code>continuous</code> (lerp) declaration.</li>
+</ul>
+</li>
+<li><strong>Routing &amp; inheritance engine:</strong> <code>eigen</code> vs. <code>slot</code>, deterministic
+<code>purposeChain</code> resolution, <code>propagate</code> / purpose re-export, and unified
+3-layer defaults (<code>local → routed/inherited → schema default</code>).</li>
+<li><strong><code>CompositorConfig</code> Metamodel model:</strong> serializable, validated per-scope
+routing configuration with sensible zero-config defaults.</li>
+</ol>
+<h3><a id="stage-3--migrate-type-stage-onto-the-unified-compositor-retire-pps-gradually" class="heading_anchor" href="#stage-3--migrate-type-stage-onto-the-unified-compositor-retire-pps-gradually" aria-hidden="true">#</a>Stage 3 — Migrate <code>type-stage</code> Onto the Unified Compositor (Retire PPS Gradually)</h3>
+<ul>
+<li>Run <code>type-stage</code>’s <code>scope-resolution</code> on the Compositor’s cold path, verifying
+1:1 behavioral and SHA-256 output parity against existing <code>type-stage</code>
+fixtures and tests.</li>
+<li>Co-locate property key-layout definitions with their runions (eliminating the
+split between <code>properties-generators.mjs</code> and <code>get*PPSMap</code> factories),
+retiring <code>ProcessedPropertiesSystemRecord</code> and the duplicated <code>getDefaults</code>
+implementations subsystem by subsystem.</li>
+<li><strong>Outcome:</strong> <code>type-stage</code> loses PPS fragility and gains native support for
+<code>eigen</code>/<code>slot</code> routing and embedded hot <code>t</code> subgraphs.</li>
+</ul>
+<h3><a id="stage-4--migrate-motion-stage-onto-the-unified-compositor-delete-animanion-" class="heading_anchor" href="#stage-4--migrate-motion-stage-onto-the-unified-compositor-delete-animanion-" aria-hidden="true">#</a>Stage 4 — Migrate <code>motion-stage</code> Onto the Unified Compositor (Delete <code>Animanion</code>)</h3>
+<ul>
+<li>Express keyMoment interpolation and <code>t</code> transforms as regular hot runion nodes
+in the same Compositor graph.</li>
+<li>Replace <code>LocalScopeAnimanion</code> and <code>HierarchicalScopeAnimanion</code> with the
+Compositor + hot/cold partition, verifying frame-by-frame numerical parity on
+existing <code>motion-stage</code> timelines.</li>
+<li><strong>Outcome:</strong> <code>TypeSpecnion</code> and <code>Animanion</code> are unified into one scope engine.</li>
+</ul>
+<h3><a id="stage-5--cross-stage-composition--reusable-actor-libraries-product-payoff" class="heading_anchor" href="#stage-5--cross-stage-composition--reusable-actor-libraries-product-payoff" aria-hidden="true">#</a>Stage 5 — Cross-Stage Composition &amp; Reusable Actor Libraries <em>(Product Payoff)</em></h3>
+<p>With both stages on the same Compositor:</p>
+<ol>
+<li><strong>Reusable actor library pilot:</strong> build 2–3 concrete reusable animated actors
+with explicit <code>eigen</code> properties and <code>slot</code> <code>purposeChain</code> bindings, plus a
+Metamodel-driven <strong>Slot / Routing Inspector UI</strong>.</li>
+<li><strong>Embed across stages in both directions:</strong>
+<ul>
+<li>Drop an animated actor inside a <code>type-stage</code> document (slots inherit the
+document’s typography/palette; hot <code>t</code> animates independently of cold
+layout).</li>
+<li>Drop a <code>type-stage</code> text block inside a <code>motion-stage</code> scene (continuous
+properties animate smoothly; discrete properties hold-and-step).</li>
+</ul>
+</li>
+<li><strong>Portable actor package format:</strong> serialize and load reusable actors as
+standalone Metamodel bundles for sharing across projects and distributions.</li>
+</ol>
+<h3><a id="stage-6--deferred-only-when-earned-by-real-demand" class="heading_anchor" href="#stage-6--deferred-only-when-earned-by-real-demand" aria-hidden="true">#</a>Stage 6 — Deferred (Only When Earned by Real Demand)</h3>
+<ul>
+<li><strong>Optional node-graph UI (sub-modules, actor rigging, app prototyping):</strong>
+<code>type-stage</code> and <code>motion-stage</code> intentionally keep their fixed, domain-focused
+UIs — users should not be forced into wires for everyday editing. However,
+because the Compositor’s core model is already a typed DAG (runions/scopes as
+nodes, typed <code>PropertyKey&lt;T&gt;</code> slots as input sockets, propagated purposes as
+output sockets, <code>eigen</code> fields as node parameters, <code>CompositorConfig</code> as
+edges, and cold/hot partitioning for live preview), a node-based editor
+(similar in spirit to Blender Geometry/Shader Nodes) can layer on top later as
+an optional view or distribution — especially useful for rigging reusable
+actors, wiring sub-modules, or visually prototyping cross-stage (<code>type-stage</code>
+↔ <code>motion-stage</code>) apps without changing the core engine.</li>
+<li><strong><code>ValueSpace</code> unification</strong> (grid ↔ animation continuous/discrete design
+space exploration, video frame-rate sync — see <code>roadmap.md</code>).</li>
+<li><strong>Rust / WASM interop</strong> (extract canonical Schema IR from Metamodel + compact
+<code>StateComparison</code> patch wire format for native/CLI/export/layout consumers,
+before ever considering porting the full runtime).</li>
+<li><strong>Standalone package extraction</strong> (<code>@typeroof/metamodel</code>,
+<code>@typeroof/compositor</code>) once multiple real distributions actively share them.</li>
+</ul>
+<hr>
+<h2><a id="related-documents" class="heading_anchor" href="#related-documents" aria-hidden="true">#</a>Related Documents</h2>
+<ul>
+<li><a href="../../../../../docs/archive/planning/compositor/roadmap/"><code>roadmap.md</code></a> — Original Compositor concepts, routing design,
+<code>ValueSpace</code>, and 2026-07-20 runion/hot-cold addendum.</li>
+<li><a href="../../../../../docs/planning/pps-system/2026-09-19-initial-analysis/"><code>pps-system/2026-09-19-initial-analysis.md</code></a>
+&amp; <a href="../../../../../docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/"><code>pps-system/2026-09-19-second-analysis_Fable-5.1.md</code></a>
+— Analysis of PPS pain points, generator↔ppsMap contract, and registry lookup
+bugs.</li>
+<li><a href="../../../../../docs/archive/agentic-artefacts/thoughts/plan/2026-11-19-optimize-metamodel/"><code>2026-11-19-optimize-metamodel.md</code></a>
+— Metamodel 8× optimization stack, benchmark harness, and V8 profile.</li>
+<li><a href="../../../../../docs/community/community-protocol/"><code>community/community-protocol.md</code></a>
+— Distributions, Inception/Incubation flow, and cross-distribution ecosystem.</li>
+</ul>
+<h2><a id="signature" class="heading_anchor" href="#signature" aria-hidden="true">#</a>Signature</h2>
+<p>model: google/gemini-4-neon
+provider: openrouter
+agent: goose v1.60.1</p>
+<hr /><small class="agent-created-note">This file was created with an agent.</small></article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>

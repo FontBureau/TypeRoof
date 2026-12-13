@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title> - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../../../../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../../../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../../../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="optimize-libjsmetamodel--running-plan--catalogue" class="heading_anchor" href="#optimize-libjsmetamodel--running-plan--catalogue" aria-hidden="true">#</a>Optimize <code>lib/js/metamodel</code> — Running Plan &amp; Catalogue</h1>
+<ul>
+<li><strong>Branch:</strong> <code>optimize/metamodel</code> (base: <code>ab3daa27</code>)</li>
+<li><strong>Started:</strong> 2026-11-19</li>
+<li><strong>Goal:</strong> Optimize <code>lib/js/metamodel</code> performance — primarily <code>metamorphose</code> / <code>metamorphoseGen</code> and <code>compare.ts</code> / <code>StateComparison</code> — using a fast standalone Node checking &amp; benchmarking loop, one isolated concept per commit, with drive-by behavioral unit tests and clear per-commit reports so the operator can inspect and selectively port concepts.</li>
+<li><strong>Red-herring policy:</strong> Rejected / neutral / net-negative approaches are placed on dedicated branch(es) (<code>optimize/metamodel-red-herring/&lt;slug&gt;</code>) for review and logged in the <strong>Red Herrings / Rejected Experiments</strong> section below; <code>optimize/metamodel</code> stays a clean stack of proven wins. Any useful drive-by behavioral tests discovered during a red-herring experiment are kept on <code>optimize/metamodel</code>.</li>
+<li><strong>Archive policy (per <code>COLLABORATION.md</code>):</strong> Once the whole effort concludes, archive this document under <code>docs/planning/agentic-artefacts/thoughts/plans/</code>.</li>
+</ul>
+<hr>
+<h2><a id="current-status--resume-pointer" class="heading_anchor" href="#current-status--resume-pointer" aria-hidden="true">#</a>Current Status / Resume Pointer</h2>
+<ul>
+<li><strong>Status:</strong> <strong>COMPLETE</strong> (archived to <code>docs/planning/agentic-artefacts/thoughts/plans/2026-11-19-optimize-metamodel.md</code>).</li>
+<li><strong>Final commit of optimizations:</strong> <code>22a0b681</code> (Opt 8). Post-Opt-8 V8 CPU profile (6,908 samples across all 11 scenarios) confirmed a flat profile with no single function above 5.8% self-time — diminishing returns reached.</li>
+<li><strong>Completed optimization stack (8 accepted optimizations, 0 red herrings):</strong>
+<ol>
+<li><s><strong>[HUGE — #1 in profile] Fix exponential <code>O(4^D)</code> proxy recursion in <code>_PotentialWriteProxy.hasDraft()</code> / <code>_handlerGet</code></strong></s> — <strong>DONE in Step 3 (<code>9ebd1a27</code>)</strong> (<code>deep_leaf_metamorphose</code> <strong>23.7×</strong> faster, <code>noop_proxy_draft</code> <strong>77.9×</strong> faster).</li>
+<li><s><strong>[HUGE — #2 in profile] <code>Path</code> construction &amp; <code>compare.ts</code> / <code>StateComparison</code></strong></s> — <strong>DONE in Step 4 (<code>838bd46f</code>)</strong> (<code>deep_leaf_compare</code> <strong>4.7×</strong>, <code>initial_comparison_full</code> <strong>3.6×</strong>, <code>wide_list</code> <strong>2.7×</strong>, <code>dependency_cascade</code> <strong>2.4×</strong>, <code>wide_map_unordered</code> <strong>2.3×</strong>, <code>initial_comparison_filtered</code> <strong>1.9×</strong>; full bench suite down from 6.5 s → 2.1 s).</li>
+<li><s><strong>[BIG — #3 in profile] <code>OrderedMap</code> <code>KEYS_ALPHA</code> sorting (<code>sort_alpha</code>)</strong></s> — <strong>DONE in Step 5 (<code>2e83fc9c</code>)</strong> (<code>wide_map_alpha_edit_and_compare</code> <strong>4.56×</strong> faster: 4.38 ms → <strong>959.8 µs</strong>, now matching unordered map speed; full bench suite down to <strong>1.7 s</strong>).</li>
+<li><s><strong>[HUGE — EVERY MODEL IN DICTIONARY MODE] Replace <code>delete</code> (<code>OLD_STATE</code>, <code>_LOCAL_PROXIES</code>, <code>_OLD_TO_NEW_SLOT</code>, <code>_PRIMARY_SERIALIZED_VALUE</code>, <code>dependencies</code>) with <code>null</code> + eliminate <code>Object.defineProperty</code> descriptor churn</strong></s> — <strong>DONE in Step 6 (<code>ebedb926</code>)</strong> (<code>%HasFastProperties</code> flipped <code>false → true</code> across ALL 8 model classes; <code>deserialize_root</code> <strong>2.34×</strong> faster + <strong>95% less heap</strong>, <code>deep_leaf_metamorphose</code> <strong>1.78×</strong>, <code>dependency_cascade</code> <strong>1.59×</strong>, <code>initial_comparison_full</code> <strong>1.50×</strong>, <code>wide_list</code> <strong>1.43×</strong>, <code>wide_map_unordered</code> <strong>1.28×</strong>, <code>get_entry_paths</code> <strong>1.22×</strong>; full bench suite down to <strong>1.25 s</strong>!).</li>
+<li><s><strong>[MEDIUM] <code>util.ts</code> (<code>collectDependencies</code>, <code>objectEntriesAreEqual</code>) &amp; <code>accessors.ts</code> (<code>_getEntry</code>, <code>getAllPathsAndValues</code>)</strong></s> — <strong>DONE in Step 7 (<code>c6d5cafb</code>)</strong> (<code>deserialize_root</code> −21%, <code>dependency_cascade</code> −8.8%, <code>wide_map_unordered</code> −6.3%, <code>get_entry_paths</code> −6.1%, <code>initial_comparison_filtered</code> −4.4%, <code>deep_leaf_metamorphose</code> −3.6%; zero-allocation empty-dep fast path + single-pass <code>collectDependencies</code>).</li>
+<li><s><strong>[BIG] <code>_AbstractStructModel</code>, <code>_AbstractListModel</code>, and <code>_AbstractOrderedMapModel</code> hot loops</strong></s> — <strong>DONE in Step 8 (<code>7f017c53</code>)</strong> (paired A/B vs. <code>c6d5cafb</code>: <code>wide_list</code> <strong>2.28×</strong> / −56%, <code>wide_map_alpha</code> <strong>2.20×</strong> / −55%, <code>wide_map_unordered</code> <strong>1.98×</strong> / −50%, <code>get_entry_paths</code> <strong>1.84×</strong> / −46%, <code>noop_proxy_draft</code> <strong>1.81×</strong> / −45%, <code>dependency_cascade</code> <strong>1.80×</strong> / −45%, <code>deep_leaf_metamorphose</code> <strong>1.56×</strong> / −36%, <code>initial_comparison_filtered</code> <strong>1.34×</strong> / −25%, <code>deep_leaf_compare</code> <strong>1.28×</strong> / −22%, <code>initial_comparison_full</code> <strong>1.21×</strong> / −18%, <code>deserialize_root</code> <strong>1.13×</strong> / −11%).</li>
+<li><s><strong>[BIG for deserialization] Sync fast-path for <code>_BaseSimpleModel</code> + plain field-only struct <code>#_metamorphoseGen</code> + allocation-light <code>_deserializeToMap</code></strong></s> — <strong>DONE in Step 9 (<code>625595b9</code>)</strong> (interleaved A/B vs. <code>7f017c53</code>: <code>deserialize_root</code> <strong>1.57×</strong> faster: 12.17 ms → <strong>7.75 ms</strong> / −36.3%; pure 100k simple-model lifecycle <strong>1.48×</strong> faster on CPU time).</li>
+<li><s><strong>[BIG for compare &amp; initial comparison] Cache <code>Path._defaultString</code> + direct container walks &amp; parallel value array in <code>compare.ts</code></strong></s> — <strong>DONE in Step 10</strong> (vs. <code>625595b9</code>: <code>initial_comparison_full</code> <strong>2.05×</strong> faster / heap 7,238 KB → <strong>2,667 KB</strong>, <code>initial_comparison_filtered</code> <strong>2.03×</strong> faster / heap 90 KB → <strong>45 KB</strong>, <code>deep_leaf_compare</code> <strong>1.21×</strong>, <code>wide_map_alpha</code> <strong>1.51×</strong>; cumulative sum of medians across all 11 scenarios reaches <strong>8.00×</strong> faster vs. baseline <code>864dfa79</code>).</li>
+</ol>
+</li>
+</ul>
+<hr>
+<h2><a id="baseline-measurements--v8-cpu-profile" class="heading_anchor" href="#baseline-measurements--v8-cpu-profile" aria-hidden="true">#</a>Baseline Measurements &amp; V8 CPU Profile</h2>
+<p>Captured on <strong>Node v24.22.1</strong> at commit <code>43250c36</code> via <code>scripts/bench-metamodel.mjs</code> (full run: ~6.5 s without <code>--gc</code>; ~22 s with <code>--expose-gc --gc</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align:right">Median</th>
+<th style="text-align:right">IQR</th>
+<th style="text-align:right">Heap delta/op (<code>--gc</code>)</th>
+<th>Digest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>deserialize_root</code></td>
+<td style="text-align:right">20.58 ms</td>
+<td style="text-align:right">3.53 ms</td>
+<td style="text-align:right">19,880 KB</td>
+<td><code>1ba1164ab5c59158</code></td>
+</tr>
+<tr>
+<td><code>deep_leaf_metamorphose</code></td>
+<td style="text-align:right">4.75 ms</td>
+<td style="text-align:right">271 µs</td>
+<td style="text-align:right">1,651 KB</td>
+<td><code>29581d44cff2dfba:2e741b3c3c662f56</code></td>
+</tr>
+<tr>
+<td><code>deep_leaf_compare</code></td>
+<td style="text-align:right">217.9 µs</td>
+<td style="text-align:right">5.0 µs</td>
+<td style="text-align:right">642 KB</td>
+<td><code>2e741b3c3c662f56</code></td>
+</tr>
+<tr>
+<td><code>noop_proxy_draft</code></td>
+<td style="text-align:right">2.26 ms</td>
+<td style="text-align:right">46.2 µs</td>
+<td style="text-align:right">2,447 KB</td>
+<td><code>same-ref</code></td>
+</tr>
+<tr>
+<td><code>dependency_cascade</code></td>
+<td style="text-align:right">8.58 ms</td>
+<td style="text-align:right">242 µs</td>
+<td style="text-align:right">2,462 KB</td>
+<td><code>df00924c21245627:5fba6a35d4fb4b30</code></td>
+</tr>
+<tr>
+<td><code>wide_list_edit_and_compare</code></td>
+<td style="text-align:right">1.93 ms</td>
+<td style="text-align:right">152 µs</td>
+<td style="text-align:right">3,270 KB</td>
+<td><code>307c6da5d989834f:74ca187a4924772a</code></td>
+</tr>
+<tr>
+<td><code>wide_map_unordered_edit_and_compare</code></td>
+<td style="text-align:right">2.28 ms</td>
+<td style="text-align:right">33.3 µs</td>
+<td style="text-align:right">3,256 KB</td>
+<td><code>2a460137c86eb153:72545fd682476cc5</code></td>
+</tr>
+<tr>
+<td><code>wide_map_alpha_edit_and_compare</code></td>
+<td style="text-align:right">5.68 ms</td>
+<td style="text-align:right">517 µs</td>
+<td style="text-align:right">3,559 KB</td>
+<td><code>703d1ae0f72809e8:72545fd682476cc5</code></td>
+</tr>
+<tr>
+<td><code>initial_comparison_full</code></td>
+<td style="text-align:right">31.09 ms</td>
+<td style="text-align:right">1.13 ms</td>
+<td style="text-align:right">52,256 KB</td>
+<td><code>c4b0a1dfdf15b62a</code></td>
+</tr>
+<tr>
+<td><code>initial_comparison_filtered</code></td>
+<td style="text-align:right">511.3 µs</td>
+<td style="text-align:right">9.6 µs</td>
+<td style="text-align:right">374 KB</td>
+<td><code>4bbf1f10efccc316</code></td>
+</tr>
+<tr>
+<td><code>get_entry_paths</code></td>
+<td style="text-align:right">380.0 µs</td>
+<td style="text-align:right">4.0 µs</td>
+<td style="text-align:right">168 KB</td>
+<td><code>400</code></td>
+</tr>
+</tbody>
+</table>
+<h3><a id="top-v8-cpu-profile-hotspots-by-scenario" class="heading_anchor" href="#top-v8-cpu-profile-hotspots-by-scenario" aria-hidden="true">#</a>Top V8 CPU Profile Hotspots (by scenario)</h3>
+<ol>
+<li><strong><code>deep_leaf_metamorphose</code> (4.75 ms) &amp; <code>noop_proxy_draft</code> (2.26 ms)</strong>:
+<ul>
+<li><code>_PotentialWriteProxy._handlerGet</code>: <strong>42–45%</strong></li>
+<li><code>_PotentialWriteProxy.hasDraft</code>: <strong>12–15%</strong></li>
+<li><code>_AbstractStructModel[_HAS_DRAFT_FOR_PROXY]</code> / <code>_HAS_DRAFT_FOR_OLD_STATE_KEY</code>: <strong>11–15%</strong></li>
+<li><code>createMethodProxy</code> + <code>apply</code> + <code>get isDraft</code>: <strong>16%</strong></li>
+<li><strong>Root cause found:</strong> Calling <code>this.parent[_HAS_DRAFT_FOR_OLD_STATE_KEY](this.key)</code> on a <em>parent that is itself a Proxy</em> goes through the parent’s <code>_handlerGet</code> (which calls <code>parent.hasDraft()</code>), wraps the method in a fresh <code>createMethodProxy</code>, calls <code>apply()</code> (which calls <code>parent.hasDraft()</code> <em>again</em>), and inside <code>_HAS_DRAFT_FOR_OLD_STATE_KEY</code> reads <code>this.isDraft</code> on the Proxy (which triggers <code>_handlerGet</code> -&gt; <code>parent.hasDraft()</code> -&gt; <code>Reflect.get</code> -&gt; <code>this[_IS_DRAFT_MARKER]</code> -&gt; <code>_handlerGet</code> -&gt; <code>parent.hasDraft()</code>). Each level amplifies calls by <strong>~4×</strong>, yielding <strong>O(4^D)</strong>: at depth 7, a <em>single</em> read triggers <strong>475,016 <code>_handlerGet</code> calls</strong>!</li>
+</ul>
+</li>
+<li><strong><code>deep_leaf_compare</code> (218 µs), <code>initial_comparison_full</code> (31.1 ms), <code>dependency_cascade</code> (8.58 ms)</strong>:
+<ul>
+<li><code>Path</code> constructor + <code>sanitize</code> + <code>toString</code>: <strong>25–50%</strong></li>
+<li><code>rawCompare</code> + <code>compare</code> + <code>_getRootChangedMap</code>: <strong>20–30%</strong></li>
+<li><code>getAllPathsAndValues</code> (recursive generator spread): <strong>15%</strong> of <code>initial_comparison_full</code></li>
+<li><code>_getOwn</code> / <code>get</code>: <strong>10–11%</strong> (caused by <code>_getRootChangedMap</code> calling <code>getEntry(newState, path)</code> to re-walk from root for every changed path!)</li>
+</ul>
+</li>
+<li><strong><code>wide_map_alpha_edit_and_compare</code> (5.68 ms)</strong>:
+<ul>
+<li><code>sort_alpha</code> (<code>a.localeCompare(b, undefined, { sensitivity: &quot;base&quot; })</code>): <strong>49.0%</strong> (re-sorts all 800 keys on value-only edits + constructs collation options on every comparison).</li>
+</ul>
+</li>
+<li><strong><code>deserialize_root</code> (20.6 ms)</strong>:
+<ul>
+<li><code>#_metamorphoseGen</code> (struct): <strong>11.5%</strong>, <code>_lockItem</code>: <strong>7.0%</strong>, GC: <strong>6.9%</strong>, <code>GenericModel.metamorphoseGen</code>: <strong>5.9%</strong>, <code>_getOwn</code>: <strong>5.6%</strong>, <code>_AbstractStructModel</code> ctor: <strong>4.2%</strong>, <code>sort_alpha</code>: <strong>3.9%</strong>, <code>NumberModel.metamorphoseGen</code>: <strong>3.3%</strong>.</li>
+<li><code>--trace-deopt</code> shows numerous <code>wrong map</code> deopts on model constructors, <code>hasOwn</code>, <code>_getOwn</code>, <code>_lockItem</code>, <code>#_metamorphoseGen</code>, <code>metamorphoseGen</code> (consistent with <code>delete</code> + <code>Object.defineProperty</code> shape churn).</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2><a id="accepted-optimization-catalogue" class="heading_anchor" href="#accepted-optimization-catalogue" aria-hidden="true">#</a>Accepted Optimization Catalogue</h2>
+<h3><a id="opt-1--fix-exponential-o4d-proxy-trap-recursion-in-_potentialwriteproxy" class="heading_anchor" href="#opt-1--fix-exponential-o4d-proxy-trap-recursion-in-_potentialwriteproxy" aria-hidden="true">#</a>Opt 1 — Fix exponential <code>O(4^D)</code> proxy-trap recursion in <code>_PotentialWriteProxy</code></h3>
+<ul>
+<li><strong>Commit:</strong> <code>9ebd1a27</code> — <code>[metamodel/proxy] eliminate O(4^D) proxy-trap recursion in _PotentialWriteProxy</code></li>
+<li><strong>Hypothesis:</strong> When traversing nested models through a draft (<code>draft.get(a).get(b).get(c)...</code>), every proxy check <code>parent[_HAS_DRAFT_FOR_OLD_STATE_KEY](key)</code> invoked the parent Proxy’s <code>_handlerGet</code> trap, wrapped the method in a fresh <code>createMethodProxy</code>, ran <code>apply</code>, and read <code>this.isDraft</code> on the Proxy — multiplying <code>hasDraft()</code> / <code>_handlerGet</code> calls by ~4× per nesting level (<code>O(4^D)</code>). At depth 7, a single leaf read triggered 475,016 <code>_handlerGet</code> calls and 52,806 <code>createMethodProxy</code> allocations.</li>
+<li><strong>Touchpoints:</strong> <code>lib/js/metamodel/potential-write-proxy.ts</code>:
+<ul>
+<li><code>hasDraft()</code> &amp; <code>create()</code>: query <code>parent[GET_DRAFT]</code> directly; if <code>undefined</code>, parent has no draft (so child cannot have one either — return <code>false</code> immediately); if a draft exists, call <code>parentDraft[_HAS_DRAFT_FOR_OLD_STATE_KEY](key)</code> on the raw draft instead of through the Proxy.</li>
+<li><code>create()</code>: check <code>IS_WRAPPER_TYPE</code> / <code>hasOwn</code> on <code>parentImmutable</code> directly when <code>parent</code> is a proxy (avoids extra proxy traps + method-proxy allocation).</li>
+<li><code>_handlerGet()</code>: when <code>receiver === this.proxy</code>, pass <code>this.hasDraft() ? this.getDraft() : target</code> as the <code>Reflect.get</code> receiver so prototype getters (<code>value</code>, <code>isDraft</code>, <code>length</code>) read <code>this._value</code> on the real object instead of re-entering <code>_handlerGet</code>.</li>
+<li><code>createMethodProxy()</code>: hoist <code>GETTER_APIS = new Set([&quot;get&quot;])</code> to module level and drop redundant <code>.bind(this)</code> / intermediate handler object.</li>
+</ul>
+</li>
+<li><strong>Drive-by tests added:</strong> <code>lib/js/metamodel/metamodel.test.mjs</code> (+3 tests):
+<ul>
+<li>Deeply nested proxy chains stay synchronized when drafts escalate via sibling chains.</li>
+<li>Deep proxy disconnection when an ancestor slot is replaced via <code>set()</code>.</li>
+<li>Iterating a proxied container (<code>for (const [, child] of draft.get(&quot;tags&quot;))</code>) yields proxied children that escalate writes.</li>
+</ul>
+</li>
+<li><strong>Subtle invariant verified during implementation:</strong> In <code>createMethodProxy</code>’s <code>apply</code> trap, <code>draftOrThis</code> MUST stay <code>thisArgument</code> (the proxy) when no draft exists yet — NOT <code>self.immutable</code> — because container methods like <code>[Symbol.iterator]</code> call <code>this.get(key)</code> internally and depend on <code>this</code> being the proxy so yielded items are proxified! Caught immediately by full <code>npm test</code> (<code>type-stage-viewer-behavior</code> G7) and now pinned by a dedicated metamodel unit test.</li>
+<li><strong>Call-count reduction (depth 7 single read):</strong>
+<ul>
+<li><code>_handlerGet</code>: <strong>475,016 → 429</strong> (<strong>1,107× fewer</strong>)</li>
+<li><code>hasDraft</code>: <strong>211,107 → 428</strong> (<strong>493× fewer</strong>)</li>
+<li><code>createMethodProxy</code>: <strong>52,806 → 49</strong> (<strong>1,078× fewer</strong>)</li>
+</ul>
+</li>
+<li><strong>Benchmark delta (median of 3 runs vs. baseline <code>864dfa79</code>, all digests <code>OK</code>):</strong></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align:right">Baseline</th>
+<th style="text-align:right">After Opt 1</th>
+<th style="text-align:right">Delta</th>
+<th style="text-align:right">Speedup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>deep_leaf_metamorphose</code></td>
+<td style="text-align:right">4.75 ms</td>
+<td style="text-align:right"><strong>200.2 µs</strong></td>
+<td style="text-align:right"><strong>−95.8%</strong></td>
+<td style="text-align:right"><strong>23.7×</strong></td>
+</tr>
+<tr>
+<td><code>noop_proxy_draft</code></td>
+<td style="text-align:right">2.26 ms</td>
+<td style="text-align:right"><strong>29.0 µs</strong></td>
+<td style="text-align:right"><strong>−98.7%</strong></td>
+<td style="text-align:right"><strong>77.9×</strong></td>
+</tr>
+<tr>
+<td><code>deserialize_root</code></td>
+<td style="text-align:right">20.58 ms</td>
+<td style="text-align:right">19.33 ms</td>
+<td style="text-align:right">−6.1%</td>
+<td style="text-align:right">1.06×</td>
+</tr>
+<tr>
+<td><code>dependency_cascade</code></td>
+<td style="text-align:right">8.58 ms</td>
+<td style="text-align:right">8.18 ms</td>
+<td style="text-align:right">−4.6%</td>
+<td style="text-align:right">1.05×</td>
+</tr>
+<tr>
+<td><code>wide_map_unordered_edit_and_compare</code></td>
+<td style="text-align:right">2.28 ms</td>
+<td style="text-align:right">2.17 ms</td>
+<td style="text-align:right">−5.0%</td>
+<td style="text-align:right">1.05×</td>
+</tr>
+<tr>
+<td><code>wide_map_alpha_edit_and_compare</code></td>
+<td style="text-align:right">5.68 ms</td>
+<td style="text-align:right">5.29 ms</td>
+<td style="text-align:right">−6.9%</td>
+<td style="text-align:right">1.07×</td>
+</tr>
+<tr>
+<td><code>initial_comparison_full</code></td>
+<td style="text-align:right">31.09 ms</td>
+<td style="text-align:right">29.97 ms</td>
+<td style="text-align:right">−3.6%</td>
+<td style="text-align:right">1.04×</td>
+</tr>
+<tr>
+<td><code>deep_leaf_compare</code></td>
+<td style="text-align:right">217.9 µs</td>
+<td style="text-align:right">213.9 µs</td>
+<td style="text-align:right">−1.8%</td>
+<td style="text-align:right">1.02×</td>
+</tr>
+<tr>
+<td><code>wide_list_edit_and_compare</code></td>
+<td style="text-align:right">1.93 ms</td>
+<td style="text-align:right">1.88 ms</td>
+<td style="text-align:right">−2.7%</td>
+<td style="text-align:right">1.03×</td>
+</tr>
+<tr>
+<td><code>initial_comparison_filtered</code></td>
+<td style="text-align:right">511.3 µs</td>
+<td style="text-align:right">500.8 µs</td>
+<td style="text-align:right">−2.1%</td>
+<td style="text-align:right">1.02×</td>
+</tr>
+<tr>
+<td><code>get_entry_paths</code></td>
+<td style="text-align:right">380.0 µs</td>
+<td style="text-align:right">374.6 µs</td>
+<td style="text-align:right">−1.4%</td>
+<td style="text-align:right">1.01×</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Heap delta/op (<code>--gc</code>):</strong> <code>deep_leaf_metamorphose</code>: <strong>1,651 KB → 164.5 KB (−90%)</strong>; <code>noop_proxy_draft</code>: <strong>2,447 KB → 20.4 KB (−99.2%)</strong>.</li>
+<li><strong>Porting notes:</strong> Very small, self-contained change in <code>potential-write-proxy.ts</code> (~35 lines net). Zero API or semantic change; huge win in TypeRoof’s deeply nested document and TypeSpec trees (depth 6–12).</li>
+</ul>
+<h3><a id="opt-2--optimize-path-construction-and-comparets--statecomparison" class="heading_anchor" href="#opt-2--optimize-path-construction-and-comparets--statecomparison" aria-hidden="true">#</a>Opt 2 — Optimize <code>Path</code> construction and <code>compare.ts</code> / <code>StateComparison</code></h3>
+<ul>
+<li><strong>Commit:</strong> <code>838bd46f</code> — <code>[metamodel/compare+path] stack-based compare walk, value capture, and Path fast-path</code></li>
+<li><strong>Hypothesis:</strong> V8 CPU profiles showed <code>Path</code> construction (<code>sanitize</code> <code>.map().flat()</code> + 4× <code>Object.defineProperty</code> + <code>toString</code> <code>[prefix, ...parts].join</code>), <code>rawCompare</code>’s recursive generator <code>O(depth²)</code> path-spread copying, <code>getAllPathsAndValues</code> recursive generator copying, and <code>_getRootChangedMap</code> re-walking the state tree from root via <code>getEntry()</code> for every changed path accounted for 40–75% of all comparison scenarios.</li>
+<li><strong>Touchpoints:</strong>
+<ul>
+<li><code>lib/js/metamodel/path.ts</code>:
+<ul>
+<li>Direct property assignment + <code>Object.freeze(this)</code> instead of 4× <code>Object.defineProperty</code> per <code>Path</code>.</li>
+<li>Allocation-light <code>Path.sanitize</code> (single pass, skips <code>.split()</code> when no separator, no <code>.map().flat()</code>).</li>
+<li><code>Path.fromCleanParts(explicitAnchoring, parts)</code> fast path for already-clean model keys (validates cleanly and falls back to full <code>fromParts</code> if any segment contains <code>/</code>, <code>.</code>, <code>..</code>, or <code>&quot;&quot;</code>). Used by <code>compare</code>, <code>StateComparison</code>, <code>InitialStateComparison</code>, and <code>Path.slice</code>.</li>
+<li><code>Path.toString</code>: avoid <code>[prefix, ...this.parts].join(...)</code> spread array allocation.</li>
+</ul>
+</li>
+<li><code>lib/js/metamodel/compare.ts</code>:
+<ul>
+<li>Replace recursive generator <code>rawCompare</code> with stack-based <code>_walkCompare(oldState, newState, pathStack, emit)</code> (eliminates <code>O(depth²)</code> array copies and nested generator frames while keeping identical traversal order; <code>rawCompare</code> and <code>compare</code> remain public generators wrapping <code>_walkCompare</code>).</li>
+<li>Direct indexed reads on <code>_AbstractListModel.value</code> and <code>_AbstractOrderedMapModel.value</code> instead of integer↔string <code>keyToIndex</code> / <code>String(i)</code> / <code>has()</code> / <code>get()</code> round-trips.</li>
+<li>Capture <code>newEntry</code> alongside <code>(status, data, path)</code> in <code>StateComparison</code> and <code>InitialStateComparison</code> (<code>_walkAllPathsAndValues</code> stack walk + <code>getEntry</code> capture in filtered initial comparisons), so <code>_getRootChangedMap()</code> reuses the already-resolved entries instead of re-walking from root.</li>
+<li>Hoist constant status <code>Set</code>s out of <code>_getRootChangedMap()</code> and avoid double <code>Map.has()</code> + <code>Map.get()</code> in <code>getDetaislMap()</code> / <code>getChangedMap()</code>.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Drive-by tests added:</strong> <code>lib/js/metamodel/metamodel.test.mjs</code> (+1 comprehensive <code>Path</code> behavioral test covering anchoring, <code>toString</code>, sanitization of <code>//</code>/<code>.</code>/<code>..</code>/numbers, <code>append</code>, <code>slice</code>, <code>parent</code>, <code>startsWith</code>, <code>equals</code>, <code>toRelative</code>).</li>
+<li><strong>Benchmark delta (median of 3 runs vs. post-Opt-1 <code>9ebd1a27</code>, all digests <code>OK</code>):</strong></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align:right">Before (Opt 1)</th>
+<th style="text-align:right">After Opt 2</th>
+<th style="text-align:right">Delta</th>
+<th style="text-align:right">Speedup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>deep_leaf_compare</code></td>
+<td style="text-align:right">218.0 µs</td>
+<td style="text-align:right"><strong>46.0 µs</strong></td>
+<td style="text-align:right"><strong>−78.9%</strong></td>
+<td style="text-align:right"><strong>4.74×</strong></td>
+</tr>
+<tr>
+<td><code>initial_comparison_full</code></td>
+<td style="text-align:right">30.80 ms</td>
+<td style="text-align:right"><strong>8.48 ms</strong></td>
+<td style="text-align:right"><strong>−72.5%</strong></td>
+<td style="text-align:right"><strong>3.63×</strong></td>
+</tr>
+<tr>
+<td><code>wide_list_edit_and_compare</code></td>
+<td style="text-align:right">1.99 ms</td>
+<td style="text-align:right"><strong>739.5 µs</strong></td>
+<td style="text-align:right"><strong>−62.8%</strong></td>
+<td style="text-align:right"><strong>2.69×</strong></td>
+</tr>
+<tr>
+<td><code>dependency_cascade</code></td>
+<td style="text-align:right">8.37 ms</td>
+<td style="text-align:right"><strong>3.45 ms</strong></td>
+<td style="text-align:right"><strong>−58.7%</strong></td>
+<td style="text-align:right"><strong>2.42×</strong></td>
+</tr>
+<tr>
+<td><code>wide_map_unordered_edit_and_compare</code></td>
+<td style="text-align:right">2.28 ms</td>
+<td style="text-align:right"><strong>1.02 ms</strong></td>
+<td style="text-align:right"><strong>−55.6%</strong></td>
+<td style="text-align:right"><strong>2.25×</strong></td>
+</tr>
+<tr>
+<td><code>initial_comparison_filtered</code></td>
+<td style="text-align:right">514.9 µs</td>
+<td style="text-align:right"><strong>269.1 µs</strong></td>
+<td style="text-align:right"><strong>−47.7%</strong></td>
+<td style="text-align:right"><strong>1.91×</strong></td>
+</tr>
+<tr>
+<td><code>wide_map_alpha_edit_and_compare</code></td>
+<td style="text-align:right">5.39 ms</td>
+<td style="text-align:right"><strong>4.09 ms</strong></td>
+<td style="text-align:right"><strong>−24.2%</strong></td>
+<td style="text-align:right"><strong>1.32×</strong></td>
+</tr>
+<tr>
+<td><code>get_entry_paths</code></td>
+<td style="text-align:right">369.5 µs</td>
+<td style="text-align:right">350.1 µs</td>
+<td style="text-align:right">−5.2%</td>
+<td style="text-align:right">1.06×</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Heap delta/op (<code>--gc</code>, vs baseline):</strong> <code>deep_leaf_compare</code> <strong>642 KB → 126 KB (−80%)</strong>, <code>wide_list_edit_and_compare</code> <strong>3,270 KB → 1,075 KB (−67%)</strong>, <code>initial_comparison_full</code> <strong>52,256 KB → 9,157 KB (−82.5%)</strong>, <code>initial_comparison_filtered</code> <strong>374 KB → 167 KB (−55%)</strong>.</li>
+<li><strong>Porting notes:</strong> Clean, localized changes in <code>path.ts</code> and <code>compare.ts</code>. <code>Path</code> instances are now <code>Object.freeze(this)</code> (same external immutability as previous non-writable <code>defineProperty</code> fields, plus prevents ad-hoc property additions). <code>rawCompare</code> and <code>compare</code> public generator signatures and exact output ordering are preserved.</li>
+</ul>
+<h3><a id="opt-3--optimize-orderedmap-keys_alpha-sorting--skip-redundant-key-only-re-sort" class="heading_anchor" href="#opt-3--optimize-orderedmap-keys_alpha-sorting--skip-redundant-key-only-re-sort" aria-hidden="true">#</a>Opt 3 — Optimize <code>OrderedMap</code> <code>KEYS_ALPHA</code> sorting &amp; skip redundant key-only re-sort</h3>
+<ul>
+<li><strong>Commit:</strong> <code>2e83fc9c</code> — <code>[metamodel/ordered-map] cache Intl.Collator in sort_alpha and skip redundant key-only re-sort</code></li>
+<li><strong>Hypothesis:</strong> Post-Opt-2 V8 CPU profile of <code>wide_map_alpha_edit_and_compare</code> showed <strong>65.2%</strong> of total samples in <code>sort_alpha</code> (62.6%) + <code>[MAP_ORDER.KEYS_ALPHA]</code> (2.6%): <code>String.prototype.localeCompare(b, undefined, { sensitivity: &quot;base&quot; })</code> re-parses locale options on every comparison (~50× slower than a cached <code>Intl.Collator</code>), <code>[MAP_ORDER.KEYS_ALPHA]</code> built an intermediate <code>Map</code>, <code>keys[]</code>, and fresh <code>[key, data]</code> tuples instead of sorting entries directly, and <code>#_metamorphoseGen</code> re-sorted the entire map even on value-only edits where the key sequence was identical to <code>oldState</code>.</li>
+<li><strong>Touchpoints:</strong>
+<ul>
+<li><code>lib/js/metamodel/util.ts</code>: replace per-call <code>a.localeCompare(b, undefined, { sensitivity: &quot;base&quot; })</code> with a module-level cached <code>new Intl.Collator(undefined, { sensitivity: &quot;base&quot; }).compare(a, b)</code> (~50× faster on actual sorts, identical ordering semantics).</li>
+<li><code>lib/js/metamodel/ordered-map-model.ts</code>:
+<ul>
+<li><code>[MAP_ORDER.KEYS_ALPHA]</code> &amp; <code>[MAP_ORDER.KEYS_ALPHA_REVERSE]</code>: sort a shallow copy of <code>values</code> directly by <code>sort_alpha(a[0], b[0])</code> without intermediate <code>Map</code> / <code>keys[]</code> / tuple allocations.</li>
+<li><code>#_metamorphoseGen</code>: for key-only orderings (<code>KEYS_ALPHA</code>, <code>KEYS_ALPHA_REVERSE</code>), when <code>oldState !== null</code> and the key sequence matches <code>oldState.value</code> element-for-element, skip the redundant re-sort (note: <code>CUSTOM</code> / <code>CUSTOM_REVERSE</code> still always run because custom comparators may inspect values). When ordering does run, copy back via indexed assignment instead of <code>splice(0, Infinity)</code> + <code>push</code>.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Drive-by tests added:</strong> <code>lib/js/metamodel/metamodel.test.mjs</code> (+1 test + expanded <code>KEYS_ALPHA</code> test):
+<ul>
+<li><code>KEYS_ALPHA</code> case-insensitive (<code>sensitivity: &quot;base&quot;</code>) insertions, deletions, <code>unshift</code> out-of-order re-sorting.</li>
+<li><code>KEYS_ALPHA_REVERSE</code> initial sort, value-only edit, and key insertion re-sort.</li>
+<li><code>CUSTOM</code> ordering depending on entry values still re-orders on value-only edits (pins the guard against skipping <code>CUSTOM</code> ordering).</li>
+</ul>
+</li>
+<li><strong>Benchmark delta (median of 3 runs vs. post-Opt-2 <code>838bd46f</code>, all digests <code>OK</code>):</strong></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align:right">Before (Opt 2)</th>
+<th style="text-align:right">After Opt 3</th>
+<th style="text-align:right">Delta</th>
+<th style="text-align:right">Speedup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wide_map_alpha_edit_and_compare</code></td>
+<td style="text-align:right">4.38 ms</td>
+<td style="text-align:right"><strong>959.8 µs</strong></td>
+<td style="text-align:right"><strong>−78.1%</strong></td>
+<td style="text-align:right"><strong>4.56×</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Actual sort micro-check (800-key <code>KEYS_ALPHA</code> insert forcing re-sort):</strong> drops from ~3.4 ms (<code>localeCompare</code>) to <strong>856 µs</strong> (4× faster end-to-end; pure sort step 24.4 ms → <strong>0.46 ms</strong> on shuffled 800 keys, <strong>53×</strong> faster).</li>
+<li><strong>Heap delta/op (<code>--gc</code>):</strong> <code>wide_map_alpha_edit_and_compare</code> <strong>1,246 KB → 835.7 KB (−33% vs. baseline)</strong>.</li>
+<li><strong>Porting notes:</strong> Tiny, surgical change (~30 lines across <code>util.ts</code> and <code>ordered-map-model.ts</code>). Zero API changes; full <code>Intl.Collator</code> semantics match <code>localeCompare(..., { sensitivity: &quot;base&quot; })</code>.</li>
+</ul>
+<h3><a id="opt-4--eliminate-v8-dictionary-mode-transitions--delete--null--drop-objectdefineproperty-churn" class="heading_anchor" href="#opt-4--eliminate-v8-dictionary-mode-transitions--delete--null--drop-objectdefineproperty-churn" aria-hidden="true">#</a>Opt 4 — Eliminate V8 dictionary-mode transitions (<code>delete</code> → <code>null</code> &amp; drop <code>Object.defineProperty</code> churn)</h3>
+<ul>
+<li><strong>Commit:</strong> <code>ebedb926</code> — <code>[metamodel] replace delete with null and drop Object.defineProperty churn for V8 fast properties</code></li>
+<li><strong>Hypothesis (operator suspect validated via V8 <code>%HasFastProperties</code>!):</strong> Checking <code>%HasFastProperties</code> on live model instances revealed that <strong>every single immutable model</strong> (<code>Struct</code>, <code>List</code>, <code>OrderedMap</code>, <code>DynamicStruct</code>, <code>String</code>, <code>Integer</code>, <code>Enum</code>, <code>SimpleOrEmpty</code>) AND every container draft was in <strong>V8 slow dictionary mode</strong> (<code>%HasFastProperties === false</code>!). Three causes worked together:
+<ol>
+<li><code>delete this[OLD_STATE]</code>, <code>delete this[_PRIMARY_SERIALIZED_VALUE]</code>, <code>delete this[_LOCAL_PROXIES]</code>, <code>delete this[_OLD_TO_NEW_SLOT]</code>, and <code>delete this.dependencies</code> forced V8 to convert fast-property instances into hash-table dictionary objects.</li>
+<li>Per-instance <code>Object.defineProperty(this, &quot;dependencies&quot;, { get: () =&gt; ... })</code> closure allocated a fresh closure on every container draft and then morphed the property from accessor → writable data → non-writable data → deleted on cleanup.</li>
+<li>Per-instance <code>Object.defineProperty</code> on <code>_IS_DRAFT_MARKER</code>, <code>_value</code>, and <code>_keys</code> created multiple descriptor transitions even though <code>Object.freeze(this)</code> at the end of lock/freeze already makes every own property <code>writable: false, configurable: false</code>.</li>
+</ol>
+</li>
+<li><strong>Touchpoints:</strong> All 9 model implementation files:
+<ul>
+<li><code>lib/js/metamodel/base-model.ts</code>: initialize <code>this[_IS_DRAFT_MARKER] = true</code> directly (no <code>Object.defineProperty</code>); widen base <code>get dependencies()</code> return type to support container <code>DependenciesMap</code> override.</li>
+<li><code>lib/js/metamodel/generic-model.ts</code>, <code>number-model.ts</code>, <code>enum-model.ts</code>, <code>simple-or-empty-model.ts</code>: initialize <code>_value</code> and <code>[_PRIMARY_SERIALIZED_VALUE]</code> directly with stable hidden-class shape in constructor; replace <code>delete this[OLD_STATE]</code> / <code>delete this[_PRIMARY_SERIALIZED_VALUE]</code> with <code>= null</code>; drop redundant <code>Object.defineProperty</code> calls before <code>Object.freeze(this)</code>.</li>
+<li><code>lib/js/metamodel/struct-model.ts</code>, <code>list-model.ts</code>, <code>ordered-map-model.ts</code>, <code>dynamic-struct-model.ts</code>: replace per-instance <code>Object.defineProperty(this, &quot;dependencies&quot;, { get })</code> closure + descriptor morphing with a prototype getter <code>override get dependencies()</code> backed by a plain <code>this._dependencies</code> slot (initialized to <code>null</code>, set to <code>Object.freeze(dependenciesData)</code> in <code>#_metamorphoseGen</code>, reset to <code>null</code> in <code>#_metamorphoseCleanUp</code>); initialize <code>_value</code>, <code>_keys</code>, <code>[_LOCAL_PROXIES]</code> / <code>[_OLD_TO_NEW_SLOT]</code>, and <code>[_PRIMARY_SERIALIZED_VALUE]</code> consistently in constructor; clear transient slots to <code>null</code> instead of <code>delete</code> in <code>#_lockAndFreeze</code> before <code>Object.freeze(this)</code>.</li>
+</ul>
+</li>
+<li><strong>V8 hidden-class verification (<code>node --allow-natives-syntax</code>):</strong>
+<ul>
+<li>Before: <code>S immutable: false</code>, <code>S draft: false</code>, <code>String imm: false</code>, <code>Int imm: false</code>, <code>List imm: false</code>, <code>Map imm: false</code>.</li>
+<li>After: <strong><code>true</code> across ALL 7 checks</strong> (every draft and every immutable model stays in V8 fast-properties mode).</li>
+</ul>
+</li>
+<li><strong>Drive-by tests added:</strong> <code>lib/js/metamodel/metamodel.test.mjs</code> (+1 lifecycle test): verifies frozen immutability (<code>Object.isFrozen</code>, <code>TypeError</code> on strict writes to <code>_value</code> / <code>dependencies</code>), <code>oldState</code> throwing <code>LIFECYCLE ERROR</code> after freeze, draft <code>dependencies</code> delegation to <code>OLD_STATE</code>, no-op metamorphose cleanup allowing subsequent re-metamorphose on the same draft across Struct, List, and OrderedMap.</li>
+<li><strong>Benchmark delta (median of 3 runs vs. post-Opt-3 <code>2e83fc9c</code>, all digests <code>OK</code>):</strong></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align:right">Before (Opt 3)</th>
+<th style="text-align:right">After Opt 4</th>
+<th style="text-align:right">Delta</th>
+<th style="text-align:right">Speedup</th>
+<th style="text-align:right">Cumulative vs. Baseline</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>deserialize_root</code></td>
+<td style="text-align:right">18.79 ms</td>
+<td style="text-align:right"><strong>8.03 ms</strong></td>
+<td style="text-align:right"><strong>−57.3%</strong></td>
+<td style="text-align:right"><strong>2.34×</strong></td>
+<td style="text-align:right"><strong>2.71×</strong></td>
+</tr>
+<tr>
+<td><code>deep_leaf_metamorphose</code></td>
+<td style="text-align:right">220.0 µs</td>
+<td style="text-align:right"><strong>123.4 µs</strong></td>
+<td style="text-align:right"><strong>−43.9%</strong></td>
+<td style="text-align:right"><strong>1.78×</strong></td>
+<td style="text-align:right"><strong>40.6×</strong></td>
+</tr>
+<tr>
+<td><code>dependency_cascade</code></td>
+<td style="text-align:right">3.40 ms</td>
+<td style="text-align:right"><strong>2.14 ms</strong></td>
+<td style="text-align:right"><strong>−37.3%</strong></td>
+<td style="text-align:right"><strong>1.59×</strong></td>
+<td style="text-align:right"><strong>4.15×</strong></td>
+</tr>
+<tr>
+<td><code>initial_comparison_full</code></td>
+<td style="text-align:right">8.41 ms</td>
+<td style="text-align:right"><strong>5.68 ms</strong></td>
+<td style="text-align:right"><strong>−32.5%</strong></td>
+<td style="text-align:right"><strong>1.48×</strong></td>
+<td style="text-align:right"><strong>5.59×</strong></td>
+</tr>
+<tr>
+<td><code>wide_list_edit_and_compare</code></td>
+<td style="text-align:right">724.1 µs</td>
+<td style="text-align:right"><strong>506.1 µs</strong></td>
+<td style="text-align:right"><strong>−30.1%</strong></td>
+<td style="text-align:right"><strong>1.43×</strong></td>
+<td style="text-align:right"><strong>3.46×</strong></td>
+</tr>
+<tr>
+<td><code>wide_map_unordered_edit_and_compare</code></td>
+<td style="text-align:right">1.03 ms</td>
+<td style="text-align:right"><strong>806.2 µs</strong></td>
+<td style="text-align:right"><strong>−21.7%</strong></td>
+<td style="text-align:right"><strong>1.28×</strong></td>
+<td style="text-align:right"><strong>2.47×</strong></td>
+</tr>
+<tr>
+<td><code>get_entry_paths</code></td>
+<td style="text-align:right">373.7 µs</td>
+<td style="text-align:right"><strong>306.6 µs</strong></td>
+<td style="text-align:right"><strong>−18.0%</strong></td>
+<td style="text-align:right"><strong>1.22×</strong></td>
+<td style="text-align:right"><strong>1.41×</strong></td>
+</tr>
+<tr>
+<td><code>initial_comparison_filtered</code></td>
+<td style="text-align:right">284.7 µs</td>
+<td style="text-align:right"><strong>235.6 µs</strong></td>
+<td style="text-align:right"><strong>−17.2%</strong></td>
+<td style="text-align:right"><strong>1.21×</strong></td>
+<td style="text-align:right"><strong>2.23×</strong></td>
+</tr>
+<tr>
+<td><code>noop_proxy_draft</code></td>
+<td style="text-align:right">30.4 µs</td>
+<td style="text-align:right"><strong>26.0 µs</strong></td>
+<td style="text-align:right"><strong>−14.6%</strong></td>
+<td style="text-align:right"><strong>1.17×</strong></td>
+<td style="text-align:right"><strong>79.6×</strong></td>
+</tr>
+<tr>
+<td><code>deep_leaf_compare</code></td>
+<td style="text-align:right">45.6 µs</td>
+<td style="text-align:right"><strong>40.7 µs</strong></td>
+<td style="text-align:right"><strong>−10.8%</strong></td>
+<td style="text-align:right"><strong>1.12×</strong></td>
+<td style="text-align:right"><strong>5.53×</strong></td>
+</tr>
+<tr>
+<td><code>wide_map_alpha_edit_and_compare</code></td>
+<td style="text-align:right">959.2 µs</td>
+<td style="text-align:right"><strong>898.6 µs</strong></td>
+<td style="text-align:right"><strong>−6.3%</strong></td>
+<td style="text-align:right"><strong>1.07×</strong></td>
+<td style="text-align:right"><strong>6.47×</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Heap delta/op (<code>--gc</code>):</strong> <code>deserialize_root</code> dropped from <strong>19,880 KB → 970.7 KB (−95.1%!)</strong> because fast-property V8 instances avoid per-object dictionary backing stores and per-draft <code>dependencies</code> closure + descriptor allocations.</li>
+<li><strong>Porting notes:</strong> Very clean, mechanical, and actually <strong>removes ~115 net lines</strong> of boilerplate <code>Object.defineProperty</code> / <code>delete</code> casts across the 9 model files while keeping identical external semantics (frozen immutables, same <code>dependencies</code> behavior in primal/draft/immutable phases, GC of <code>OLD_STATE</code> and proxy maps preserved via <code>= null</code>).</li>
+</ul>
+<h3><a id="opt-5--allocation-free-utilts--collectdependencies--objectentriesareequal---accessorsts--_getentry--getallpathsandvalues-" class="heading_anchor" href="#opt-5--allocation-free-utilts--collectdependencies--objectentriesareequal---accessorsts--_getentry--getallpathsandvalues-" aria-hidden="true">#</a>Opt 5 — Allocation-free <code>util.ts</code> (<code>collectDependencies</code>, <code>objectEntriesAreEqual</code>) &amp; <code>accessors.ts</code> (<code>_getEntry</code>, <code>getAllPathsAndValues</code>)</h3>
+<ul>
+<li><strong>Commit:</strong> <code>c6d5cafb</code> — <code>[metamodel/util+accessors] allocation-light collectDependencies, objectEntriesAreEqual, _getEntry, and getAllPathsAndValues</code></li>
+<li><strong>Hypothesis:</strong> <code>collectDependencies</code> ran on every container <code>metamorphose()</code> and allocated <code>[...Object.entries(old), ...Object.entries(new)].filter(...)</code> + <code>Object.fromEntries(...)</code> + <code>new Set()</code> + <code>Object.keys(...)</code> even when <code>dependencyNamesSet.size === 0</code> (the common case for dependency-free containers). <code>objectEntriesAreEqual</code> allocated two <code>Object.keys()</code> arrays and did O(N²) <code>keysB.includes(key)</code>. <code>_getEntry</code> copied <code>pathInstance.parts</code> with <code>[...parts]</code> and allocated a <code>.reduce()</code> closure on every path lookup; <code>getAllPathsAndValues</code> used recursive generator <code>[value, key, ...path]</code> spreading (<code>O(depth²)</code>).</li>
+<li><strong>Touchpoints:</strong>
+<ul>
+<li><code>lib/js/metamodel/util.ts</code>:
+<ul>
+<li><code>objectEntriesAreEqual</code>: identity short-circuit (<code>depObjA === depObjB</code>), then <code>for..in</code> + <code>Object.hasOwn</code> key-count &amp; strict equality check (zero allocations, <code>O(N)</code>).</li>
+<li><code>collectDependencies</code>: fast-return shared <code>EMPTY_FROZEN_OBJECT</code> when both <code>dependencyNamesSet</code> and <code>staticDependencies</code> are empty; otherwise single-pass loop over <code>dependencyNamesSet</code> resolving from <code>updatedDependencies</code> / <code>oldStateDependencies</code>, unwrapping proxies inline, and allocating a <code>missing</code> array only on error.</li>
+</ul>
+</li>
+<li><code>lib/js/metamodel/accessors.ts</code>:
+<ul>
+<li><code>_getEntry</code>: keep <code>Path.fromString(path)</code> (leverages the existing interning cache — note: we verified bypassing <code>Path.fromString</code> regressed <code>get_entry_paths</code> by +15–25%!), iterate <code>pathInstance.parts</code> directly with a plain <code>for</code> loop (no <code>[...parts]</code> copy, no <code>.reduce()</code> closure), and call <code>accum.get(part)</code> directly for the <code>&quot;get&quot;</code> path.</li>
+<li><code>getAllPathsAndValues</code>: stack-based <code>_collectPathsAndValues</code> helper (eliminates <code>O(depth²)</code> recursive generator array spreading while preserving exact generator return type &amp; traversal order).</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Drive-by tests added:</strong> <code>lib/js/metamodel/metamodel.test.mjs</code> (expanded <code>objectEntriesAreEqual</code> + <code>collectDependencies</code> test): covers same-ref shortcut, <code>{ a: undefined }</code> vs <code>{}</code> / <code>{ b: undefined }</code>, empty-dependency frozen result, static dependencies, and <code>updatedDependencies</code> shadowing <code>oldStateDependencies</code> with <code>undefined</code>.</li>
+<li><strong>Benchmark delta (median of 3 runs vs. post-Opt-4 <code>ebedb926</code>, all digests <code>OK</code>):</strong></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align:right">Before (Opt 4)</th>
+<th style="text-align:right">After Opt 5</th>
+<th style="text-align:right">Delta</th>
+<th style="text-align:right">Speedup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>deserialize_root</code></td>
+<td style="text-align:right">9.84 ms</td>
+<td style="text-align:right"><strong>7.75 ms</strong></td>
+<td style="text-align:right"><strong>−21.3%</strong></td>
+<td style="text-align:right"><strong>1.27×</strong></td>
+</tr>
+<tr>
+<td><code>dependency_cascade</code></td>
+<td style="text-align:right">2.14 ms</td>
+<td style="text-align:right"><strong>1.95 ms</strong></td>
+<td style="text-align:right"><strong>−8.8%</strong></td>
+<td style="text-align:right"><strong>1.10×</strong></td>
+</tr>
+<tr>
+<td><code>wide_map_unordered_edit_and_compare</code></td>
+<td style="text-align:right">830.6 µs</td>
+<td style="text-align:right"><strong>778.0 µs</strong></td>
+<td style="text-align:right"><strong>−6.3%</strong></td>
+<td style="text-align:right"><strong>1.07×</strong></td>
+</tr>
+<tr>
+<td><code>get_entry_paths</code></td>
+<td style="text-align:right">276.6 µs</td>
+<td style="text-align:right"><strong>259.7 µs</strong></td>
+<td style="text-align:right"><strong>−6.1%</strong></td>
+<td style="text-align:right"><strong>1.06×</strong></td>
+</tr>
+<tr>
+<td><code>wide_map_alpha_edit_and_compare</code></td>
+<td style="text-align:right">905.8 µs</td>
+<td style="text-align:right"><strong>864.4 µs</strong></td>
+<td style="text-align:right"><strong>−4.6%</strong></td>
+<td style="text-align:right"><strong>1.05×</strong></td>
+</tr>
+<tr>
+<td><code>initial_comparison_filtered</code></td>
+<td style="text-align:right">234.3 µs</td>
+<td style="text-align:right"><strong>224.0 µs</strong></td>
+<td style="text-align:right"><strong>−4.4%</strong></td>
+<td style="text-align:right"><strong>1.05×</strong></td>
+</tr>
+<tr>
+<td><code>deep_leaf_metamorphose</code></td>
+<td style="text-align:right">124.9 µs</td>
+<td style="text-align:right"><strong>120.4 µs</strong></td>
+<td style="text-align:right"><strong>−3.6%</strong></td>
+<td style="text-align:right"><strong>1.04×</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Porting notes:</strong> Small, self-contained changes in <code>util.ts</code> and <code>accessors.ts</code>. Important lesson confirmed by benchmarking: keep <code>Path.fromString()</code> inside <code>_getEntry()</code> because its interning cache beats manual string scanning on repeated path lookups.</li>
+</ul>
+<h3><a id="opt-6--container-hot-loops--_abstractstructmodel--_abstractorderedmapmodel--_abstractlistmodel-" class="heading_anchor" href="#opt-6--container-hot-loops--_abstractstructmodel--_abstractorderedmapmodel--_abstractlistmodel-" aria-hidden="true">#</a>Opt 6 — Container hot loops (<code>_AbstractStructModel</code>, <code>_AbstractOrderedMapModel</code>, <code>_AbstractListModel</code>)</h3>
+<ul>
+<li><strong>Commit:</strong> <code>7f017c53</code> — <code>[metamodel/containers] optimize Struct, OrderedMap, and List hot loops and O(1) proxy slot lookup</code></li>
+<li><strong>Hypothesis (from post-Opt-5 V8 CPU profile, 8,739 samples):</strong> Over 35% of remaining CPU time sat in container hot paths: <code>_getOwn</code> (6.6%), <code>hasOwn</code> (5.1%), <code>struct.get</code> (4.8%), <code>ordered-map.#_metamorphoseGen</code> (3.9%), <code>ordered-map.keyToIndex</code> (3.6%), <code>struct.#_metamorphoseGen</code> (3.2%), <code>ordered-map.get</code> (2.9%), <code>ordered-map._HAS_DRAFT_FOR_PROXY</code> (4.5% combined), <code>struct._lockItem</code> (2.1%), <code>list._HAS_DRAFT_FOR_PROXY</code> (2.0% combined), <code>list.#_metamorphoseGen</code> (1.6%).
+<ul>
+<li>Structs were re-allocating <code>[...fields.keys(), ...foreignKeys.keys()]</code> on every <code>ownKeys()</code> / <code>keys()</code> / <code>[Symbol.iterator]</code>, checking 4–6 Maps on every <code>has()</code> / <code>get()</code> / <code>static has()</code> / <code>static get()</code>, running <code>iterMap</code> + <code>Object.fromEntries</code> in <code>collectChildDependencies</code>, and double-checking <code>hasOwn</code> inside <code>get()</code> → <code>_getOwn()</code>.</li>
+<li>OrderedMap and List drafts did <code>O(N)</code> <code>this[_OLD_TO_NEW_SLOT].findIndex(...)</code> on every <code>_HAS_DRAFT_FOR_PROXY</code> / <code>_GET_DRAFT_FOR_PROXY</code>, spread <code>[...oldState].map(...)</code> + <code>_updateKeys()</code> in constructors, called <code>Object.values(this._value).length === 0</code> + <code>for (const index of this._value.keys())</code> + <code>oldState.get(String(oldIndex))</code> + <code>Object.freeze([key, immutable])</code> on unchanged entries in <code>#_metamorphoseGen</code>, and allocated <code>[index, message]</code> tuples on every <code>get()</code>.</li>
+</ul>
+</li>
+<li><strong>Touchpoints:</strong>
+<ul>
+<li><code>lib/js/metamodel/struct-model.ts</code>:
+<ul>
+<li>Precompute static <code>_ownKeys</code>, <code>_allKeys</code>, <code>_ownKeySet</code>, and boolean feature flags (<code>_hasForeignKeys</code>, <code>_hasLinks</code>, <code>_hasInternalizedDependencies</code>, <code>_hasFallBackValues</code>) once in <code>createClass</code>.</li>
+<li>Replace array-allocating <code>for (const map of [...])</code> in <code>static has</code> / <code>static get</code> with direct Map checks.</li>
+<li>Replace <code>iterMap</code> + <code>Object.fromEntries</code> in <code>collectChildDependencies</code> with a direct loop (and <code>{}</code> fast path for empty <code>Set</code>).</li>
+<li>Fast-path immutable <code>get()</code> (<code>if (!this.isDraft) { const own = this._value.get(key); if (own !== undefined) return own; }</code>) and split <code>_getOwnUnchecked(key)</code> to eliminate redundant <code>hasOwn</code> checks.</li>
+<li>Optimize <code>_lockItem</code> (direct <code>_ownKeySet</code> / <code>_value.get</code>, skip <code>_lockDependencies</code> &amp; <code>objectEntriesAreEqual</code> when <code>descriptor.dependencies.size === 0</code>) and <code>#_metamorphoseGen</code> (drop <code>getSerialized</code> closure &amp; <code>Object.entries</code> on empty deps, iterate <code>ctor._ownKeys</code> by index).</li>
+<li>Optimize <code>[Symbol.iterator]</code> (skip <code>this.get()</code> only when <code>!this.isDraft &amp;&amp; !_PotentialWriteProxy.isProxy(this)</code> — caught by our existing proxy-iteration test!).</li>
+</ul>
+</li>
+<li><code>lib/js/metamodel/ordered-map-model.ts</code>:
+<ul>
+<li>Populate <code>_OLD_TO_NEW_SLOT</code> and <code>_keys</code> in one indexed loop over <code>oldState._value</code> in the constructor (eliminating <code>[...oldState].map()</code> + <code>_updateKeys()</code>).</li>
+<li>Add lazy <code>_proxyToSlot: Map&lt;unknown, OldToNewSlot&gt; | null</code> (V8 fast-property slot initialized to <code>null</code>, cleared to <code>null</code> in <code>#_lockAndFreeze</code>, kept in sync on <code>arraySplice</code> removals/dedup) + O(1) <code>_findSlotIndexByProxy</code> / <code>_findSlotIndexByOldKey</code> fast paths.</li>
+<li>Optimize <code>get()</code>, <code>keyToIndex()</code>, <code>indexOfKey()</code> to avoid double <code>_keys.has()+_keys.get()</code> and tuple allocations; read <code>oldState._value[slot[0]][1]</code> directly.</li>
+<li>Optimize <code>#_metamorphoseGen</code> with indexed loops, empty-slot check without <code>Object.values()</code>, <code>hasDeps</code> guard before <code>objectEntriesAreEqual</code>, reuse of already-frozen <code>[key, immutable]</code> tuples, and indexed no-change check.</li>
+</ul>
+</li>
+<li><code>lib/js/metamodel/list-model.ts</code>:
+<ul>
+<li>Same container optimizations: indexed constructor slot init, lazy <code>_proxyToSlot</code> Map + O(1) <code>_findSlotIndexByProxy</code> / <code>_findSlotIndexByOldIndex</code> (cleaned up on <code>splice</code> and <code>#_lockAndFreeze</code>), direct <code>oldState._value[oldIndex]</code> access (eliminating <code>String(oldIndex)</code> + <code>parseInt</code> round-trips), fast <code>get()</code> without <code>[index, message]</code> tuple allocation on valid keys, and indexed <code>#_metamorphoseGen</code> / <code>ownKeys()</code> / <code>[Symbol.iterator]</code>.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>V8 hidden-class verification:</strong> <code>%HasFastProperties</code> confirmed <code>true</code> for all 6 states (Struct / List / OrderedMap immutable + draft with active proxy).</li>
+<li><strong>Drive-by tests added:</strong> <code>lib/js/metamodel/metamodel.test.mjs</code>:
+<ul>
+<li>Extended proxy-iteration test to also verify iterating a proxied Struct escalates writes.</li>
+<li>Added behavioral test verifying List &amp; OrderedMap proxy escalation after <code>splice</code>/<code>unshift</code>/<code>delete</code> index shifts and detached-draft behavior after removal.</li>
+</ul>
+</li>
+<li><strong>Benchmark delta (paired back-to-back A/B of 3 runs each vs. Opt 5 <code>c6d5cafb</code> under identical host load; all SHA-256 digests <code>OK</code>):</strong></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align:right">Opt 5 (min of 3)</th>
+<th style="text-align:right">Opt 6 (min of 3)</th>
+<th style="text-align:right">Delta</th>
+<th style="text-align:right">Speedup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wide_list_edit_and_compare</code></td>
+<td style="text-align:right">931.6 µs</td>
+<td style="text-align:right"><strong>409.1 µs</strong></td>
+<td style="text-align:right"><strong>−56.1%</strong></td>
+<td style="text-align:right"><strong>2.28×</strong></td>
+</tr>
+<tr>
+<td><code>wide_map_alpha_edit_and_compare</code></td>
+<td style="text-align:right">1.554 ms</td>
+<td style="text-align:right"><strong>705.3 µs</strong></td>
+<td style="text-align:right"><strong>−54.6%</strong></td>
+<td style="text-align:right"><strong>2.20×</strong></td>
+</tr>
+<tr>
+<td><code>wide_map_unordered_edit_and_compare</code></td>
+<td style="text-align:right">1.380 ms</td>
+<td style="text-align:right"><strong>695.2 µs</strong></td>
+<td style="text-align:right"><strong>−49.6%</strong></td>
+<td style="text-align:right"><strong>1.98×</strong></td>
+</tr>
+<tr>
+<td><code>get_entry_paths</code></td>
+<td style="text-align:right">453.6 µs</td>
+<td style="text-align:right"><strong>246.6 µs</strong></td>
+<td style="text-align:right"><strong>−45.6%</strong></td>
+<td style="text-align:right"><strong>1.84×</strong></td>
+</tr>
+<tr>
+<td><code>noop_proxy_draft</code></td>
+<td style="text-align:right">42.7 µs</td>
+<td style="text-align:right"><strong>23.6 µs</strong></td>
+<td style="text-align:right"><strong>−44.7%</strong></td>
+<td style="text-align:right"><strong>1.81×</strong></td>
+</tr>
+<tr>
+<td><code>dependency_cascade</code></td>
+<td style="text-align:right">3.953 ms</td>
+<td style="text-align:right"><strong>2.194 ms</strong></td>
+<td style="text-align:right"><strong>−44.5%</strong></td>
+<td style="text-align:right"><strong>1.80×</strong></td>
+</tr>
+<tr>
+<td><code>deep_leaf_metamorphose</code></td>
+<td style="text-align:right">253.7 µs</td>
+<td style="text-align:right"><strong>162.3 µs</strong></td>
+<td style="text-align:right"><strong>−36.0%</strong></td>
+<td style="text-align:right"><strong>1.56×</strong></td>
+</tr>
+<tr>
+<td><code>initial_comparison_filtered</code></td>
+<td style="text-align:right">394.1 µs</td>
+<td style="text-align:right"><strong>294.0 µs</strong></td>
+<td style="text-align:right"><strong>−25.4%</strong></td>
+<td style="text-align:right"><strong>1.34×</strong></td>
+</tr>
+<tr>
+<td><code>deep_leaf_compare</code></td>
+<td style="text-align:right">71.4 µs</td>
+<td style="text-align:right"><strong>55.7 µs</strong></td>
+<td style="text-align:right"><strong>−22.0%</strong></td>
+<td style="text-align:right"><strong>1.28×</strong></td>
+</tr>
+<tr>
+<td><code>initial_comparison_full</code></td>
+<td style="text-align:right">10.325 ms</td>
+<td style="text-align:right"><strong>8.506 ms</strong></td>
+<td style="text-align:right"><strong>−17.6%</strong></td>
+<td style="text-align:right"><strong>1.21×</strong></td>
+</tr>
+<tr>
+<td><code>deserialize_root</code></td>
+<td style="text-align:right">12.760 ms</td>
+<td style="text-align:right"><strong>11.333 ms</strong></td>
+<td style="text-align:right"><strong>−11.2%</strong></td>
+<td style="text-align:right"><strong>1.13×</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Porting notes:</strong> Every single scenario improved by <strong>11%–56%</strong> (every single one!). All changes are local to the 3 container model files with zero public API changes. Note the subtle proxy-iteration trap caught by our unit test: <code>[Symbol.iterator]</code> must check <code>!this.isDraft &amp;&amp; !_PotentialWriteProxy.isProxy(this)</code> before taking the direct <code>this._value</code> fast path, because <code>createMethodProxy</code> invokes <code>[Symbol.iterator]</code> with <code>this = proxy</code> where <code>this.isDraft === false</code>.</li>
+</ul>
+<h3><a id="opt-7--sync-fast-path-for-_basesimplemodel--plain-field-only-struct-_metamorphosegen--allocation-light-_deserializetomap" class="heading_anchor" href="#opt-7--sync-fast-path-for-_basesimplemodel--plain-field-only-struct-_metamorphosegen--allocation-light-_deserializetomap" aria-hidden="true">#</a>Opt 7 — Sync fast-path for <code>_BaseSimpleModel</code> + plain field-only struct <code>#_metamorphoseGen</code> + allocation-light <code>_deserializeToMap</code></h3>
+<ul>
+<li><strong>Commit:</strong> <code>625595b9</code> — <code>[metamodel] direct sync metamorphose for simple models, plain-struct fast path, and allocation-light _deserializeToMap</code></li>
+<li><strong>Hypothesis (from post-Opt-6 <code>deserialize_root</code> V8 CPU profile):</strong> Simple leaf models (<code>GenericModel</code>, <code>NumberModel</code>, <code>EnumModel</code>, <code>SimpleOrEmptyModel</code>) can never yield a <code>ResourceRequirement</code>, yet every <code>createPrimalState</code> / <code>metamorphose</code> allocated a generator frame and drove it through <code>driveResolverGenSyncFailing</code> + <code>yield* createPrimalStateGen</code> / <code>yield* metamorphoseGen</code>. Meanwhile, plain field-only structs (no foreign keys, links, coherence functions, fallbacks, or dependencies — the bulk of leaf/row structs in a tree) allocated <code>localScope</code> <code>Map</code>, <code>locked</code> <code>Set</code>, <code>changedDependencyNames</code> <code>Set</code>, proxy objects via <code>this.get(name)</code> during <code>initOrder</code>, and <code>_deserializeToMap</code> allocated <code>Object.entries()</code> + <code>this.ownKeys().entries()</code> on every struct deserialization.</li>
+<li><strong>Touchpoints:</strong>
+<ul>
+<li><code>lib/js/metamodel/base-model.ts</code>: mark <code>_BaseSimpleModel.static readonly _isSyncSimpleModel = true</code>; tighten <code>_BaseModel.metamorphose()</code> return type to <code>this</code>.</li>
+<li><code>lib/js/metamodel/generic-model.ts</code>, <code>number-model.ts</code>, <code>enum-model.ts</code>, <code>simple-or-empty-model.ts</code>: implement synchronous <code>metamorphose(): this</code> directly; have <code>*metamorphoseGen()</code> delegate via <code>return this.metamorphose();</code> so the generator protocol remains 100% intact.</li>
+<li><code>lib/js/metamodel/struct-model.ts</code>, <code>list-model.ts</code>, <code>ordered-map-model.ts</code>:
+<ul>
+<li>When creating or metamorphosing a <code>_BaseSimpleModel</code> child (<code>_isSyncSimpleModel === true</code> / <code>instanceof _BaseSimpleModel</code>), invoke <code>Model.createPrimalState(...)</code> / <code>item.metamorphose()</code> synchronously instead of <code>yield* createPrimalStateGen</code> / <code>yield* metamorphoseGen</code>.</li>
+<li>Precompute static <code>_isPlainFieldStruct</code> on <code>_AbstractStructModel.createClass</code> (true iff no foreignKeys, links, coherenceFunctions, internalizedDependencies, fallBackValues, dependencies, staticDependencies, and all field models have <code>dependencies.size === 0</code>).</li>
+<li>Add a plain-struct fast path in <code>_AbstractStructModel.#_metamorphoseGen</code> that skips <code>localScope</code>/<code>locked</code>/<code>changedDependencyNames</code> allocations and <code>this.get(name)</code> proxy creation during <code>initOrder</code>, while preserving exact type-validation errors, unused-serialized-key checks, and no-op draft reusability (only writing back to <code>this._value</code> once <code>changed === true</code>).</li>
+<li>Optimize <code>_AbstractStructModel._deserializeToMap</code> to iterate <code>dict</code> via <code>for..in</code>/<code>Object.hasOwn</code>, array entries by index, and <code>ctor._ownKeys</code> by index instead of <code>Object.entries()</code> / <code>this.ownKeys().entries()</code>.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Drive-by tests added:</strong> <code>lib/js/metamodel/metamodel.test.mjs</code>: verifies plain field-only struct no-op child draft edit returns <code>OLD_STATE</code> and leaves the draft reusable for a subsequent real edit, and verifies <code>StringModel.metamorphoseGen()</code> returns the same frozen immutable as direct <code>metamorphose()</code>.</li>
+<li><strong>Benchmark delta (3 interleaved A/B runs vs. Opt 6 <code>7f017c53</code>, all SHA-256 digests <code>OK</code>):</strong></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align:right">Opt 6 (min of 3)</th>
+<th style="text-align:right">Opt 7 (min of 3)</th>
+<th style="text-align:right">Delta</th>
+<th style="text-align:right">Speedup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>deserialize_root</code></td>
+<td style="text-align:right">12.171 ms</td>
+<td style="text-align:right"><strong>7.752 ms</strong></td>
+<td style="text-align:right"><strong>−36.3%</strong></td>
+<td style="text-align:right"><strong>1.57×</strong></td>
+</tr>
+<tr>
+<td><code>dependency_cascade</code></td>
+<td style="text-align:right">2.309 ms</td>
+<td style="text-align:right"><strong>2.243 ms</strong></td>
+<td style="text-align:right"><strong>−2.9%</strong></td>
+<td style="text-align:right"><strong>1.03×</strong></td>
+</tr>
+<tr>
+<td><code>wide_list_edit_and_compare</code></td>
+<td style="text-align:right">396.8 µs</td>
+<td style="text-align:right"><strong>385.4 µs</strong></td>
+<td style="text-align:right"><strong>−2.9%</strong></td>
+<td style="text-align:right"><strong>1.03×</strong></td>
+</tr>
+<tr>
+<td><code>deep_leaf_metamorphose</code></td>
+<td style="text-align:right">161.2 µs</td>
+<td style="text-align:right"><strong>159.1 µs</strong></td>
+<td style="text-align:right"><strong>−1.3%</strong></td>
+<td style="text-align:right"><strong>1.01×</strong></td>
+</tr>
+<tr>
+<td><code>noop_proxy_draft</code></td>
+<td style="text-align:right">23.7 µs</td>
+<td style="text-align:right"><strong>23.6 µs</strong></td>
+<td style="text-align:right"><strong>−0.5%</strong></td>
+<td style="text-align:right"><strong>1.00×</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Micro-benchmark (isolated CPU time):</strong> 100k <code>StringModel</code> create+draft+metamorphose cycles dropped from <strong>116.7 ms → 78.8 ms (−32.5%, 1.48× faster)</strong>; 40× 500-row table deserialization dropped from <strong>245.3 ms → 159.3 ms wall (−35.1%, 1.54× faster)</strong>.</li>
+<li><strong>Porting notes:</strong> Clean and self-contained. Keeping <code>*metamorphoseGen()</code> delegating to <code>this.metamorphose()</code> on the 4 simple model classes guarantees full backwards compatibility with any caller driving the generator protocol.</li>
+</ul>
+<h3><a id="opt-8--cached-path_defaultstring--direct-container-walks--parallel-value-array-in-comparets" class="heading_anchor" href="#opt-8--cached-path_defaultstring--direct-container-walks--parallel-value-array-in-comparets" aria-hidden="true">#</a>Opt 8 — Cached <code>Path._defaultString</code> + direct container walks &amp; parallel value array in <code>compare.ts</code></h3>
+<ul>
+<li><strong>Commit:</strong> <code>22a0b681</code> — <code>[metamodel/compare+path] cache Path.toString(), walk containers directly in compare, and cut StateComparison allocations</code></li>
+<li><strong>Hypothesis (from post-Opt-7 V8 CPU profile, 5,502 samples):</strong> <code>compare.ts</code> (20.1%) and <code>path.ts</code> (17.5%) were the #1 and #3 files in the profile:
+<ul>
+<li><code>Path.toString()</code> (8.0%) recomputed <code>parts.join(SEPARATOR)</code> on every call even though <code>Path</code> is frozen/immutable (and <code>getChangedMap()</code> + <code>getDetaislMap()</code> both stringify every path).</li>
+<li><code>_walkCompare</code> (6.0%) and <code>_walkAllPathsAndValues</code> (2.2%) still used <code>state.allEntries()</code> generators for Structs/DynamicStructs/Lists/OrderedMaps, and <code>OrderedMap</code> compare called <code>.has()</code> + <code>.get()</code> (two Map lookups per key).</li>
+<li><code>StateComparison</code> allocated two parallel tuple arrays (<code>[status, data, path]</code> AND <code>[status, data, path, entry]</code>), and <code>FreezableMap.set()</code> called <code>Object.isFrozen(this)</code> on every entry while populating freshly created unfrozen maps (<code>changedMap</code>, <code>compareDetailsMap</code>, <code>filteredChangedMap</code>).</li>
+</ul>
+</li>
+<li><strong>Touchpoints:</strong>
+<ul>
+<li><code>lib/js/metamodel/path.ts</code>:
+<ul>
+<li>Add readonly <code>_defaultString</code> computed once in constructor (or accepted as optional <code>precomputedString</code> on <code>Path.fromCleanParts</code>), using a simple string-concatenation helper <code>_formatPathString</code>.</li>
+<li>Return <code>this._defaultString</code> in <code>toString()</code> whenever <code>defaultAnchoring === null || this.explicitAnchoring !== null</code> (still validating <code>defaultAnchoring</code> first).</li>
+<li>Combine validation + copy in <code>fromCleanParts()</code> into a single loop (avoiding a separate <code>parts.slice()</code> pass).</li>
+</ul>
+</li>
+<li><code>lib/js/metamodel/compare.ts</code>:
+<ul>
+<li>Direct indexed iteration over <code>_AbstractStructModel._allKeys</code> / <code>_value</code> (and unwrapped <code>_AbstractDynamicStructModel</code>), <code>_AbstractListModel._value</code>, and <code>_AbstractOrderedMapModel._value</code> / <code>_keys</code> in both <code>_walkCompare</code> and <code>_walkAllPathsAndValues</code> (eliminating per-container generator frames and duplicate <code>OrderedMap.has()+get()</code> lookups).</li>
+<li>Incrementally maintain the string <code>prefix</code> in <code>_walkAllPathsAndValues</code> and pass it into <code>Path.fromCleanParts(anchoring, pathStack, prefix)</code> so leaf <code>Path</code> objects skip re-joining segments.</li>
+<li>Replace <code>_compareEntriesWithValues: [status, data, path, entry][]</code> with flat parallel <code>_compareEntryValues: (_BaseModel | null)[]</code>, direct status comparisons in <code>_getRootChangedMap()</code>, and <code>Map.prototype.set.call(...)</code> while populating newly-allocated unfrozen <code>FreezableMap</code>s before <code>Object.freeze()</code>.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Drive-by tests added:</strong> <code>lib/js/metamodel/compare.test.mjs</code>:
+<ul>
+<li>Extended DynamicStruct comparison test to cover <code>StateComparison.createInitial()</code> walking through <code>DynamicStructModel</code> and same-<code>WrappedType</code> nested edits.</li>
+<li>Added test covering <code>Path.toString()</code> caching across explicit/default anchoring (<code>null</code>, <code>Path.ROOT</code>, <code>Path.RELATIVE</code>), invalid <code>defaultAnchoring</code> <code>TYPE ERROR</code>, and <code>InitialStateComparison</code> with <code>Path.RELATIVE</code> and <code>null</code> anchoring.</li>
+</ul>
+</li>
+<li><strong>Benchmark delta (interleaved A/B vs. Opt 7 <code>625595b9</code>, plus paired cumulative vs. baseline <code>864dfa79</code>, all 11 SHA-256 digests <code>MATCH</code>):</strong></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align:right">Baseline (<code>864dfa79</code>)</th>
+<th style="text-align:right">After Opt 8</th>
+<th style="text-align:right">Cumulative Speedup</th>
+<th style="text-align:right">Opt 7 → Opt 8 (CPU)</th>
+<th style="text-align:right">Heap Base → Opt 8</th>
+<th style="text-align:right">Heap Δ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>noop_proxy_draft</code></td>
+<td style="text-align:right">3.77 ms</td>
+<td style="text-align:right"><strong>23.3 µs</strong></td>
+<td style="text-align:right"><strong>161.5×</strong></td>
+<td style="text-align:right">−3.2%</td>
+<td style="text-align:right">2,448 KB → <strong>8 KB</strong></td>
+<td style="text-align:right"><strong>−99.7%</strong></td>
+</tr>
+<tr>
+<td><code>deep_leaf_metamorphose</code></td>
+<td style="text-align:right">8.01 ms</td>
+<td style="text-align:right"><strong>157.9 µs</strong></td>
+<td style="text-align:right"><strong>50.7×</strong></td>
+<td style="text-align:right">−20.5%</td>
+<td style="text-align:right">1,653 KB → <strong>68 KB</strong></td>
+<td style="text-align:right"><strong>−95.9%</strong></td>
+</tr>
+<tr>
+<td><code>wide_map_alpha_edit_and_compare</code></td>
+<td style="text-align:right">9.39 ms</td>
+<td style="text-align:right"><strong>576.6 µs</strong></td>
+<td style="text-align:right"><strong>16.3×</strong></td>
+<td style="text-align:right"><strong>−33.9% (1.51×)</strong></td>
+<td style="text-align:right">3,598 KB → <strong>431 KB</strong></td>
+<td style="text-align:right"><strong>−88.0%</strong></td>
+</tr>
+<tr>
+<td><code>initial_comparison_full</code></td>
+<td style="text-align:right">54.80 ms</td>
+<td style="text-align:right"><strong>4.40 ms</strong></td>
+<td style="text-align:right"><strong>12.5×</strong></td>
+<td style="text-align:right"><strong>−51.3% (2.05×)</strong></td>
+<td style="text-align:right">52,321 KB → <strong>2,667 KB</strong></td>
+<td style="text-align:right"><strong>−94.9%</strong></td>
+</tr>
+<tr>
+<td><code>wide_list_edit_and_compare</code></td>
+<td style="text-align:right">3.32 ms</td>
+<td style="text-align:right"><strong>377.9 µs</strong></td>
+<td style="text-align:right"><strong>8.8×</strong></td>
+<td style="text-align:right">−0.5%</td>
+<td style="text-align:right">3,251 KB → <strong>370 KB</strong></td>
+<td style="text-align:right"><strong>−88.6%</strong></td>
+</tr>
+<tr>
+<td><code>deep_leaf_compare</code></td>
+<td style="text-align:right">378.8 µs</td>
+<td style="text-align:right"><strong>48.6 µs</strong></td>
+<td style="text-align:right"><strong>7.8×</strong></td>
+<td style="text-align:right"><strong>−17.3% (1.21×)</strong></td>
+<td style="text-align:right">647 KB → <strong>91 KB</strong></td>
+<td style="text-align:right"><strong>−85.9%</strong></td>
+</tr>
+<tr>
+<td><code>dependency_cascade</code></td>
+<td style="text-align:right">15.29 ms</td>
+<td style="text-align:right"><strong>2.16 ms</strong></td>
+<td style="text-align:right"><strong>7.1×</strong></td>
+<td style="text-align:right"><strong>−11.5% (1.13×)</strong></td>
+<td style="text-align:right">2,472 KB → <strong>1,900 KB</strong></td>
+<td style="text-align:right"><strong>−23.1%</strong></td>
+</tr>
+<tr>
+<td><code>wide_map_unordered_edit_and_compare</code></td>
+<td style="text-align:right">4.00 ms</td>
+<td style="text-align:right"><strong>579.9 µs</strong></td>
+<td style="text-align:right"><strong>6.9×</strong></td>
+<td style="text-align:right">−9.5% wall</td>
+<td style="text-align:right">3,422 KB → <strong>426 KB</strong></td>
+<td style="text-align:right"><strong>−87.6%</strong></td>
+</tr>
+<tr>
+<td><code>initial_comparison_filtered</code></td>
+<td style="text-align:right">837.6 µs</td>
+<td style="text-align:right"><strong>156.3 µs</strong></td>
+<td style="text-align:right"><strong>5.4×</strong></td>
+<td style="text-align:right"><strong>−50.7% (2.03×)</strong></td>
+<td style="text-align:right">376 KB → <strong>45 KB</strong></td>
+<td style="text-align:right"><strong>−88.0%</strong></td>
+</tr>
+<tr>
+<td><code>deserialize_root</code></td>
+<td style="text-align:right">33.13 ms</td>
+<td style="text-align:right"><strong>7.98 ms</strong></td>
+<td style="text-align:right"><strong>4.2×</strong></td>
+<td style="text-align:right">−36.5%</td>
+<td style="text-align:right">19,693 KB → <strong>6,679 KB</strong></td>
+<td style="text-align:right"><strong>−66.1%</strong></td>
+</tr>
+<tr>
+<td><code>get_entry_paths</code></td>
+<td style="text-align:right">625.1 µs</td>
+<td style="text-align:right"><strong>238.1 µs</strong></td>
+<td style="text-align:right"><strong>2.6×</strong></td>
+<td style="text-align:right">−0.6%</td>
+<td style="text-align:right">168 KB → <strong>16 KB</strong></td>
+<td style="text-align:right"><strong>−90.6%</strong></td>
+</tr>
+<tr>
+<td><strong>Sum of scenario medians</strong></td>
+<td style="text-align:right"><strong>133.55 ms</strong></td>
+<td style="text-align:right"><strong>16.70 ms</strong></td>
+<td style="text-align:right"><strong>8.00×</strong></td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Porting notes:</strong> Self-contained to <code>path.ts</code> and <code>compare.ts</code>, zero public API changes, and cuts <code>initial_comparison_full</code> memory by another <strong>63%</strong> (7,238 KB → 2,667 KB, −94.9% vs. baseline) while doubling its speed.</li>
+</ul>
+<hr>
+<h2><a id="final-post-opt-8-v8-cpu-profile-wrap-up-assessment" class="heading_anchor" href="#final-post-opt-8-v8-cpu-profile-wrap-up-assessment" aria-hidden="true">#</a>Final Post-Opt-8 V8 CPU Profile (Wrap-Up Assessment)</h2>
+<p>Captured at commit <code>22a0b681</code> across all 11 benchmark scenarios (6,908 samples @ 200 µs):</p>
+<ul>
+<li><strong>Top files (self%):</strong> <code>compare.ts</code> 17.4%, <code>struct-model.ts</code> 15.6%, <code>ordered-map-model.ts</code> 15.1%, <code>base-model.ts</code> 8.8%, <code>path.ts</code> 8.6%, <code>accessors.ts</code> 5.2%, <code>(native / GC)</code> 4.9% (GC down to 3.7%!), <code>number-model.ts</code> 3.7%, <code>potential-write-proxy.ts</code> 2.8%, <code>generic-model.ts</code> 2.2%, <code>list-model.ts</code> 2.1%, <code>util.ts</code> 1.3%.</li>
+<li><strong>Top functions (self%):</strong> <code>FreezableMap.set</code> 5.8%, <code>_walkCompare</code> 5.6%, <code>Path.fromCleanParts</code> 5.5%, <code>Struct.get</code> 5.1%, <code>OrderedMap.arraySplice</code> 4.9%, <code>_getEntry</code> 4.5%, GC 3.7%, <code>_getRootChangedMap</code> 3.5%, <code>Struct.#_metamorphoseGen</code> 3.2%.</li>
+<li><strong>Assessment:</strong> Profile is now flat (no single function &gt; 5.8% self-time, GC only 3.7%). All remaining time is fundamental domain work (Map inserts, V8 <code>Array.prototype.splice</code>, <code>Path</code> allocations for comparison entries, immutable property reads). No remaining low-risk high-leverage hotspots — good stopping point.</li>
+</ul>
+<hr>
+<h2><a id="red-herrings--rejected-experiments" class="heading_anchor" href="#red-herrings--rejected-experiments" aria-hidden="true">#</a>Red Herrings / Rejected Experiments</h2>
+<p>None — every hypothesis tested (Opt 1–Opt 8) was guided by V8 CPU profiling and <code>%HasFastProperties</code> checks, and every step produced clean, verified speedups with zero behavioral regressions.</p>
+</article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>

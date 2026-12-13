@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Compositor — Temporal KeyMoments &amp; Hot/Cold Evaluation (Stage 1 Spike) - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a><ul><li><a href="/docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a></li>
+<li><a href="/docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3 (Progression)</a></li>
+<li class="active"><a href="/docs/planning/compositor/temporal-keymoments-spike/">Compositor: Temporal KeyMoments Spike</a></li>
+<li><a href="/docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose & Slot Routing</a></li>
+<li><a href="/docs/planning/metamodel/path-to-standalone/">Metamodel: Standalone Lib</a></li>
+<li><a href="/docs/planning/widgets/design-analysis-composable-widget-system/">Widgets RFC 3: Composable</a></li>
+<li><a href="/docs/planning/widgets/polish-discussion/">Widgets: Polish Discussion</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-initial-analysis/">PPS: Initial Analysis</a></li>
+<li><a href="/docs/planning/overview/architectural-overview/">Architectural Overview</a></li>
+<li><a href="/docs/planning/overview/maturity-map/">Subsystem Maturity Map</a></li>
+<li><a href="/docs/planning/runions/conceptual-model/">Runions: Conceptual Model</a></li>
+<li><a href="/docs/planning/performance/performance-investigation-viewer-update-propagation-261126/">Perf: Update Propagation (2026-11)</a></li>
+<li><a href="/docs/planning/compositor/DEMARCATION_FALLBACK/">DEMARCATION_FALLBACK</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/">PPS: Second Analysis (Fable-5.1)</a></li>
+<li><a href="/docs/planning/inline-node-refinements/ROADMAP/">Inline Node Refinements: ROADMAP</a></li>
+<li><a href="/docs/planning/text-composition/ROADMAP/">Text Composition: Roadmap</a></li>
+<li><a href="/docs/planning/text-composition/avar2-potentials-anchoring/">Text Composition: avar2 Potentials Anchoring</a></li></ul></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="compositor--temporal-keymoments--hotcold-evaluation-stage-1-spike" class="heading_anchor" href="#compositor--temporal-keymoments--hotcold-evaluation-stage-1-spike" aria-hidden="true">#</a>Compositor — Temporal KeyMoments &amp; Hot/Cold Evaluation (Stage 1 Spike)</h1>
+<p><em>Design specification for Stage 1 Step 3 of <a href="../../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a>: porting <code>Animanion</code> (<code>LocalScopeAnimanion</code> / <code>HierarchicalScopeAnimanion</code>) onto the unified strict-TypeScript scope engine in <code>lib/js/compositor/</code> while preserving <code>getPropertyValue</code> as the central timeline kernel.</em></p>
+<blockquote>
+<p><strong>Status:</strong> Design spike (November 2026). Companion to
+<a href="../../../../docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a>
+and <a href="../../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a>.</p>
+</blockquote>
+<hr>
+<h2><a id="1-core-decision-preserve-getpropertyvalue-verbatim" class="heading_anchor" href="#1-core-decision-preserve-getpropertyvalue-verbatim" aria-hidden="true">#</a>1. Core Decision: Preserve <code>getPropertyValue</code> Verbatim</h2>
+<p>The timeline sampling math in <code>lib/js/components/animation-animanion.mjs</code> is
+battle-tested and encodes subtle animation invariants that must <strong>not</strong> be
+rewritten from scratch. Lift the pure kernel directly into strict TypeScript
+(<code>lib/js/compositor/timeline.ts</code>):</p>
+<ul>
+<li><code>binarySearch(values, target)</code></li>
+<li><code>getKeyMomentsAnalysis(keyMoments, isLoop, keyMomentPropertyGenerator)</code></li>
+<li><code>getEasingFunction(keyMoment, propertyName)</code></li>
+<li><code>interpolate(t, a, b)</code> (numeric linear interpolation — including the
+<code>oklch</code> color component tracks <code>colorPropertyGen</code> already flattens today,
+hue linear without shortest arc; deleting the dead <code>DEPRECATED</code>
+<code>interpolateCuloriColors</code> branch in <code>animation-animanion.mjs</code>; discrete
+hold-until-endpoint <code>t &lt; 1 ? a : b</code>; extensible per <code>ValueType&lt;T&gt;.interpolate</code>
+in Stage 2, e.g. typed <code>SubScope&lt;ColorValue&gt;</code> interpolation)</li>
+<li><strong><code>getPropertyValue(fullDuration, isLoop, propertyData, absoluteT, propertyName)</code></strong></li>
+</ul>
+<h3><a id="invariants-preserved-by-getpropertyvalue" class="heading_anchor" href="#invariants-preserved-by-getpropertyvalue" aria-hidden="true">#</a>Invariants Preserved by <code>getPropertyValue</code></h3>
+<ol>
+<li><strong>Zero-duration step transitions:</strong> Multiple keyMoments at the same <code>momentT</code>
+are stored as a list in <code>propertyData.get(momentT)</code>. Outgoing segments read
+<code>.at(-1)</code> and incoming segments read <code>.at(0)</code> — enabling crisp step
+changes without transition.</li>
+<li><strong>Exact hit (<code>left === right</code>):</strong> Returns <code>.at(-1).propertyValue</code> without
+dividing by zero.</li>
+<li><strong>Loop wrap-around on both ends:</strong>
+<ul>
+<li>Right of last (<code>left === null</code>, <code>isLoop === true</code>): wraps <code>toMomentT = fullDuration + momentTs[0]</code>.</li>
+<li>Left of first (<code>right === null</code>, <code>isLoop === true</code>): wraps <code>fromMomentT = momentTs[last] - fullDuration</code>
+(negative offset so duration spans the actual interval between changes).</li>
+<li>Single-moment zero-duration loop guard (<code>toMomentT === fromMomentT</code>):
+returns <code>fromMomentData.propertyValue</code> without <code>0 / 0</code>.</li>
+</ul>
+</li>
+<li><strong>Non-loop clamping:</strong> Clamps to <code>.at(-1)</code> of the first or last defined
+keyMoment when <code>absoluteT</code> lies outside the property’s sparse range.</li>
+<li><strong>Easing ownership:</strong> Easing (like <code>duration</code>) is always sourced from
+<code>toMomentData.keyMoment</code>.</li>
+</ol>
+<hr>
+<h2><a id="2-keymoment-baked-vs-scope-level-syntheticvalue-s" class="heading_anchor" href="#2-keymoment-baked-vs-scope-level-syntheticvalue-s" aria-hidden="true">#</a>2. KeyMoment-Baked vs. Scope-Level <code>SyntheticValue</code>s</h2>
+<p>A KeyMoment defines the <strong>endpoint value at <code>momentT</code></strong>. How that endpoint was
+produced (for instance, <code>autoOPSZ: true</code> computing <code>opsz</code> from <code>fontSize</code> at
+KeyMoment 0 vs. a manual <code>opsz: 40</code> at KeyMoment 1) is <strong>not relevant during
+the transition between keyMoments</strong> — <code>getPropertyValue</code> simply interpolates
+between the resolved value at KM 0 and the resolved value at KM 1.</p>
+<p>This produces a clean two-level split replacing <code>DependentValue</code> and manual
+numeric <code>dependencyDepth</code>:</p>
+<h3><a id="21-keymoment-baked-syntheticvalue-s-resolved-cold-at-momentt-" class="heading_anchor" href="#21-keymoment-baked-syntheticvalue-s-resolved-cold-at-momentt-" aria-hidden="true">#</a>2.1 KeyMoment-Baked <code>SyntheticValue</code>s (Resolved Cold at <code>momentT</code>)</h3>
+<p>Used when a property generator on a KeyMoment derives an endpoint value from
+other properties at that KeyMoment (today’s sole production caller:
+<code>axisLocationsGen</code> in <code>lib/js/components/layouts/motion-stage.mjs</code> for
+<code>autoOPSZ</code> reading <code>generic/fontSize</code>).</p>
+<ul>
+<li>Instead of yielding <code>new DependentValue(dependencyDepth, ...)</code>, the generator
+yields a standard <code>SyntheticValue</code> (e.g., <code>new SyntheticValue(identity, ['generic/fontSize'])</code>).</li>
+<li>During cold analysis (<code>_resolveKeyMomentSynthetics</code>), tracks containing
+KeyMoment <code>SyntheticValue</code>s are topologically ordered with
+<code>topologicalSortKahn</code> (deleting manual <code>dependencyDepth</code> and
+<code>DependentValue</code>).</li>
+<li>Each <code>SyntheticValue</code> at <code>momentT</code> resolves its inputs against:
+<ol>
+<li>Already-resolved local tracks sampled at <code>momentT</code> via <code>getPropertyValue</code>,</li>
+<li>Cold (constant) inherited values from parent scopes / overlays (fixing the
+long-standing <code>TODO</code> in <code>animation-animanion.mjs:521</code> so <code>autoOPSZ</code> can
+inherit a static <code>fontSize</code> from a parent <code>Layer</code>, <code>Stage</code>, or overlay Patch).</li>
+</ol>
+</li>
+<li>If an optional dependency cannot be resolved (matching <code>Animanion</code>’s
+<code>newPropertyValue === null</code> skip), that keyMoment entry is omitted from the
+track cleanly.</li>
+<li><strong>Cache invalidation on cold parent edits:</strong> Because KeyMoment-baked
+<code>SyntheticValue</code>s can now read cold inherited values from parent scopes or
+overlays, reusing the local timeline unconditionally when <code>!hasLocalChanges</code>
+(as legacy <code>AnimationLiveProperties</code> did at <code>animation-animanion.mjs:997</code>) is
+no longer safe. Track which cold parent/overlay keys were read during baking
+and re-bake whenever <code>parentChanged</code> modifies any of them.</li>
+<li><strong>Why KeyMoment-baked values cannot read an <em>animated</em> parent track:</strong>
+<code>getLocalTs(globalT)</code> maps <code>globalT → childLocalT</code> forward and can be
+many-to-one (loops, oscillating <code>numericProperties/t</code> remapping), so
+<code>childMomentT → parentT</code> has no unique inverse.</li>
+</ul>
+<h3><a id="22-scope-level-syntheticvalue-s--runions-evaluated-at-globalt-" class="heading_anchor" href="#22-scope-level-syntheticvalue-s--runions-evaluated-at-globalt-" aria-hidden="true">#</a>2.2 Scope-Level <code>SyntheticValue</code>s / Runions (Evaluated at <code>globalT</code>)</h3>
+<p>Used for cross-property and parent-reactive derivations that are <strong>not</strong>
+transitioning between manual keyframe values — e.g. <code>HorizontalLayoutRunion</code>,
+<code>AutoLinearLeading</code>, <code>Font Harmonization</code>, dark-mode <code>GRAD</code> compensation, or a
+scope-level <code>autoOPSZ</code> Runion tracking an animated parent <code>fontSize</code>.</p>
+<ul>
+<li>Declared at scope level (as in <code>TypeStage</code> today), sorted once in cold build
+via <code>topologicalSortKahn</code>.</li>
+<li>Evaluated either once in cold build (if all dependencies are cold) or per
+frame at <code>globalT</code> against the live <code>CascadingMap([hotLocal, coldLocal, ...overlays, parentAtParentT])</code>.</li>
+</ul>
+<hr>
+<h2><a id="3-cold-vs-hot-classification-algorithm" class="heading_anchor" href="#3-cold-vs-hot-classification-algorithm" aria-hidden="true">#</a>3. Cold vs. Hot Classification Algorithm</h2>
+<p>Classification runs <strong>once per Metamodel commit</strong> (top-down from root scope to
+leaf scope) and caches immutable metadata on the scope instance:</p>
+<h3><a id="step-a--per-track-classification-local-propertytokeymoments-" class="heading_anchor" href="#step-a--per-track-classification-local-propertytokeymoments-" aria-hidden="true">#</a>Step A — Per-Track Classification (Local <code>propertyToKeyMoments</code>)</h3>
+<p>After KeyMoment-baked <code>SyntheticValue</code>s settle into concrete endpoint values:</p>
+<ol>
+<li>A track is <strong>locally Cold</strong> <em>if and only if</em> every entry across all
+<code>momentT</code>s in <code>propertyData</code> holds the exact same value (<code>Object.is</code> /
+immutable identity).
+<ul>
+<li><strong>Important loop edge case:</strong> Checking <code>momentTs.length === 1</code> is <strong>not</strong>
+sufficient. In a loop with <code>fullDuration &gt; 0</code>, a single <code>momentT</code> holding
+two zero-duration step entries <code>[A, B]</code> where <code>A !== B</code> still interpolates
+from <code>B</code> (outgoing <code>.at(-1)</code>) to <code>A</code> (incoming <code>.at(0)</code>) across the loop!
+Checking value equality across <em>all</em> entries catches this automatically.</li>
+</ul>
+</li>
+<li>Cold tracks collapse into a plain <code>coldLocalMap</code> (<code>Map&lt;Key, Value&gt;</code>) and are
+<strong>never</strong> passed to <code>getPropertyValue</code> on animation frames.</li>
+<li>Tracks with 2+ distinct values stay in <code>hotTracks</code> (<code>Map&lt;Key, PropertyData&gt;</code>),
+and their keys are added to <code>localHotKeys</code>.</li>
+</ol>
+<h3><a id="step-b--dependency-propagation--topologicalsortkahn-" class="heading_anchor" href="#step-b--dependency-propagation--topologicalsortkahn-" aria-hidden="true">#</a>Step B — Dependency Propagation (<code>topologicalSortKahn</code>)</h3>
+<p>Given <code>upstreamHotKeys</code> (union of <code>parent.hotKeys</code> for inheritable keys and any
+active overlay <code>hotKeys</code>):</p>
+<ol>
+<li>Walk scope-level <code>SyntheticValue</code>s in pre-sorted Kahn order:
+<ul>
+<li>If <strong>none</strong> of its dependencies are in <code>localHotKeys ∪ upstreamHotKeys</code>:
+evaluate it <strong>once</strong> during cold build and store the result in <code>coldLocalMap</code>.</li>
+<li>If <strong>any</strong> dependency is hot (or if an optional dependency could flip
+availability at <code>t</code>): add its output key(s) to <code>hotSynthetics</code> (preserving
+Kahn order) and to <code>this.hotKeys</code>.</li>
+</ul>
+</li>
+<li><code>this.hotKeys = localHotKeys ∪ hotSyntheticOutputs ∪ inheritable(upstreamHotKeys)</code>.
+Note that <code>TOMBSTONE</code> on a key in <code>DEMARCATION_INHERITANCE</code> blocks that key
+from propagating into children’s <code>upstreamHotKeys</code>.</li>
+</ol>
+<h3><a id="unified-fast-paths-across-all-layouts" class="heading_anchor" href="#unified-fast-paths-across-all-layouts" aria-hidden="true">#</a>Unified Fast Paths Across All Layouts</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Layout</th>
+<th style="text-align:left"><code>hotTracks</code></th>
+<th style="text-align:left"><code>hotSynthetics</code></th>
+<th style="text-align:left">Per-Frame / Per-Cell Work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong><code>TypeStage</code> / <code>Ramp</code></strong></td>
+<td style="text-align:left">Empty</td>
+<td style="text-align:left">Empty</td>
+<td style="text-align:left">Zero-cost return of memoized <code>coldMap</code> (preserves <code>===</code> identity for <code>DocumentNodesMeta</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>MotionStage</code> / <code>Videoproof</code></strong></td>
+<td style="text-align:left">Only animating properties</td>
+<td style="text-align:left">Only <code>t</code>-reachable Runions</td>
+<td style="text-align:left"><code>getLocalTs(globalT)</code> → <code>getPropertyValue</code> on <code>hotTracks</code> only → run <code>hotSynthetics</code> over <code>CascadingMap([hotLocal, coldMap, parentAtParentT])</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>TypeToolsGrid</code> cells</strong></td>
+<td style="text-align:left">Root is 100% Cold</td>
+<td style="text-align:left">Only Runions reachable from cell’s 1–2 dimension keys</td>
+<td style="text-align:left">Stack <code>[cellDimensionValues, rootScope.coldMap]</code> and evaluate only reachable synthetics (deletes <code>_applyDimensions</code> <code>autoOPSZ</code> hack; bridges to <code>ValueSpace</code>)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2><a id="4-hierarchical-time-remapping--last_t---inheritance" class="heading_anchor" href="#4-hierarchical-time-remapping--last_t---inheritance" aria-hidden="true">#</a>4. Hierarchical Time Remapping (<code>LAST_T</code>) &amp; Inheritance</h2>
+<p><code>HierarchicalScopeAnimanion</code>’s time remapping and inheritance map directly onto
+the unified scope chain:</p>
+<h3><a id="41-getlocaltsglobalt--last_t" class="heading_anchor" href="#41-getlocaltsglobalt--last_t" aria-hidden="true">#</a>4.1 <code>getLocalTs(globalT)</code> &amp; <code>LAST_T</code></h3>
+<p>Preserved with identical semantics in <code>lib/js/compositor/timeline.ts</code>:</p>
+<ul>
+<li><code>LAST_T</code> (<code>Symbol('LAST_T')</code>) distinguishes exact end-of-timeline (<code>t = 1</code>,
+selecting the final keyMoment) from wrap-around <code>t % 1 === 0</code> (<code>t = 0</code>).</li>
+<li>Walking root → leaf across the ancestor chain (<code>scopes[0..n-1]</code>), starting
+with <code>ts = [globalT]</code> (so <code>ts.length === scopes.length + 1</code>):
+<ul>
+<li><strong>Indexing contract (preserve verbatim):</strong> <code>scopes[i]</code> evaluates <strong>its own
+properties</strong> (including <code>numericProperties/t</code>) at <code>ts[i]</code> (its parent’s
+remapped <code>t</code>), and appends its outgoing child time as <code>ts[i + 1]</code>. Thus
+<code>getLocalT(globalT)</code> returns <code>ts[scopes.length - 1]</code> (the scope’s own
+input <code>t</code>, <em>not</em> <code>ts.at(-1)</code> which is its children’s remapped <code>t</code>).</li>
+<li>Each scope samples its own <code>numericProperties/t</code> track at <code>parentT</code> (if
+present; otherwise passes <code>defaultParentT</code> through unchanged).</li>
+<li>If <code>rawT === 1 || rawT === LAST_T</code>, propagate <code>LAST_T</code>; otherwise normalize
+<code>modT = rawT % 1; t = modT &lt; 0 ? 1 + modT : modT</code>.</li>
+<li>Final array maps <code>LAST_T → 1</code>.</li>
+</ul>
+</li>
+<li>Because <code>numericProperties/t</code> is itself classified Cold/Hot like any other
+track, an ancestor without <code>numericProperties/t</code> (or with constant <code>t</code>) incurs
+no <code>getPropertyValue</code> work.</li>
+</ul>
+<h3><a id="42-inheritance-via-cascadingmap-replacing-isinheritingpropertyfn-" class="heading_anchor" href="#42-inheritance-via-cascadingmap-replacing-isinheritingpropertyfn-" aria-hidden="true">#</a>4.2 Inheritance via <code>CascadingMap</code> (Replacing <code>isInheritingPropertyFn</code>)</h3>
+<p>Today <code>HierarchicalScopeAnimanion.getPropertiesFromGlobalT</code> builds a fresh
+<code>Map</code> by walking <code>animanions</code> backwards and filtering with
+<code>this._isInheritingProperty(property)</code>.</p>
+<p>In the unified engine:</p>
+<ul>
+<li>During Stage 1 (pre-<code>PropertyKey&lt;T&gt;</code>), the ancestor projection filters by
+the existing inheritance predicate (identical behavior, zero Stage 0 drift)
+while also honoring <code>DEMARCATION_INHERITANCE</code> and <code>TOMBSTONE</code>.</li>
+<li>In Stage 2, <code>PropertyKey.inherit</code> replaces <code>isInheritingPropertyFn</code> entirely,
+and non-inheriting properties skip ancestor layers cleanly via the 4-step
+default lookup.</li>
+</ul>
+<hr>
+<h2><a id="5-preserved-inspector--consumer-apis" class="heading_anchor" href="#5-preserved-inspector--consumer-apis" aria-hidden="true">#</a>5. Preserved Inspector &amp; Consumer APIs</h2>
+<p>To keep Stage 1 porting mechanical and avoid touching unrelated UI widgets,
+the unified temporal scope keeps compatibility facades for:</p>
+<ul>
+<li><code>getPropertiesFromGlobalT(globalT)</code> (including <code>'[local t]'</code> metadata until
+UI info panels migrate to an explicit getter)</li>
+<li><code>getLocalT(globalT)</code> and <code>getLocalTs(globalT)</code> (with <code>LAST_T</code> symbol)</li>
+<li><code>getPropertyValuesMapForLocalT(localRelativeT)</code></li>
+<li><code>getPropertyValuesMapForKeyMoment(keyMomentsKey)</code> — samples at <code>momentT = keyMomentsKeyToT.get(keyMomentsKey)</code>, returning the <code>.at(-1)</code> outgoing state
+for the KeyMoment Inspector UI</li>
+<li><code>tToKeyMoments</code>, <code>fullDuration</code>, <code>isLoop</code>, <code>keyMomentsKeyToT</code>
+<em>(Note: legacy <code>animation-animanion.mjs</code> attaches <code>isLoop</code> and <code>fullDuration</code>
+as expando properties directly on the <code>tToKeyMoments</code> <code>Map</code> — read by
+<code>axes-math.mjs:551</code> and <code>dev-layouts/videoproof-array.mjs:404</code>. Under strict
+TypeScript, either expose <code>isLoop</code> on the scope and update those two callers,
+or carry a typed compatibility wrapper until they migrate.)</em></li>
+</ul>
+<hr>
+<h2><a id="6-complete-caller-porting-checklist-before-deleting-animation-animanionmjs-" class="heading_anchor" href="#6-complete-caller-porting-checklist-before-deleting-animation-animanionmjs-" aria-hidden="true">#</a>6. Complete Caller Porting Checklist (Before Deleting <code>animation-animanion.mjs</code>)</h2>
+<p>All direct <code>Animanion</code> consumers and re-exports across the repository must be
+ported or retired in Stage 1 Steps 4–5 before deleting <code>animation-animanion.mjs</code>:</p>
+<ol>
+<li><strong><code>Videoproof</code></strong> — <code>lib/js/components/layouts/videoproof.typeroof.jsx</code>
+(smallest full-layout consumer; first end-to-end validation target).</li>
+<li><strong><code>MotionStage</code> &amp; Actors</strong> — <code>lib/js/components/layouts/motion-stage.mjs</code>,
+<code>lib/js/components/actors/actors-meta.mjs</code> (hosts <code>AnimationLiveProperties</code>),
+and all actor renderers under <code>lib/js/components/actors/</code> (<code>layer.mjs</code>,
+<code>line-of-text.mjs</code>, <code>simple-svg.mjs</code>, <code>stage.mjs</code>, <code>videoproof-array.mjs</code>,
+<code>videoproof-contextual/index.typeroof.jsx</code>, <code>videoproof-input.typeroof.jsx</code>).</li>
+<li><strong>Timeline &amp; Axes-Math UI</strong> — <code>lib/js/components/axes-math.mjs</code> (reads
+<code>liveProperties.animanion.localAnimanion.keyMomentsKeyToT</code>, <code>.fullDuration</code>,
+and <code>liveProperties.tToKeyMoments</code> including <code>tToKeyMoments.isLoop</code>) and
+<code>lib/js/components/ui-time-control-circle.typeroof.jsx</code> (reads
+<code>liveProperties.tToKeyMoments</code> and <code>liveProperties.fullDuration</code>).</li>
+<li><strong>Task automations</strong> — <code>lib/js/components/task-automations/inchworm.mjs</code>
+(reads <code>getPropertiesFromGlobalT(0)</code>, <code>LAST_T</code>, and <code>mainAxisDefaultT</code>; note
+<code>compare-line.mjs</code> has analogous calls currently commented out).</li>
+<li><strong>Shared UI helpers &amp; re-exports</strong> —
+<code>lib/js/components/language-tags.typeroof.jsx</code> (reads
+<code>properties.animanion.getPropertiesFromGlobalT(0)</code>) and
+<code>lib/js/components/animation-fundamentals.mjs</code> (re-exports
+<code>./animation-animanion.mjs</code>; relocate <code>EasingFunctionModel</code> and
+<code>keyMomentBaseModelMixin</code> out of <code>animation-animanion.mjs</code> before deletion).</li>
+<li><strong>Dev layouts</strong> — <code>lib/js/components/dev-layouts/example-key-moments.mjs</code>,
+<code>lib/js/components/dev-layouts/example-react.mjs</code> (imports
+<code>LocalScopeAnimanion</code> and <code>AnimationLiveProperties</code>), and
+<code>lib/js/components/dev-layouts/videoproof-array.mjs</code> (port or retire if
+obsolete).</li>
+</ol>
+<hr>
+<h2><a id="7-verification-criteria-stage-1-gate" class="heading_anchor" href="#7-verification-criteria-stage-1-gate" aria-hidden="true">#</a>7. Verification Criteria (Stage 1 Gate)</h2>
+<ol>
+<li><strong>Pure unit tests (<code>timeline.test.ts</code>):</strong> zero-duration step pairs, loop
+wrap-around left &amp; right, single-moment loop with zero duration and with
+two distinct step values, non-loop clamping, <code>LAST_T</code> propagation,
+<code>getLocalTs</code> <code>ts[i]</code> vs. <code>ts[i + 1]</code> indexing (and <code>getLocalT</code> returning
+<code>ts[n - 1]</code>), negative <code>rawT</code> modulo, <code>KeyMoment</code>-baked <code>autoOPSZ</code>
+transitioning into manual <code>opsz</code>, and re-baking invalidation when a cold
+parent <code>fontSize</code> changes.</li>
+<li><strong>Stage 0 golden parity suite:</strong> 100% frame-by-frame numerical parity across
+<code>MotionStage</code>, <code>Videoproof</code>, <code>TypeStage</code>, <code>TypeToolsGrid</code>, and <code>Ramp</code> for
+<code>t ∈ {0, 0.25, 0.5, 0.75, 1.0}</code>, <code>LAST_T</code>, and <code>getPropertyValuesMapForKeyMoment</code>.</li>
+<li><strong>Cold/hot efficiency assertion:</strong> confirm <code>getPropertyValue</code> is never
+invoked for Cold tracks during <code>getPropertiesFromGlobalT</code>, and static
+<code>TypeStage</code> scopes return identical <code>===</code> map references across ticks.</li>
+</ol>
+<hr>
+<h2><a id="8-momentary-keymoment-properties-stage-2-extension" class="heading_anchor" href="#8-momentary-keymoment-properties-stage-2-extension" aria-hidden="true">#</a>8. Momentary KeyMoment Properties (Stage 2 Extension)</h2>
+<p><em>Roadmap 3, Stage 2 step 7. Builds on typed property keys and the 4-step
+default chain (Stage 2 steps 1–2); Stage 1 keeps <code>getPropertyValue</code> verbatim.</em></p>
+<h3><a id="81-problem" class="heading_anchor" href="#81-problem" aria-hidden="true">#</a>8.1 Problem</h3>
+<p>A KeyMoment property is sparse: <code>getPropertyValue</code> interpolates between the
+nearest KeyMoments that set it and clamps (non-loop) or wraps (loop) beyond
+them. A value meant for one KeyMoment therefore leaks: set only on KM 1, it
+holds for the whole timeline; with a pinned value on KM 0, it fades back
+across every later KeyMoment of a loop. The <code>Styles</code> Layer in
+<code>docs/states-library/demos/decovar-specimen.json</code> (19 KeyMoments, one Decovar
+style each) therefore sets all 15 axes on every KeyMoment: 285 axis values,
+33 of them non-zero.</p>
+<h3><a id="82-modes--configuration" class="heading_anchor" href="#82-modes--configuration" aria-hidden="true">#</a>8.2 Modes &amp; Configuration</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Mode</th>
+<th style="text-align:left">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>sustained</code> (default, today)</td>
+<td style="text-align:left">The value belongs to the property’s <code>propertyData</code>: interpolate to the adjacent KeyMoments that set the property, clamp or wrap beyond them.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>momentary</code></td>
+<td style="text-align:left">The value applies at its KeyMoment only; adjacent KeyMoments read the <strong>baseline</strong> unless they set the property themselves.</td>
+</tr>
+</tbody>
+</table>
+<pre class="language-js"><code class="language-js"><span class="token keyword">export</span> <span class="token keyword">const</span> PropertyModeModel <span class="token operator">=</span> _AbstractEnumModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PropertyModeModel"</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"sustained"</span><span class="token punctuation">,</span> <span class="token string">"momentary"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token string">"sustained"</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    PropertyModeOrEmptyModel <span class="token operator">=</span> _AbstractSimpleOrEmptyModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>PropertyModeModel<span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token comment">// Keyed by SubScope entry key (axis tag "BLDA", OKLCH channel "L").</span>
+    EntryModesModel <span class="token operator">=</span> _AbstractOrderedMapModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"EntryModesModel"</span><span class="token punctuation">,</span>
+        PropertyModeModel<span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    PropertyModeRuleModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PropertyModeRuleModel"</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"mode"</span><span class="token punctuation">,</span> PropertyModeOrEmptyModel<span class="token punctuation">]</span><span class="token punctuation">,</span> <span class="token comment">// empty: defer to the next level</span>
+        <span class="token punctuation">[</span><span class="token string">"entries"</span><span class="token punctuation">,</span> EntryModesModel<span class="token punctuation">]</span><span class="token punctuation">,</span>       <span class="token comment">// SubScope&lt;T> properties only</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token comment">// Keyed by PropertyKey.id ("axesLocations", "textColor"; no "/").</span>
+    PropertyModesModel <span class="token operator">=</span> _AbstractOrderedMapModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PropertyModesModel"</span><span class="token punctuation">,</span>
+        PropertyModeRuleModel<span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token comment">// KeyMoment: ["propertyModes", PropertyModesModel]</span>
+<span class="token comment">// Actor:     ["defaultPropertyModes", PropertyModesModel] // default for all of its KeyMoments</span></code></pre>
+<ul>
+<li><strong>Resolution per property (and entry):</strong> KeyMoment entry → KeyMoment
+property → actor entry → actor property → <code>sustained</code>.</li>
+<li>Today’s flat names map onto the two levels (<code>axesLocations/BLDA</code> →
+<code>axesLocations</code> › <code>BLDA</code>, <code>colors/textColor/L</code> → <code>textColor</code> › <code>L</code>), so map
+keys never contain <code>/</code>. Unknown ids and entry keys are kept, ignored and
+flagged in the UI, not rejected (axis tags depend on the font; see
+<a href="../../../../docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose &amp; Slot Routing</a> §4).</li>
+<li>Modes apply to a KeyMoment scope’s whole contribution, including properties
+from its <code>overlays</code>
+(<a href="../../../../docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose &amp; Slot Routing</a> §7.1).</li>
+</ul>
+<h3><a id="83-baseline" class="heading_anchor" href="#83-baseline" aria-hidden="true">#</a>8.3 Baseline</h3>
+<p>The baseline of property <code>p</code> at <code>t</code> is what the actor scope resolves for <code>p</code>
+without its momentary values:</p>
+<ol>
+<li><code>p</code>’s <code>sustained</code> values on other KeyMoments, sampled at <code>t</code> by
+<code>getPropertyValue</code> (unchanged);</li>
+<li>otherwise the rest of the cascade at <code>t</code> (overlays, parent) →
+<code>DEMARCATION_FALLBACK</code> → <code>PropertyKey.defaultValue</code>; for axes, the font’s
+default location (<code>axisRanges[tag].default</code>).</li>
+</ol>
+<p>Because step 2 ends at a default, every registered property has a baseline.
+The baseline is sampled at the current <code>t</code>, not baked at <code>momentT</code>, so an
+animated parent value works as a baseline (no conflict with §2.1).</p>
+<h3><a id="84-evaluation" class="heading_anchor" href="#84-evaluation" aria-hidden="true">#</a>8.4 Evaluation</h3>
+<p>Between adjacent KeyMoments <code>KM j</code> and <code>KM j+1</code>, each side contributes its
+momentary value for <code>p</code> if it has one, otherwise <code>baseline(t)</code>; the two are
+combined with today’s <code>interpolate</code> and <code>KM j+1</code>’s easing. If neither side is
+momentary, <code>p</code> is <code>baseline(t)</code>.</p>
+<ul>
+<li>Edges are continuous; consecutive momentary values interpolate directly
+(decovar “Flared” → “Flared Open”, both <code>TRMB = 1000</code>).</li>
+<li>Discrete values (<code>textRun</code>, enums) keep today’s hold: the momentary value
+shows from its KeyMoment until the next one.</li>
+<li>Adjacency follows KeyMoment order, wrapping in loops; zero-duration
+KeyMoments keep today’s <code>.at(0)</code> / <code>.at(-1)</code> step semantics.</li>
+<li>Entries stay independent: a momentary <code>BLDA</code> entry of <code>axesLocations</code> leaves the
+other axes on their own values (<code>SubScope</code> merge <code>&quot;entries&quot;</code>).</li>
+</ul>
+<h3><a id="85-implementation--verification" class="heading_anchor" href="#85-implementation--verification" aria-hidden="true">#</a>8.5 Implementation &amp; Verification</h3>
+<ul>
+<li><code>getPropertyValue</code> stays verbatim and samples only <code>sustained</code> values;
+momentary values are collected per property (<code>momentT</code> → value, like
+<code>propertyData</code>) and combined by a thin wrapper.</li>
+<li>A property with any momentary value is Hot (§3).</li>
+<li>Default <code>sustained</code> is today’s behavior: no schema migration, no Stage 0
+drift.</li>
+<li>Unit tests (<code>timeline.test.ts</code>): rise and fall against a constant and an
+animated baseline, consecutive momentary values, discrete hold, loop wrap,
+zero-duration KeyMoments, and precedence of entry vs. property modes between
+KeyMoment and actor.</li>
+<li>Pilot fixture: a copy of <code>decovar-specimen.json</code> whose <code>Styles</code> Layer sets
+<code>defaultPropertyModes: { axesLocations: { mode: &quot;momentary&quot; } }</code> and keeps
+only the axis values that differ from the font’s default locations (the
+§8.3 baseline) renders frame-identical to the original.</li>
+</ul>
+<h2><a id="related-documents" class="heading_anchor" href="#related-documents" aria-hidden="true">#</a>Related Documents</h2>
+<ul>
+<li><a href="../../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a> — Full staged execution plan (Stage 1 Steps 1–7; Stage 2 step 7 for §8).</li>
+<li><a href="../../../../docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a> — Target overlay, Domain Patch, and shared-actor architecture.</li>
+<li><a href="../../../../docs/archive/planning/compositor/roadmap/">Compositor: Roadmap</a> — Original hot/cold and <code>ValueSpace</code> design notes.</li>
+</ul>
+<hr /><small class="agent-created-note">This file was created with an agent.</small></article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>

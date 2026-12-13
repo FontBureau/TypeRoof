@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Compositor — Purpose, Slot &amp; Overlay Routing Specification (Stage 3) - Documentation - TypeRoof</title>
+        <meta name="viewport" content="initial-scale=1,shrink-to-fit=no">
+        <script>
+          (function() {
+            function updateRemToPt() {
+              const html = document.documentElement;
+              // Get the root font size in pixels
+              const pxSize = parseFloat(getComputedStyle(html).fontSize);
+              // Convert CSS pixels to CSS points (1px = 0.75pt)
+              const ptSize = pxSize * 0.75;
+              html.style.setProperty('--doc-font-size-pt', `${ptSize}`);
+            }
+            // Run immediately on parse
+            updateRemToPt();
+            // Re-evaluate when the user zooms (browser zoom triggers window resize)
+            window.addEventListener('resize', updateRemToPt);
+          })();
+            function toggleMenu(evt) {
+                evt && evt.preventDefault();
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar')){
+                    // on load it is the first item
+                    const [classA, classB] =  ['menu-hidden', 'menu-visible'],
+                        actions = ['add', 'remove'];
+                    if(elem.classList.contains(classA))
+                        actions.reverse();
+                    const [actionA, actionB] = actions;
+                    elem.classList[actionA](classA);
+                    elem.classList[actionB](classB);
+                }
+            }
+            addEventListener("DOMContentLoaded", (event) => {
+                for(const elem of document.querySelectorAll('.typeroof-ui_sidebar .toggle-menu'))
+                    elem.addEventListener('click', toggleMenu);
+                toggleMenu();
+            });
+        </script>
+        <link rel="stylesheet" href="../../../../lib/css/shell/docs.css">
+        <!-- for syntax highlighting https://www.11ty.dev/docs/plugins/syntaxhighlight/-->
+        <link
+            href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.min.css"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_forward,chevron_right,delete,download,drag_pan,edit_square,format_align_center,format_align_left,format_align_right,keyboard_arrow_down,keyboard_arrow_up,keyboard_double_arrow_left,keyboard_double_arrow_right,pause,place_item,play_arrow,play_circle,refresh,remove,swap_vert" />
+    </head>
+    <body class="typeroof-docs">
+        <div class="wrapper">
+            <div class="typeroof-ui_sidebar">
+                <header><h1><span class="typeroof">TypêRoof</span> Documentation</h1></header>
+                <button class="toggle-menu">Menu</button>
+                <nav>
+                    <ul><li><a href="/docs/">Documentation Home</a></li>
+<li><a href="/docs/community/community-protocol/">Community Protocol (WIP)</a><ul><li><a href="/docs/community/community-protocol-thinking/">Community Protocol: The Thinking</a></li></ul></li>
+<li><a href="/docs/usage/">User Kit</a></li>
+<li><a href="/docs/development/">Developer Kit</a><ul><li><a href="/docs/development/architecture/">System Architecture</a></li>
+<li><a href="/docs/development/metamodel/">TypeRoof Metamodel</a></li>
+<li><a href="/docs/development/live/">Live Font Updates</a></li>
+<li><a href="/live/README/">Serve Live Font Changes to TypeRoof</a></li>
+<li><a href="/docs/development/glyph-groups/">How To: Extend Glyph-Groups</a></li>
+<li><a href="/docs/development/module-granularity/">Module Granularity</a></li>
+<li><a href="/docs/development/planning/">Planning</a><ul><li><a href="/docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a></li>
+<li><a href="/docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3 (Progression)</a></li>
+<li><a href="/docs/planning/compositor/temporal-keymoments-spike/">Compositor: Temporal KeyMoments Spike</a></li>
+<li class="active"><a href="/docs/planning/compositor/purpose-slot-routing/">Compositor: Purpose & Slot Routing</a></li>
+<li><a href="/docs/planning/metamodel/path-to-standalone/">Metamodel: Standalone Lib</a></li>
+<li><a href="/docs/planning/widgets/design-analysis-composable-widget-system/">Widgets RFC 3: Composable</a></li>
+<li><a href="/docs/planning/widgets/polish-discussion/">Widgets: Polish Discussion</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-initial-analysis/">PPS: Initial Analysis</a></li>
+<li><a href="/docs/planning/overview/architectural-overview/">Architectural Overview</a></li>
+<li><a href="/docs/planning/overview/maturity-map/">Subsystem Maturity Map</a></li>
+<li><a href="/docs/planning/runions/conceptual-model/">Runions: Conceptual Model</a></li>
+<li><a href="/docs/planning/performance/performance-investigation-viewer-update-propagation-261126/">Perf: Update Propagation (2026-11)</a></li>
+<li><a href="/docs/planning/compositor/DEMARCATION_FALLBACK/">DEMARCATION_FALLBACK</a></li>
+<li><a href="/docs/planning/pps-system/2026-09-19-second-analysis_Fable-5.1/">PPS: Second Analysis (Fable-5.1)</a></li>
+<li><a href="/docs/planning/inline-node-refinements/ROADMAP/">Inline Node Refinements: ROADMAP</a></li>
+<li><a href="/docs/planning/text-composition/ROADMAP/">Text Composition: Roadmap</a></li>
+<li><a href="/docs/planning/text-composition/avar2-potentials-anchoring/">Text Composition: avar2 Potentials Anchoring</a></li></ul></li></ul></li>
+<li><a href="/docs/states-library/">States Library</a><ul><li><a href="/docs/states-library/demos/animation-principles/">/demos/animation-principles</a></li>
+<li><a href="/docs/states-library/demos/atypi-2026-sharjah/">/demos/atypi-2026-sharjah</a></li>
+<li><a href="/docs/states-library/demos/">/demos</a></li>
+<li><a href="/docs/states-library/fixtures/">/fixtures</a></li>
+<li><a href="/docs/states-library/lessons/">/lessons</a></li></ul></li>
+<li><a href="/README/">TypeRoof README</a></li>
+<li><a href="/docs/archive/">Archive</a></li></ul>
+                    <h3>Applications</h3>
+                    <ul class="typeroof-ui_sidebar-app_links">
+                        <li><a href="../../../../shell">TypeRoof Shell</a></li>
+                        <li><a href="../../../../legacy">TypeRoof Legacy</a></li>
+                        <li><a href="../../../../app/wikipedia">Wikipedia Demo</a></li>
+                    </ul>
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="https://typeroof.org/">TypeRoof Landing Page</a></li>
+                        <li><a href="https://forum.typeroof.org/">Community Forum</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof">GitHub</a></li>
+                        <li><a href="https://github.com/FontBureau/TypeRoof/issues">Issues</a></li>
+                    </ul>
+                </nav>
+                <button class="toggle-menu toggle-menu-bottom">Menu</button>
+            </div>
+            <div class="typeroof-main">
+                <article class='typeroof-docs_content'><h1><a id="compositor--purpose-slot--overlay-routing-specification-stage-3" class="heading_anchor" href="#compositor--purpose-slot--overlay-routing-specification-stage-3" aria-hidden="true">#</a>Compositor — Purpose, Slot &amp; Overlay Routing Specification (Stage 3)</h1>
+<p><em>Implementation specification for Stage 3 of <a href="../../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a>: typed <code>PropertyKey&lt;T&gt;</code> / <code>PurposeKey&lt;T&gt;</code> identity, <code>CascadingMap</code>-based <code>slotPurposes</code> lookup, inbound (<code>boundary.mode</code>, <code>inputMode</code>) vs. outbound (<code>propagation: &quot;eigen&quot; | &quot;inherit&quot;</code>, <code>exportPurposes</code>, <code>withholdPurposes</code>) separation, scope Patches (<code>SimplePatch</code> / <code>CompositePatch</code>, sharing the <code>StylePatch</code> mechanism), <code>PatchBindingModel</code> / <code>OverlayStackModel</code> + <code>ScopeBoundaryModel</code> Metamodel schema, runtime resolution architecture, <code>DEMARCATION_INHERITANCE</code> integration, and lazy provenance inspection.</em></p>
+<blockquote>
+<p><strong>Status:</strong> Implementation specification (December 2026). Companion to
+<a href="../../../../docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a>,
+<a href="../../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a>, and
+<a href="../../../../docs/planning/compositor/temporal-keymoments-spike/">Compositor: Temporal KeyMoments Spike</a>.</p>
+</blockquote>
+<hr>
+<h2><a id="1-typed-scope-keys-valuetypet--propertykeyt--and-purposekeyt" class="heading_anchor" href="#1-typed-scope-keys-valuetypet--propertykeyt--and-purposekeyt" aria-hidden="true">#</a>1. Typed Scope Keys: <code>ValueType&lt;T&gt;</code>, <code>PropertyKey&lt;T&gt;</code>, and <code>PurposeKey&lt;T&gt;</code></h2>
+<p>To avoid PPS-style string-splitting and forbidden separator characters,
+<code>CascadingMap</code> keys are <strong>frozen object references</strong> matched by <code>===</code> identity.</p>
+<pre class="language-ts"><code class="language-ts"><span class="token keyword">export</span> <span class="token keyword">interface</span> <span class="token class-name">ValueType<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span> <span class="token punctuation">{</span>
+    <span class="token keyword">readonly</span> id<span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">;</span>                           <span class="token comment">// e.g. "font", "color", "length", "time", "metrics", "number"</span>
+    <span class="token keyword">readonly</span> interpolate<span class="token operator">?</span><span class="token operator">:</span> <span class="token punctuation">(</span>t<span class="token operator">:</span> <span class="token builtin">number</span><span class="token punctuation">,</span> a<span class="token operator">:</span> <span class="token constant">T</span><span class="token punctuation">,</span> b<span class="token operator">:</span> <span class="token constant">T</span><span class="token punctuation">)</span> <span class="token operator">=></span> <span class="token constant">T</span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> equals<span class="token operator">?</span><span class="token operator">:</span> <span class="token punctuation">(</span>a<span class="token operator">:</span> <span class="token constant">T</span><span class="token punctuation">,</span> b<span class="token operator">:</span> <span class="token constant">T</span><span class="token punctuation">)</span> <span class="token operator">=></span> <span class="token builtin">boolean</span><span class="token punctuation">;</span>
+    <span class="token comment">// SubScope&lt;T> composites only (ColorValue, AxisLocationsValue, LanguageTag, Margins):</span>
+    <span class="token comment">// baseline merge granularity, overridable per key and per scope rule (see §5.5).</span>
+    <span class="token keyword">readonly</span> defaultMerge<span class="token operator">?</span><span class="token operator">:</span> SubScopeMerge<span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> __phantom<span class="token operator">?</span><span class="token operator">:</span> <span class="token constant">T</span><span class="token punctuation">;</span>                        <span class="token comment">// compile-time only</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// "entries": merge per named entry (OKLCH channel, axis tag, language subtag, margin side)</span>
+<span class="token comment">// "unit":    the highest layer holding any entry wins the whole value</span>
+<span class="token keyword">export</span> <span class="token keyword">type</span> <span class="token class-name">SubScopeMerge</span> <span class="token operator">=</span> <span class="token string">"entries"</span> <span class="token operator">|</span> <span class="token string">"unit"</span><span class="token punctuation">;</span>
+
+<span class="token keyword">export</span> <span class="token keyword">interface</span> <span class="token class-name">ScopeKeyBase<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span> <span class="token punctuation">{</span>
+    <span class="token keyword">readonly</span> valueType<span class="token operator">:</span> ValueType<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> __phantom<span class="token operator">?</span><span class="token operator">:</span> <span class="token constant">T</span><span class="token punctuation">;</span>                        <span class="token comment">// compile-time only</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">export</span> <span class="token keyword">type</span> <span class="token class-name">PropertyPropagation</span> <span class="token operator">=</span> <span class="token string">"inherit"</span> <span class="token operator">|</span> <span class="token string">"eigen"</span><span class="token punctuation">;</span>
+
+<span class="token keyword">export</span> <span class="token keyword">interface</span> <span class="token class-name">PropertyKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token punctuation">,</span> HasDefault <span class="token keyword">extends</span> <span class="token builtin">boolean</span> <span class="token operator">=</span> <span class="token builtin">boolean</span><span class="token operator">></span></span>
+    <span class="token keyword">extends</span> <span class="token class-name">ScopeKeyBase<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span> <span class="token punctuation">{</span>
+    <span class="token keyword">readonly</span> kind<span class="token operator">:</span> <span class="token string">"property"</span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> id<span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">;</span>                           <span class="token comment">// canonical serialized id, e.g. "font"; no "/" (keys Metamodel maps)</span>
+    <span class="token keyword">readonly</span> discrete<span class="token operator">:</span> <span class="token builtin">boolean</span><span class="token punctuation">;</span>
+    <span class="token comment">// Baseline outbound convention — overridable per scope/actor policy</span>
+    <span class="token comment">// (inheritancePolicyGen) or per author PropertyRoutingRule.propagation:</span>
+    <span class="token comment">//   "inherit": passes down to children by default (e.g. font, textColor)</span>
+    <span class="token comment">//   "eigen":   consumed locally by default — emits TOMBSTONE on</span>
+    <span class="token comment">//              DEMARCATION_INHERITANCE (e.g. backgroundColor, x, y, rotation)</span>
+    <span class="token keyword">readonly</span> defaultPropagation<span class="token operator">:</span> PropertyPropagation<span class="token punctuation">;</span>
+    <span class="token comment">// SubScope&lt;T> keys only: overrides valueType.defaultMerge; overridden by</span>
+    <span class="token comment">// PropertyRoutingRule.mergeMode on a scope.</span>
+    <span class="token keyword">readonly</span> defaultMerge<span class="token operator">?</span><span class="token operator">:</span> SubScopeMerge<span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> hasDefault<span class="token operator">:</span> HasDefault<span class="token punctuation">;</span>               <span class="token comment">// true when defineProperty supplied defaultValue</span>
+    <span class="token keyword">readonly</span> defaultValue<span class="token operator">?</span><span class="token operator">:</span> <span class="token constant">T</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">export</span> <span class="token keyword">interface</span> <span class="token class-name">PurposeKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span> <span class="token keyword">extends</span> <span class="token class-name">ScopeKeyBase<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span> <span class="token punctuation">{</span>
+    <span class="token keyword">readonly</span> kind<span class="token operator">:</span> <span class="token string">"purpose"</span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> name<span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">;</span>                         <span class="token comment">// ANY string: "heading", "ar:heading", "my/accent"</span>
+    <span class="token comment">// Purposes always propagate downward unless withheld via withholdPurposes / TOMBSTONE</span>
+    <span class="token comment">// or stopped at a descendant's "sealed" inbound wall.</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">export</span> <span class="token keyword">type</span> <span class="token class-name">ScopeKey<span class="token operator">&lt;</span><span class="token constant">T</span> <span class="token operator">=</span> <span class="token builtin">unknown</span><span class="token operator">></span></span> <span class="token operator">=</span> PropertyKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span> <span class="token operator">|</span> PurposeKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">;</span>
+
+<span class="token comment">// Interned per (valueType, name) pair: identical inputs return the exact same object reference.</span>
+<span class="token keyword">export</span> <span class="token keyword">function</span> <span class="token generic-function"><span class="token function">purposeKey</span><span class="token generic class-name"><span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span></span><span class="token punctuation">(</span>valueType<span class="token operator">:</span> ValueType<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">,</span> name<span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">)</span><span class="token operator">:</span> PurposeKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">;</span></code></pre>
+<h3><a id="key-properties-of-this-design" class="heading_anchor" href="#key-properties-of-this-design" aria-hidden="true">#</a>Key Properties of This Design</h3>
+<ol>
+<li><strong>Zero untyped values &amp; zero separator collisions:</strong> Purpose names are
+arbitrary strings — nothing is split on <code>:</code> or <code>/</code>. Because <code>PurposeKey&lt;T&gt;</code>
+is interned by <code>(valueType, name)</code>:
+<ul>
+<li><code>purposeKey(VALUE_FONT, &quot;heading&quot;)</code> and <code>purposeKey(VALUE_COLOR, &quot;heading&quot;)</code>
+are <strong>distinct keys</strong> and coexist cleanly in the same <code>CascadingMap</code>.</li>
+<li><code>FONT</code> (<code>PropertyKey</code>) and <code>purposeKey(VALUE_FONT, &quot;font&quot;)</code>
+(<code>PurposeKey</code>) are also distinct keys.</li>
+<li>Multiple properties share a <code>ValueType&lt;T&gt;</code> (<code>textColor</code>, <code>backgroundColor</code>,
+<code>strokeColor</code>, <code>fillColor</code> all share <code>VALUE_COLOR</code>), so any color property
+can bind to <code>purposeKey(VALUE_COLOR, &quot;accent&quot;)</code> or <code>purposeKey(VALUE_COLOR, &quot;surface&quot;)</code>,
+while a <code>font</code> slot can <strong>never</strong> hit a color purpose.</li>
+</ul>
+</li>
+<li><strong>Why <code>PropertyKey&lt;T&gt;</code> carries <code>defaultPropagation</code> as a baseline, not a hard law:</strong>
+<ul>
+<li>In legacy <code>REGISTERED_PROPERTIES</code>, hardcoding <code>inherit: false</code> and a single
+global <code>default</code> onto each property name forced awkward split names
+(<code>stageBackgroundColor</code> vs. <code>backgroundColor</code>) and prevented contexts from
+treating the same property name differently (<code>width</code>/<code>height</code>, <code>backgroundColor</code>).</li>
+<li>Here, <code>PropertyKey&lt;T&gt;</code> defines <strong>identity + <code>ValueType&lt;T&gt;</code></strong> plus a
+zero-config baseline (<code>defaultPropagation</code>, optional <code>defaultValue</code>).
+Context-dependent defaults live on the scope producer via
+<code>DEMARCATION_FALLBACK</code> (e.g. <code>Stage</code> provides white as a scope-local
+fallback for <code>BACKGROUND_COLOR</code> without inventing <code>stageBackgroundColor</code>),
+and propagation (<code>&quot;eigen&quot;</code> vs. <code>&quot;inherit&quot;</code>) can be overridden per
+scope/actor type (<code>inheritancePolicyGen</code>) or per author
+(<code>PropertyRoutingRuleModel.propagation</code>).</li>
+</ul>
+</li>
+<li><strong>Why <code>PropertyKey&lt;T&gt;</code> and <code>PurposeKey&lt;T&gt;</code> stay distinct in <code>kind</code> while unified as <code>ScopeKey&lt;T&gt;</code>:</strong>
+<ul>
+<li><strong>Distinct <code>kind</code>:</strong> <code>PropertyKey&lt;T&gt;</code> is a closed, schema-defined
+rendering/model property with a baseline <code>defaultPropagation</code> and optional
+<code>defaultValue</code>. <code>PurposeKey&lt;T&gt;</code> is an open, user-defined routing bus that
+always propagates (unless tombstoned/sealed) and has <strong>no <code>defaultValue</code></strong>
+(so a miss advances <code>slotPurposes</code>, and <code>applyMode: &quot;export-only&quot;</code> never
+clobbers real properties).</li>
+<li><strong>Unified <code>ScopeKey&lt;T&gt;</code> engine:</strong> Below routing, <code>CascadingMap</code>, per-scope
+<code>_synthCache</code>, <code>SyntheticValue.dependencies</code>, <code>DEMARCATION_INHERITANCE</code>,
+<code>TOMBSTONE</code> withholding, and <code>Scope</code> read/inspection methods (<code>get</code>,
+<code>has</code>, <code>declaredKeys</code>, <code>peek</code>, <code>explain</code>) all accept <code>ScopeKey&lt;T&gt;</code>
+uniformly — so Runions (e.g., Dark-Mode <code>GRAD</code>, Font Harmonization) can
+depend directly on <code>purposeKey(VALUE_POLARITY, &quot;polarity&quot;)</code> or
+<code>purposeKey(VALUE_METRICS, &quot;host-reference&quot;)</code> without inventing dummy
+<code>PropertyKey</code>s.</li>
+</ul>
+</li>
+<li><strong>Core purposes as a starter list, open to users &amp; plugins:</strong> Core purpose
+names (<code>&quot;body&quot;</code>, <code>&quot;heading&quot;</code>, <code>&quot;mono&quot;</code>, <code>&quot;foreground&quot;</code>, <code>&quot;background&quot;</code>,
+<code>&quot;surface&quot;</code>, <code>&quot;accent&quot;</code>, <code>&quot;polarity&quot;</code>, <code>&quot;playback-time&quot;</code>,
+<code>&quot;available-width&quot;</code>, <code>&quot;host-reference&quot;</code>) form a default starter vocabulary;
+users and plugins can introduce any purpose name freely (optionally tracked
+in a central registry for UI autocomplete).</li>
+<li><strong>Clean serialization boundary:</strong> Metamodel state (<code>ScopeBoundaryModel</code>,
+<code>PatchBindingModel</code>) stores only plain strings (<code>propertyId</code>, <code>valueTypeId</code>,
+<code>purposeName</code>). Runtime resolves <code>propertyId → PropertyKey</code> and interns
+<code>purposeKey(prop.valueType, name)</code>.</li>
+</ol>
+<hr>
+<h2><a id="2-lookup-semantics-composed-cascadingmap--slotpurposes-first-hit" class="heading_anchor" href="#2-lookup-semantics-composed-cascadingmap--slotpurposes-first-hit" aria-hidden="true">#</a>2. Lookup Semantics: Composed <code>CascadingMap</code> + <code>slotPurposes</code> First-Hit</h2>
+<p>All active overlay layers attached to a scope and its inherited ancestor layers
+compose into <strong>one <code>CascadingMap</code></strong> (author-defined overlay order = layer
+precedence; higher layer wins per <code>ScopeKey&lt;T&gt;</code>).</p>
+<ul>
+<li><strong>Ordinary inheritable properties</strong> (<code>languageTag</code>, <code>direction</code>,
+<code>horizontalLayout</code>, <code>leading</code>, <code>textCompositionAlgorithm</code>, <code>markStyleLinks</code>)
+inherit directly by <code>PropertyKey&lt;T&gt;</code> — no purpose aliases needed.</li>
+<li><strong><code>slot</code> resolution (<code>slotPurposes</code>):</strong> For a <code>PropertyKey&lt;T&gt;</code> with
+<code>inputMode: &quot;slot&quot;</code> and <code>slotPurposes: readonly string[]</code> (or a
+<code>PurposePort</code> with <code>importPurposes</code>), walk the purpose list in order
+against the scope’s overlay + inbound layers, looking up
+<code>purposeKey(prop.valueType, name)</code>. <strong>First resolved hit wins.</strong> Per purpose
+name, the layer walk distinguishes the two absence markers: a declining
+<code>SyntheticValue</code> (<code>NO_VALUE</code>) is skipped and the walk continues to lower
+layers for the <em>same</em> purpose; a <code>TOMBSTONE</code> (e.g. from <code>withholdPurposes</code>)
+stops the walk for that purpose — lower layers cannot supply it — and the
+lookup advances to the <em>next</em> name in <code>slotPurposes</code> (see §5.5, Key Runtime
+Invariants).</li>
+<li><strong>Multi-purpose patches work in two ways:</strong>
+<ol>
+<li>One Patch property is published under multiple purposes by its binding’s
+<code>exportRules</code> (e.g., <code>ar</code>’s <code>font</code> with <code>asPurposes: [&quot;body&quot;, &quot;heading&quot;]</code>), or</li>
+<li>A <code>CompositePatch</code> composes separate <code>SimplePatch</code>es exporting different
+properties to different purposes (e.g., <code>[NaskhPatch (→ body), KufiPatch (→ heading)]</code>).</li>
+</ol>
+</li>
+<li><strong>Distributing <code>&quot;eigen&quot;</code> properties (e.g. <code>backgroundColor</code>):</strong>
+Because <code>BACKGROUND_COLOR</code> defaults to <code>defaultPropagation: &quot;eigen&quot;</code> (spent
+when painting a box), a <code>CalloutPatch</code> attached directly to a box paints that
+box without leaking to its children, while a <code>DarkModePatch</code> can distribute a
+surface color downward without painting intermediate containers by setting
+<code>applyMode: &quot;export-only&quot;, asPurposes: [&quot;surface&quot;]</code>. Any card/box that
+wants it binds <code>BACKGROUND_COLOR ← slot([&quot;surface&quot;])</code> and still spends
+<code>BACKGROUND_COLOR</code> locally (<code>propagation: &quot;eigen&quot;</code>).</li>
+<li><strong>Overlays inject only where attached:</strong> Overlays are <strong>not</strong> re-stacked on
+unchanged descendants (no <code>wholeSubtree</code> / CSS <code>!important</code> mechanism).
+Normal <code>CascadingMap</code> inheritance carries them downward without clobbering
+intermediate <code>TypeSpec</code> overrides.
+<ul>
+<li>Because <code>LanguageTagModel</code> is styler-owned (flowing <em>out</em> to DOM via
+<code>languageTagGen</code>, not read back from content), switching language on a
+document section works simply by attaching <code>PatchRef(&quot;ar&quot;)</code> (which sets
+<code>LanguageTagModel = ar</code>, <code>direction = rtl</code>, Arabic fonts, and
+<code>markStyleLinks</code>); inline marks use an inline <code>StylePatch</code> instead.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2><a id="3-orthogonal-axes-inbound--boundarymode--inputmode--vs-outbound--propagation-eigen--inherit--exportpurposes--withholdpurposes-" class="heading_anchor" href="#3-orthogonal-axes-inbound--boundarymode--inputmode--vs-outbound--propagation-eigen--inherit--exportpurposes--withholdpurposes-" aria-hidden="true">#</a>3. Orthogonal Axes: Inbound (<code>boundary.mode</code>, <code>inputMode</code>) vs. Outbound (<code>propagation: &quot;eigen&quot; | &quot;inherit&quot;</code>, <code>exportPurposes</code>, <code>withholdPurposes</code>)</h2>
+<p>Routing splits cleanly into <strong>two orthogonal axes</strong> on <code>ScopeBoundaryModel</code>
+(<code>scope.boundary</code>) so inbound and outbound behaviors compose instead of
+competing (for instance, a card can pull <code>backgroundColor</code> via
+<code>inputMode: &quot;slot&quot;</code> <strong>and</strong> treat <code>backgroundColor</code> as <code>propagation: &quot;eigen&quot;</code>
+so children do not inherit it):</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Axis</th>
+<th style="text-align:left">Control</th>
+<th style="text-align:left">Values</th>
+<th style="text-align:left">Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Whole-scope inbound wall</strong></td>
+<td style="text-align:left"><code>boundary.mode</code></td>
+<td style="text-align:left"><code>&quot;open&quot;</code> | <code>&quot;sealed&quot;</code></td>
+<td style="text-align:left">Sits strictly <strong>between this scope (<code>ownLayer</code> from <code>ownProperties</code> + own <code>overlays</code>) and <code>parent</code></strong>. <code>&quot;open&quot;</code> (default) lets parent inheritance cross; <code>&quot;sealed&quot;</code> (reusable actors / layers) blocks parent inheritance except explicit <code>slot</code>s and effective <code>purposePorts</code>.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Per-property inbound</strong></td>
+<td style="text-align:left"><code>boundary.propertyRules[k].inputMode</code></td>
+<td style="text-align:left"><code>empty</code> | <code>&quot;slot&quot;</code> | <code>&quot;local-only&quot;</code></td>
+<td style="text-align:left">Sits <strong>between <code>ownLayer</code> and <code>overlays</code></strong>. <code>empty</code>: follow <code>boundary.mode</code> · <code>&quot;slot&quot;</code>: local-first, then walk <code>slotPurposes</code> across <code>[overlays, parentOutbound]</code> · <code>&quot;local-only&quot;</code>: ignore both overlays and parent (<code>local → fallback → default</code>, like CSS <code>initial</code>).</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Per-property outbound</strong></td>
+<td style="text-align:left"><code>boundary.propertyRules[k].propagation</code></td>
+<td style="text-align:left"><code>empty</code> | <code>&quot;eigen&quot;</code> | <code>&quot;inherit&quot;</code></td>
+<td style="text-align:left"><code>empty</code>: follow scope policy (<code>inheritancePolicyGen</code>) / <code>PropertyKey.defaultPropagation</code> · <strong><code>&quot;eigen&quot;</code></strong>: <strong>consume here, do not pass <code>PropertyKey</code> to children</strong> (emits <code>TOMBSTONE</code> on <code>DEMARCATION_INHERITANCE</code>) · <code>&quot;inherit&quot;</code>: pass settled <code>PropertyKey</code> down (can override a default <code>&quot;eigen&quot;</code> key).</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Purpose outbound</strong></td>
+<td style="text-align:left"><code>boundary.propertyRules[k].exportPurposes</code> &amp; <code>boundary.withholdPurposes</code></td>
+<td style="text-align:left"><code>string[]</code> / <code>TypedPurposeRef[]</code></td>
+<td style="text-align:left"><code>exportPurposes</code> publishes this scope’s settled value under <code>PurposeKey</code>(s) via <code>DEMARCATION_INHERITANCE</code> (works even when <code>propagation === &quot;eigen&quot;</code>). <code>withholdPurposes</code> emits <code>TOMBSTONE</code> on <code>PurposeKey</code>(s).</td>
+</tr>
+</tbody>
+</table>
+<h3><a id="universal-local-first-precedence" class="heading_anchor" href="#universal-local-first-precedence" aria-hidden="true">#</a>Universal <code>local-first</code> Precedence</h3>
+<p>Consistent with TypeRoof’s <code>OrEmpty</code> fields and CSS intuition, a local value
+always wins over overlays, slots, and inherited values; clearing the field
+(<code>OrEmpty</code> → empty) frees it back up to its overlay, slot, or inheritance:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Effective Inbound Mode</th>
+<th style="text-align:left">Resolution Order on Scope <code>S</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong><code>slot</code></strong> (explicit in <code>open</code> or <code>sealed</code>)</td>
+<td style="text-align:left"><code>1. local value</code> → <code>2. slotPurposes match on [S.overlays, parentOutbound]</code> → <code>3. DEMARCATION_FALLBACK</code> → <code>4. PropertyKey.defaultValue</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>local-only</code></strong> (explicit in <code>open</code> or <code>sealed</code>)</td>
+<td style="text-align:left"><code>1. local value</code> → <code>2. DEMARCATION_FALLBACK</code> → <code>3. PropertyKey.defaultValue</code> <em>(blocks both <code>S.overlays</code> and <code>parentOutbound</code>)</em></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Unlisted in <code>open</code></strong></td>
+<td style="text-align:left"><code>1. local value</code> → <code>2. [S.overlays, parentOutbound]</code> <em>(parent <code>&quot;eigen&quot;</code> keys are already tombstoned in <code>parentOutbound</code>)</em> → <code>3. DEMARCATION_FALLBACK</code> → <code>4. PropertyKey.defaultValue</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Unlisted in <code>sealed</code></strong></td>
+<td style="text-align:left"><code>1. local value</code> → <code>2. S.overlays</code> <em>(stops at the <code>sealed</code> wall — never reads <code>parentOutbound</code>)</em> → <code>3. DEMARCATION_FALLBACK</code> → <code>4. PropertyKey.defaultValue</code></td>
+</tr>
+</tbody>
+</table>
+<p><em>(Standalone actor previews supply host context via the library/preview host
+scope so authors test live slot binding directly. Because both <code>ownLayer</code>
+(from <code>ownProperties</code>) and <code>S.overlays</code> sit inside the <code>sealed</code> wall, a
+reusable actor’s <code>ownProperties</code> and attached overlays apply cleanly to the
+actor itself while remaining insulated from the host stage.)</em></p>
+<h3><a id="two-ways-to-publish-a-purpose--aspurposes-vs-exportpurposes-" class="heading_anchor" href="#two-ways-to-publish-a-purpose--aspurposes-vs-exportpurposes-" aria-hidden="true">#</a>Two Ways to Publish a Purpose (<code>asPurposes</code> vs. <code>exportPurposes</code>)</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left"></th>
+<th style="text-align:left"><code>PatchBinding.exportRules[k].asPurposes</code></th>
+<th style="text-align:left"><code>boundary.propertyRules[k].exportPurposes</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Publishes</strong></td>
+<td style="text-align:left">the bound Patch’s raw entry for <code>k</code> (synthetics evaluate against <code>S</code>, §5.3)</td>
+<td style="text-align:left"><code>S</code>’s settled value of <code>k</code> (<code>&quot;defining&quot;</code>, §6)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Emitted into</strong></td>
+<td style="text-align:left"><code>S.overlayLayers</code> (cascade level 2, inbound)</td>
+<td style="text-align:left"><code>S</code>’s outbound facade (Wall C)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Visible to <code>S</code></strong></td>
+<td style="text-align:left">yes (feeds <code>S</code>’s own slots)</td>
+<td style="text-align:left">no (never clobbers <code>S</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Visible to children</strong></td>
+<td style="text-align:left">yes, via pass-through</td>
+<td style="text-align:left">yes</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Active when</strong></td>
+<td style="text-align:left"><code>applyMode</code> is <code>&quot;export-only&quot;</code> or <code>&quot;both&quot;</code></td>
+<td style="text-align:left">list non-empty</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Typical use</strong></td>
+<td style="text-align:left"><code>DarkModePatch</code> → <code>color:&quot;surface&quot;</code>; badge <code>strokeColor ← slot([&quot;accent&quot;])</code></td>
+<td style="text-align:left"><code>metrics:&quot;host-reference&quot;</code> for an embedded blockquote</td>
+</tr>
+</tbody>
+</table>
+<p>If both publish the same purpose on <code>S</code>, <code>S</code> reads the <code>asPurposes</code> value and
+its children read the <code>exportPurposes</code> value, because outbound controls sit
+above pass-through in the facade (§5.5).</p>
+<hr>
+<h2><a id="4-metamodel-implementation-proposal" class="heading_anchor" href="#4-metamodel-implementation-proposal" aria-hidden="true">#</a>4. Metamodel Implementation Proposal</h2>
+<h3><a id="design-rules" class="heading_anchor" href="#design-rules" aria-hidden="true">#</a>Design Rules</h3>
+<ul>
+<li><strong>Scope Patches share the <code>StylePatch</code> mechanism, and <code>Actor</code> is the portable unit:</strong>
+Scope Patches (<code>SimplePatch</code> / <code>CompositePatch</code>) follow the existing
+<code>SimpleStylePatchModel</code> / <code>CompositeStylePatchModel</code> pattern in
+<code>lib/js/components/type-spec/models.mjs</code> and live in a new
+<code>ScopePatchesMapModel</code> / <code>scopePatchesSource</code>. Inline <code>StylePatch</code>es keep
+their existing <code>StylePatchesMapModel</code> / <code>stylePatchesSource</code>. Patches carry
+properties and styling only; the portable visual/structural unit is already the
+<strong><code>Actor</code></strong> (which includes container **<code>Layer</code>**s — <code>LayerActorModel</code> is
+itself an <code>_BaseActorModel</code>).</li>
+<li><strong>Split value sources (<code>ownProperties</code> + <code>overlays</code>) from scope routing (<code>boundary: ScopeBoundaryModel</code>):</strong>
+Every scope-bearing model (<code>TypeSpec</code>, <code>Layer</code>, <code>Actor</code>) carries
+<code>overlays: OverlayStackModel</code> alongside its <code>ownProperties</code> (or flat property
+mixins) as <strong>value sources</strong>, plus a dedicated <code>boundary: ScopeBoundaryModel</code>
+(<code>mode</code>, <code>purposePorts</code>, <code>propertyRules</code>, <code>withholdPurposes</code>) owning <strong>what
+crosses in and out of the scope</strong>. Separating them matches the temporal
+lifecycle too: <code>KeyMoment</code>s on a <code>Layer</code> or <code>Actor</code> can carry <code>ownProperties</code>
+(and optional per-KeyMoment <code>overlays</code>), while <code>boundary</code> stays strictly on
+the Scope itself (backing Section 7.1’s Cold Routing Fast Path).</li>
+<li><strong>Non-destructive toggling:</strong> Toggling <code>inputMode</code>, <code>propagation</code>,
+<code>applyMode</code>, <code>defaultApplyMode</code>, <code>blocked</code>, or <code>boundary.mode</code> <strong>never
+clears</strong> <code>slotPurposes</code>, <code>asPurposes</code>, <code>importPurposes</code>, or
+<code>purposePorts</code>. Inactive lists are preserved in state (dimmed in UI, ignored
+at runtime) so authors can A/B toggle without losing configuration.</li>
+<li><strong>Two attachment positions, two Patch kinds (same mechanism, different semantics):</strong>
+<ul>
+<li><strong>Scope Patches (<code>S.ownProperties</code>, <code>S.overlays</code>, <em>before</em> <code>S</code> settles):</strong>
+A scope’s <code>ownProperties</code> is strictly a single fixed <strong><code>SimplePatch</code></strong>
+(never a <code>CompositePatch</code> — patch composition belongs in <code>overlays</code> so
+<code>ownLayer</code> stays a single layer and Wall A has one unambiguous position),
+and it is the <strong>exact same Domain Patch Metamodel struct</strong> as the
+<code>SimplePatch</code> inside any overlay <code>PatchBinding</code> (same fields,
+<code>CoherenceFunction</code>s, <code>ForeignKey</code>/<code>ValueLink</code>s, property generators, and
+UI panels — e.g. <code>TypographyPatch</code>, <code>LayerContainerPatch</code>,
+<code>SVGPresentationPatch</code>, or a plugin Patch). <code>ownProperties</code> compiles to
+cascade level 1 (<code>ownLayer</code>, always local-first) and <code>PatchBinding</code>s
+compile to cascade level 2 (<code>overlayLayers[]</code>, below <code>ownLayer</code> and above
+the <code>sealed</code> wall — see §5.2), supplying context/defaults under <code>S</code>’s
+explicit overrides. Scope Patches use the TypeSpec vocabulary (paragraph
+fields, <code>baseFontSize</code>, units without <code>em</code>) and the TypeSpec property
+generators (<code>TYPE_SPEC_PROPERTIES_GENERATORS</code>).</li>
+<li><strong>StylePatches (<code>markStyleLinks</code> / <code>intentStyleLinks</code> /
+<code>inlineNodesStyleLinks</code>, <em>after</em> <code>S</code> settles):</strong> The StyleLink model stays
+a lightweight link and evaluates as a derived view over <code>S</code>
+(<code>PatchedScopeProperties</code> / <code>createPatched</code>), so the <code>StylePatch</code>
+overrides <code>S</code>’s settled values while leaving <code>S</code> untouched. StylePatches
+keep the inline vocabulary (no paragraph fields, no <code>baseFontSize</code>; <code>em</code>
+resolves against <code>S</code>’s settled <code>fontSize</code> via <code>CONTAINING_FONT_SIZE</code>) and
+their own generator set (<code>STYLE_PATCH_PROPERTIES_GENERATORS</code>).</li>
+<li>Each attachment point accepts only Patches of its own kind (see §8).
+(<code>TypeSpecModel</code> shares the same flat property mixins as <code>TypographyPatch</code>
+while keeping its existing serialized field paths during Stage 3.)</li>
+</ul>
+</li>
+<li><strong><code>SimplePatch</code> stays pure domain properties &amp; generic Patches adapt at the binding:</strong>
+Export routing lives in <strong>one place only</strong> — on <code>PatchBindingModel</code> (reused
+identically for both scope <code>overlays</code> and <code>CompositePatch.items</code>). With
+<code>PatchBindingModel.defaultApplyMode</code> (<code>&quot;direct&quot;</code> | <code>&quot;ignore&quot;</code>), a consumer
+can either apply a linked central Patch directly (<code>&quot;direct&quot;</code>, the default for
+Language/Typography Patches) or cherry-pick specific properties via
+<code>defaultApplyMode: &quot;ignore&quot;</code> + <code>exportRules</code> (e.g. borrowing only <code>textColor</code>
+from a central theme Patch as <code>color:&quot;accent&quot;</code> for a badge’s <code>strokeColor</code>
+without letting 11 unrelated theme properties bleed in).</li>
+<li><strong>Lax property-id keys &amp; <code>PatchRef</code> links:</strong> Keys in <code>propertyRules</code> and
+<code>exportRules</code> are <code>PropertyKey.id</code>s, validated for syntax only, so a
+portable Actor loads in a host that lacks one of its plugins. Unknown ids
+are preserved in state and round-trip unchanged; the runtime ignores their
+rules and records an unknown-id diagnostic (shown dimmed in the UI, like
+inactive lists). Typos are prevented at edit time: the editor offers only
+registered ids. Stage 0 preset validation tests fail on any unknown-id
+diagnostic. Likewise, <code>PatchRef.patchKey</code> uses
+a plain <code>StringModel</code> resolved against <code>scopePatchesSource</code> at runtime (matching
+<code>stylePatchLinkModelMixin</code> and <code>CompositeStylePatchModel</code> in
+<code>lib/js/components/type-spec/models.mjs</code>):
+<ol>
+<li><code>ScopePatchesMapModel</code> <strong>is</strong> <code>scopePatchesSource</code> and cannot take itself as an
+<code>InternalizedDependency(&quot;scopePatchesSource&quot;)</code> during <code>metamorphose</code>, so
+<code>CompositePatch → PatchRef</code> already requires plain string keys; using one
+shared <code>PatchRef</code> model keeps <code>OverlaySourceModel</code> and <code>PatchBindingModel</code>
+identical everywhere.</li>
+<li>Avoiding an <code>InternalizedDependency(&quot;scopePatchesSource&quot;)</code> on actors preserves
+full structural sharing on the Actor/TypeSpec tree when a Patch is edited
+(instead of forcing <code>metamorphose</code> to rebuild the whole tree on every
+patch tweak), and lets authors rename/restructure Patches or paste Actors
+across documents without crashing deserialization.</li>
+<li>Missing targets are surfaced explicitly at read time (Provenance Inspector
+/ UI diagnostic badge) and checked by Stage 0 preset validation tests.</li>
+</ol>
+</li>
+<li><strong>Auto-discovered <code>purposePorts</code> internalized via two-level <code>WeakMap</code>:</strong>
+Nested composite actors do <strong>not</strong> require intermediate <code>open</code> layers to
+re-declare slots, and <code>boundary.purposePorts</code> stores <strong>only explicit
+author overrides/blocks</strong>. Because <code>PatchRef</code> resolves against
+<code>scopePatchesSource</code> by string key (so editing a referenced Patch leaves
+referencing <code>Actor</code> and <code>CompositePatch</code> identities structurally shared),
+effective ports and patch exports are cached with <code>scopePatchesSource</code> as the
+outer key:
+<ul>
+<li><code>WeakMap&lt;ImmutableSimplePatchState, ReadonlySet&lt;PropertyKey&gt;&gt;</code> (pure, never
+stale across <code>scopePatchesSource</code> edits),</li>
+<li><code>WeakMap&lt;ImmutableScopePatchesMapState, WeakMap&lt;ImmutableScopePatchState, ExportedPurposes&gt;&gt;</code>,</li>
+<li><code>WeakMap&lt;ImmutableScopePatchesMapState, WeakMap&lt;ImmutableActorState, EffectivePorts&gt;&gt;</code>
+(bottom-up on immutable states: subtracts local <code>exportPurposes</code> and
+overlay/patch exports at each node, merges explicit overrides/blocks, and
+keeps O(edited spine) reuse while <code>scopePatchesSource</code> is unchanged; old
+<code>scopePatchesSource</code> snapshots GC automatically).</li>
+</ul>
+</li>
+</ul>
+<h3><a id="author-facing-settings--ui-tiers" class="heading_anchor" href="#author-facing-settings--ui-tiers" aria-hidden="true">#</a>Author-Facing Settings &amp; UI Tiers</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Tier</th>
+<th style="text-align:left">Settings</th>
+<th style="text-align:left">Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>1. Overlay stack</strong></td>
+<td style="text-align:left"><code>source</code>, <code>enabled</code>, <code>label</code>, order</td>
+<td style="text-align:left">Attach and reorder Language, Typeface, and Theme Patches</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>2. Routing</strong></td>
+<td style="text-align:left"><code>inputMode: &quot;slot&quot;</code> + <code>slotPurposes</code>, <code>propagation</code>, <code>exportPurposes</code>, <code>withholdPurposes</code></td>
+<td style="text-align:left">Multi-role fonts and colors, <code>color:&quot;surface&quot;</code>, <code>metrics:&quot;host-reference&quot;</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>3. Advanced</strong></td>
+<td style="text-align:left"><code>defaultApplyMode: &quot;ignore&quot;</code> + <code>exportRules</code> (<code>applyMode</code>, <code>asPurposes</code>), <code>inputMode: &quot;local-only&quot;</code>, <code>mergeMode</code></td>
+<td style="text-align:left">Cherry-picking from central Patches, CSS-<code>initial</code>-like resets, <code>unit</code> merges</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>4. Sealed actors</strong></td>
+<td style="text-align:left"><code>mode: &quot;sealed&quot;</code>, <code>purposePorts</code> (<code>blocked</code>, <code>importPurposes</code>)</td>
+<td style="text-align:left">Portable <code>Actor</code>s and <code>Layer</code>s</td>
+</tr>
+</tbody>
+</table>
+<p>Tiers order disclosure in the UI, not scheduling: the Metamodel-driven editing
+UI for <code>overlays</code> and <code>boundary</code> ships in the same step that instantiates these
+models on a scope. Tier 1 is shown by default; higher tiers are disclosed
+progressively and flagged when set.</p>
+<h3><a id="metamodel-definitions" class="heading_anchor" href="#metamodel-definitions" aria-hidden="true">#</a>Metamodel Definitions</h3>
+<pre class="language-js"><code class="language-js"><span class="token comment">// NEW helpers proposed for Stage 3 (not yet in lib/):</span>
+<span class="token comment">//   validatePropertyIdSyntax(key) -> [boolean, string | null]</span>
+<span class="token comment">//       validateKeyFn for _AbstractOrderedMapModel (signature per</span>
+<span class="token comment">//       lib/js/metamodel/ordered-map-model.ts); accepts any non-empty string</span>
+<span class="token comment">//       (validateKey already rejects "/"). Registration is checked at runtime</span>
+<span class="token comment">//       (unknown id → diagnostic), never on load.</span>
+<span class="token comment">//   dedupeListByKey(list, keyFn)</span>
+<span class="token comment">//       CoherenceFunction helper removing later duplicates (first occurrence wins),</span>
+<span class="token comment">//       generalizing the inline seen-Set dedupe in</span>
+<span class="token comment">//       lib/js/components/type-spec/text-composition-models.mjs.</span>
+
+<span class="token comment">/**
+ * Controls whether a bound Patch writes to PropertyKey&lt;T>, publishes typed
+ * PurposeKey(s), or both.
+ *   'direct'      — apply to PropertyKey&lt;T> only (asPurposes preserved, inactive)
+ *   'export-only' — publish PurposeKey(s) in asPurposes; do not touch PropertyKey&lt;T>
+ *   'both'        — apply to PropertyKey&lt;T> AND publish asPurposes PurposeKey(s)
+ */</span>
+<span class="token keyword">export</span> <span class="token keyword">const</span> PatchApplyModeModel <span class="token operator">=</span> _AbstractEnumModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PatchApplyModeModel"</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"direct"</span><span class="token punctuation">,</span> <span class="token string">"export-only"</span><span class="token punctuation">,</span> <span class="token string">"both"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token string">"direct"</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token comment">/**
+     * Fallback mode for Patch properties absent from PatchBindingModel.exportRules:
+     *   'direct' — apply unlisted properties directly to PropertyKey&lt;T> (default)
+     *   'ignore' — drop unlisted properties; only explicit exportRules enter the layer
+     *              (opt-in cherry-picking from a generic central Patch)
+     */</span>
+    PatchDefaultApplyModeModel <span class="token operator">=</span> _AbstractEnumModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PatchDefaultApplyModeModel"</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"direct"</span><span class="token punctuation">,</span> <span class="token string">"ignore"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token string">"direct"</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    PurposeNameListModel <span class="token operator">=</span> _AbstractListModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PurposeNameListModel"</span><span class="token punctuation">,</span>
+        StringModel<span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    PatchExportRuleModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PatchExportRuleModel"</span><span class="token punctuation">,</span>
+        <span class="token comment">// How this property from the bound Patch enters the overlay layer.</span>
+        <span class="token punctuation">[</span><span class="token string">"applyMode"</span><span class="token punctuation">,</span> PatchApplyModeModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// Purpose names this Patch property is published as, under (prop.valueType, name),</span>
+        <span class="token comment">// into S's overlay layer when applyMode !== 'direct' (visible to S and its children;</span>
+        <span class="token comment">// contrast PropertyRoutingRuleModel.exportPurposes, §3).</span>
+        <span class="token punctuation">[</span><span class="token string">"asPurposes"</span><span class="token punctuation">,</span> PurposeNameListModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token comment">// Keyed by PropertyKey.id; unknown ids are preserved and ignored with a diagnostic (§4 Design Rules).</span>
+    <span class="token comment">// Properties absent from exportRules follow PatchBindingModel.defaultApplyMode ('direct' | 'ignore').</span>
+    PatchExportRulesMapModel <span class="token operator">=</span> _AbstractOrderedMapModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PatchExportRulesMapModel"</span><span class="token punctuation">,</span>
+        PatchExportRuleModel<span class="token punctuation">,</span>
+        <span class="token punctuation">{</span> <span class="token literal-property property">validateKeyFn</span><span class="token operator">:</span> validatePropertyIdSyntax <span class="token punctuation">}</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token comment">/**
+ * ScopePatchModel uses createDynamicModel with staticTypes = null (availableScopePatchTypes
+ * injected via InternalizedDependency — same pattern as AxesMathItemModel in
+ * lib/js/components/axes-math-models.mjs and dynamic-types-pattern.mjs).
+ * Follows the StylePatchModel / StylePatchesMapModel pattern; StylePatches keep their own registry.
+ * Defining ScopePatchModel and ScopePatchesMapModel first avoids module-load circularity
+ * when CompositePatchModel contains OverlayStackModel → InlinePatch → ScopePatchModel,
+ * and lets Stage 4 register plugin Patch types into availableScopePatchTypes dynamically.
+ * (Stage 4 replaces the static moreDependencies list with the host-registry dependency.)
+ */</span>
+<span class="token keyword">export</span> <span class="token keyword">const</span> <span class="token punctuation">{</span> ScopePatchModel<span class="token punctuation">,</span> createScopePatch<span class="token punctuation">,</span> deserializeScopePatchModel <span class="token punctuation">}</span> <span class="token operator">=</span> <span class="token function">createDynamicModel</span><span class="token punctuation">(</span>
+        <span class="token string">"ScopePatch"</span><span class="token punctuation">,</span>
+        <span class="token keyword">null</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"font"</span><span class="token punctuation">,</span> <span class="token string">"installedFonts"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    ScopePatchesMapModel <span class="token operator">=</span> _AbstractOrderedMapModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"ScopePatchesMapModel"</span><span class="token punctuation">,</span>
+        ScopePatchModel<span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token comment">/**
+ * Overlay / CompositePatch source variants (only two kinds):
+ *   1. PatchRef:    reference to a named Patch in scopePatchesSource via plain StringModel
+ *                   (no InternalizedDependency("scopePatchesSource"): ScopePatchesMapModel cannot
+ *                   depend on itself, and avoiding scopePatchesSource on actors preserves
+ *                   structural sharing when Patches are edited — matching
+ *                   stylePatchLinkModelMixin &amp; CompositeStylePatchModel in
+ *                   lib/js/components/type-spec/models.mjs). Resolved at runtime
+ *                   against scopePatchesSource with a visited-keys Set to skip A → B → A
+ *                   cycles (matching CompositeStylePatch in
+ *                   lib/js/components/layouts/type-stage/live-properties.typeroof.jsx);
+ *                   missing targets are tolerated at runtime and flagged in the
+ *                   Provenance Inspector / UI.
+ *   2. InlinePatch: anonymous inline Domain Patch (e.g. on a Layer or KeyMoment)
+ */</span>
+<span class="token keyword">const</span> PatchRefOverlaySourceModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PatchRefOverlaySourceModel"</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"patchKey"</span><span class="token punctuation">,</span> StringModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    InlinePatchOverlaySourceModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"InlinePatchOverlaySourceModel"</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"patch"</span><span class="token punctuation">,</span> ScopePatchModel<span class="token punctuation">]</span><span class="token punctuation">,</span> <span class="token comment">// Dynamic struct from availableScopePatchTypes (SimplePatch | CompositePatch)</span>
+    <span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token keyword">export</span> <span class="token keyword">const</span> <span class="token punctuation">{</span> OverlaySourceModel <span class="token punctuation">}</span> <span class="token operator">=</span> <span class="token function">createDynamicModel</span><span class="token punctuation">(</span>
+        <span class="token string">"OverlaySource"</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span>
+            <span class="token punctuation">[</span><span class="token string">"PatchRef"</span><span class="token punctuation">,</span> <span class="token string">"Patch Reference"</span><span class="token punctuation">,</span> PatchRefOverlaySourceModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+            <span class="token punctuation">[</span><span class="token string">"InlinePatch"</span><span class="token punctuation">,</span> <span class="token string">"Inline Patch"</span><span class="token punctuation">,</span> InlinePatchOverlaySourceModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// Forward dependencies needed by InlinePatch through DynamicOverlaySourceModel</span>
+        <span class="token comment">// until Stage 4 replaces manual dynamic-struct dependency lists with a host registry.</span>
+        <span class="token punctuation">[</span><span class="token string">"availableScopePatchTypes"</span><span class="token punctuation">,</span> <span class="token string">"font"</span><span class="token punctuation">,</span> <span class="token string">"installedFonts"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token comment">/**
+ * Shared binding struct reused by BOTH scope `overlays` (OverlayStackModel)
+ * and CompositePatch.items — both ordered highest-precedence first
+ * (matching CascadingMap).
+ */</span>
+<span class="token keyword">export</span> <span class="token keyword">const</span> PatchBindingModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PatchBindingModel"</span><span class="token punctuation">,</span>
+        <span class="token comment">// Human-readable label shown in overlay stack UI &amp; Provenance Inspector.</span>
+        <span class="token punctuation">[</span><span class="token string">"label"</span><span class="token punctuation">,</span> StringOrEmptyModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// Non-destructive toggle for A/B comparison &amp; QA passes.</span>
+        <span class="token punctuation">[</span><span class="token string">"enabled"</span><span class="token punctuation">,</span> BooleanDefaultTrueModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// Concrete patch source (PatchRef | InlinePatch).</span>
+        <span class="token punctuation">[</span><span class="token string">"source"</span><span class="token punctuation">,</span> OverlaySourceModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// How properties NOT listed in exportRules behave:</span>
+        <span class="token comment">//   'direct' (default) — pass through directly (zero-config for Language/Typography Patches)</span>
+        <span class="token comment">//   'ignore'           — cherry-pick only properties listed in exportRules</span>
+        <span class="token punctuation">[</span><span class="token string">"defaultApplyMode"</span><span class="token punctuation">,</span> PatchDefaultApplyModeModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// Single home for patch export routing; SimplePatch stays pure domain properties.</span>
+        <span class="token punctuation">[</span><span class="token string">"exportRules"</span><span class="token punctuation">,</span> PatchExportRulesMapModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    OverlayStackModel <span class="token operator">=</span> _AbstractListModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"OverlayStackModel"</span><span class="token punctuation">,</span>
+        PatchBindingModel<span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token comment">// CompositePatchModel is registered into availableScopePatchTypes alongside SimplePatch</span>
+    <span class="token comment">// models (TypographyPatchModel, etc.) after OverlayStackModel is defined.</span>
+    CompositePatchModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"CompositePatchModel"</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"items"</span><span class="token punctuation">,</span> OverlayStackModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token comment">/**
+ * Per-property inbound &amp; outbound routing rule on a scope.
+ */</span>
+<span class="token keyword">export</span> <span class="token keyword">const</span> PropertyInputModeModel <span class="token operator">=</span> _AbstractEnumModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PropertyInputModeModel"</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"slot"</span><span class="token punctuation">,</span> <span class="token string">"local-only"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token string">"slot"</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    PropertyInputModeOrEmptyModel <span class="token operator">=</span>
+        _AbstractSimpleOrEmptyModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>PropertyInputModeModel<span class="token punctuation">)</span><span class="token punctuation">,</span>
+    PropertyPropagationModel <span class="token operator">=</span> _AbstractEnumModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PropertyPropagationModel"</span><span class="token punctuation">,</span>
+        <span class="token comment">// 'eigen':   consume on this scope; do not pass PropertyKey to children (TOMBSTONE)</span>
+        <span class="token comment">// 'inherit': pass settled PropertyKey to children (can override defaultPropagation: 'eigen')</span>
+        <span class="token punctuation">[</span><span class="token string">"eigen"</span><span class="token punctuation">,</span> <span class="token string">"inherit"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token string">"eigen"</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    PropertyPropagationOrEmptyModel <span class="token operator">=</span>
+        _AbstractSimpleOrEmptyModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>PropertyPropagationModel<span class="token punctuation">)</span><span class="token punctuation">,</span>
+    PropertyMergeModeModel <span class="token operator">=</span> _AbstractEnumModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PropertyMergeModeModel"</span><span class="token punctuation">,</span>
+        <span class="token comment">// 'entries': merge SubScope&lt;T> per named entry (default for all current SubScope types)</span>
+        <span class="token comment">// 'unit':    highest layer holding any entry wins the whole value</span>
+        <span class="token punctuation">[</span><span class="token string">"entries"</span><span class="token punctuation">,</span> <span class="token string">"unit"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token string">"entries"</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    PropertyMergeModeOrEmptyModel <span class="token operator">=</span>
+        _AbstractSimpleOrEmptyModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>PropertyMergeModeModel<span class="token punctuation">)</span><span class="token punctuation">,</span>
+    PropertyRoutingRuleModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PropertyRoutingRuleModel"</span><span class="token punctuation">,</span>
+        <span class="token comment">// empty        → follow scope's boundary.mode ('open' → overlays + parent, 'sealed' → overlays only)</span>
+        <span class="token comment">// 'slot'       → local-first, then walk slotPurposes on (prop.valueType, name)</span>
+        <span class="token comment">// 'local-only' → ignore overlays &amp; parent; local → fallback → default</span>
+        <span class="token punctuation">[</span><span class="token string">"inputMode"</span><span class="token punctuation">,</span> PropertyInputModeOrEmptyModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// Consulted when inputMode === 'slot'; preserved (not cleared) when toggled off.</span>
+        <span class="token punctuation">[</span><span class="token string">"slotPurposes"</span><span class="token punctuation">,</span> PurposeNameListModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// empty     → follow scope policy (inheritancePolicyGen) / PropertyKey.defaultPropagation</span>
+        <span class="token comment">// 'eigen'   → consume here; do not propagate PropertyKey to children</span>
+        <span class="token comment">// 'inherit' → propagate settled PropertyKey to children</span>
+        <span class="token punctuation">[</span><span class="token string">"propagation"</span><span class="token punctuation">,</span> PropertyPropagationOrEmptyModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// Re-exports this scope's settled value to descendants as PurposeKey(s)</span>
+        <span class="token comment">// via DEMARCATION_INHERITANCE (works even when propagation === 'eigen';</span>
+        <span class="token comment">// not visible to S itself; contrast PatchExportRuleModel.asPurposes, §3).</span>
+        <span class="token punctuation">[</span><span class="token string">"exportPurposes"</span><span class="token punctuation">,</span> PurposeNameListModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// SubScope&lt;T> keys only. empty → PropertyKey.defaultMerge ?? valueType.defaultMerge;</span>
+        <span class="token comment">// 'unit' on S masks inherited entries for S and its children (see §5.5).</span>
+        <span class="token punctuation">[</span><span class="token string">"mergeMode"</span><span class="token punctuation">,</span> PropertyMergeModeOrEmptyModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token comment">// Keyed by PropertyKey.id; unknown ids are preserved and ignored with a diagnostic (§4 Design Rules).</span>
+    PropertyRoutingRulesMapModel <span class="token operator">=</span> _AbstractOrderedMapModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PropertyRoutingRulesMapModel"</span><span class="token punctuation">,</span>
+        PropertyRoutingRuleModel<span class="token punctuation">,</span>
+        <span class="token punctuation">{</span> <span class="token literal-property property">validateKeyFn</span><span class="token operator">:</span> validatePropertyIdSyntax <span class="token punctuation">}</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token comment">/**
+ * Typed purpose identifier pair (no separator string parsing).
+ */</span>
+<span class="token keyword">export</span> <span class="token keyword">const</span> TypedPurposeRefModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"TypedPurposeRefModel"</span><span class="token punctuation">,</span>
+        <span class="token comment">// Registered ValueType.id ("font", "color", "length", "time", "metrics", ...).</span>
+        <span class="token punctuation">[</span><span class="token string">"valueTypeId"</span><span class="token punctuation">,</span> StringModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// Arbitrary purpose name string.</span>
+        <span class="token punctuation">[</span><span class="token string">"purposeName"</span><span class="token punctuation">,</span> StringModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token comment">// Explicit purposes withheld from descendants via TOMBSTONE in DEMARCATION_INHERITANCE.</span>
+    <span class="token comment">// Deduplicated on (valueTypeId, purposeName) via CoherenceFunction.</span>
+    WithholdPurposesListModel <span class="token operator">=</span> _AbstractListModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"WithholdPurposesListModel"</span><span class="token punctuation">,</span>
+        TypedPurposeRefModel<span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token comment">/**
+ * Explicit author override or block for a typed purpose port crossing a 'sealed' wall.
+ * Auto-discovered unbound child slots are NOT stored here — they are computed
+ * lazily on read via WeakMap&lt;ImmutableScopePatchesMapState, WeakMap&lt;ImmutableActorState, EffectivePorts>>
+ * (with patch exports cached in WeakMap&lt;ImmutableScopePatchesMapState, WeakMap&lt;ImmutableScopePatchState, ExportedPurposes>>
+ * and pure SimplePatch keys in WeakMap&lt;ImmutableSimplePatchState, ReadonlySet&lt;PropertyKey>>)
+ * and merged with these explicit entries.
+ */</span>
+<span class="token keyword">export</span> <span class="token keyword">const</span> PurposePortModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PurposePortModel"</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"valueTypeId"</span><span class="token punctuation">,</span> StringModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"localPurposeName"</span><span class="token punctuation">,</span> StringModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// Explicitly seals off an auto-discovered child slot; importPurposes preserved.</span>
+        <span class="token punctuation">[</span><span class="token string">"blocked"</span><span class="token punctuation">,</span> BooleanModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// Outer/parent purposes consulted when blocked === false (e.g. ["display", "heading", "body"]).</span>
+        <span class="token punctuation">[</span><span class="token string">"importPurposes"</span><span class="token punctuation">,</span> PurposeNameListModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    PurposePortsListModel <span class="token operator">=</span> _AbstractListModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"PurposePortsListModel"</span><span class="token punctuation">,</span>
+        PurposePortModel<span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token keyword">export</span> <span class="token keyword">const</span> BoundaryModeModel <span class="token operator">=</span> _AbstractEnumModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"BoundaryModeModel"</span><span class="token punctuation">,</span>
+        <span class="token comment">// 'open':   normal inheritance + slots (default; zero-config parity)</span>
+        <span class="token comment">// 'sealed': blocks parent inheritance; own overlays, explicit slots &amp; effective purposePorts apply</span>
+        <span class="token punctuation">[</span><span class="token string">"open"</span><span class="token punctuation">,</span> <span class="token string">"sealed"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token string">"open"</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token comment">/**
+     * Serializable inbound &amp; outbound routing boundary on a scope (`scope.boundary`).
+     * Kept separate from `overlays: OverlayStackModel` (value sources, which may also
+     * appear on KeyMoments) so boundary routing stays strictly on the Scope itself.
+     * Empty default state = zero-config parity.
+     */</span>
+    ScopeBoundaryModel <span class="token operator">=</span> _AbstractStructModel<span class="token punctuation">.</span><span class="token function">createClass</span><span class="token punctuation">(</span>
+        <span class="token string">"ScopeBoundaryModel"</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"mode"</span><span class="token punctuation">,</span> BoundaryModeModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"propertyRules"</span><span class="token punctuation">,</span> PropertyRoutingRulesMapModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"purposePorts"</span><span class="token punctuation">,</span> PurposePortsListModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token punctuation">[</span><span class="token string">"withholdPurposes"</span><span class="token punctuation">,</span> WithholdPurposesListModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+        <span class="token comment">// Deduplicate purposePorts on (valueTypeId, localPurposeName) and</span>
+        <span class="token comment">// withholdPurposes on (valueTypeId, purposeName).</span>
+        CoherenceFunction<span class="token punctuation">.</span><span class="token function">create</span><span class="token punctuation">(</span>
+            <span class="token punctuation">[</span><span class="token string">"purposePorts"</span><span class="token punctuation">,</span> <span class="token string">"withholdPurposes"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+            <span class="token keyword">function</span> <span class="token function">dedupeTypedPurposeLists</span><span class="token punctuation">(</span><span class="token parameter"><span class="token punctuation">{</span> purposePorts<span class="token punctuation">,</span> withholdPurposes <span class="token punctuation">}</span></span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+                <span class="token function">dedupeListByKey</span><span class="token punctuation">(</span>purposePorts<span class="token punctuation">,</span> <span class="token punctuation">(</span><span class="token parameter">item</span><span class="token punctuation">)</span> <span class="token operator">=></span>
+                    <span class="token template-string"><span class="token template-punctuation string">`</span><span class="token interpolation"><span class="token interpolation-punctuation punctuation">${</span>item<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token string">"valueTypeId"</span><span class="token punctuation">)</span><span class="token punctuation">.</span>value<span class="token interpolation-punctuation punctuation">}</span></span><span class="token string">\0</span><span class="token interpolation"><span class="token interpolation-punctuation punctuation">${</span>item<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token string">"localPurposeName"</span><span class="token punctuation">)</span><span class="token punctuation">.</span>value<span class="token interpolation-punctuation punctuation">}</span></span><span class="token template-punctuation string">`</span></span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+                <span class="token function">dedupeListByKey</span><span class="token punctuation">(</span>withholdPurposes<span class="token punctuation">,</span> <span class="token punctuation">(</span><span class="token parameter">item</span><span class="token punctuation">)</span> <span class="token operator">=></span>
+                    <span class="token template-string"><span class="token template-punctuation string">`</span><span class="token interpolation"><span class="token interpolation-punctuation punctuation">${</span>item<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token string">"valueTypeId"</span><span class="token punctuation">)</span><span class="token punctuation">.</span>value<span class="token interpolation-punctuation punctuation">}</span></span><span class="token string">\0</span><span class="token interpolation"><span class="token interpolation-punctuation punctuation">${</span>item<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token string">"purposeName"</span><span class="token punctuation">)</span><span class="token punctuation">.</span>value<span class="token interpolation-punctuation punctuation">}</span></span><span class="token template-punctuation string">`</span></span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+            <span class="token punctuation">}</span><span class="token punctuation">,</span>
+        <span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+<span class="token comment">// Reusable mixin attaching both value overlays and routing boundary to any scope model</span>
+<span class="token comment">// (TypeSpecModel, Layer, Actor). KeyMoments only attach `ownProperties` (+ optional `overlays`).</span>
+<span class="token keyword">export</span> <span class="token keyword">const</span> scopeCompositorMixin <span class="token operator">=</span> <span class="token punctuation">[</span>
+    <span class="token punctuation">[</span><span class="token string">"overlays"</span><span class="token punctuation">,</span> OverlayStackModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+    <span class="token punctuation">[</span><span class="token string">"boundary"</span><span class="token punctuation">,</span> ScopeBoundaryModel<span class="token punctuation">]</span><span class="token punctuation">,</span>
+<span class="token punctuation">]</span><span class="token punctuation">;</span></code></pre>
+<h3><a id="nested-sealed-actor-example--weakmap-auto-ports" class="heading_anchor" href="#nested-sealed-actor-example--weakmap-auto-ports" aria-hidden="true">#</a>Nested Sealed Actor Example (<code>WeakMap</code> Auto-Ports)</h3>
+<pre><code>Host Stage (exports: font:body = Garamond, font:heading = DisplaySans, color:accent = Red)
+  └─ Composite Actor / Layer Root [boundary.mode: &quot;sealed&quot;]
+       ownProperties (ownLayer): lineHeight = 1.2              // local-first, inside the sealed wall
+       boundary.propertyRules:   font ← slot([&quot;body&quot;])         // inherited by all open children
+       auto-ports (WeakMap):
+         font:heading ← [&quot;heading&quot;]                            // auto-discovered from Title
+         color:accent ← [&quot;accent&quot;]                             // auto-discovered from Badge
+       (author can override importPurposes or set blocked: true in boundary.purposePorts)
+       └─ Intermediate Layer [boundary.mode: &quot;open&quot;]           // zero routing config needed
+            ├─ BodyText [open]                                 // zero config; inherits Garamond
+            ├─ Title [open]: font ← slot([&quot;heading&quot;])          // → DisplaySans
+            └─ Badge [open]: backgroundColor
+                   inputMode: &quot;slot&quot;, slotPurposes: [&quot;accent&quot;] // → Red
+                   propagation: &quot;eigen&quot;                        // spent on Badge (children transparent)
+</code></pre>
+<hr>
+<h2><a id="5-runtime-resolution-architecture" class="heading_anchor" href="#5-runtime-resolution-architecture" aria-hidden="true">#</a>5. Runtime Resolution Architecture</h2>
+<p>This section specifies <strong>where</strong> purpose/slot routing lives and <strong>how</strong> a
+<code>Scope</code> constructs its layers, resolves <code>get()</code> / <code>peek()</code> / <code>explain()</code>, and
+projects outbound values to children.</p>
+<h3><a id="51-module-boundaries--libjscompositor-vs-metamodel-bridge" class="heading_anchor" href="#51-module-boundaries--libjscompositor-vs-metamodel-bridge" aria-hidden="true">#</a>5.1 Module Boundaries (<code>lib/js/compositor/</code> vs. Metamodel Bridge)</h3>
+<p>To keep the Compositor headless and standalone-capable (matching
+<code>lib/js/metamodel/</code>), the runtime engine consumes plain immutable TypeScript
+descriptors rather than Metamodel model classes:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Module</th>
+<th style="text-align:left">Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>lib/js/compositor/keys.ts</code></td>
+<td style="text-align:left"><code>ValueType&lt;T&gt;</code>, <code>PropertyKey&lt;T&gt;</code>, <code>PurposeKey&lt;T&gt;</code>, <code>ScopeKey&lt;T&gt;</code>, <code>defineProperty</code>, <code>purposeKey</code> interning, <code>NO_VALUE</code>, <code>TOMBSTONE</code>, demarcations.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lib/js/compositor/cascading-map.ts</code></td>
+<td style="text-align:left">Typed, labeled <code>CascadingMap&lt;K, V&gt;</code> with direct $O(\text{layers})$ walk on <code>get</code>/<code>has</code> (no eager <code>_indexCache</code>) and layer provenance metadata (<code>label</code>, <code>kind</code>).</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lib/js/compositor/routing.ts</code></td>
+<td style="text-align:left">Plain runtime interfaces (<code>RuntimeScopeBoundary</code>, <code>CompiledOverlayLayer</code>, <code>EffectivePort</code>), <code>compilePatchBinding</code> (flattening <code>SimplePatch</code> / <code>CompositePatch</code> with <code>defaultApplyMode</code>, <code>exportRules</code>, and cycle guard), and lazy <code>portLayer</code> construction for <code>sealed</code> scopes.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lib/js/compositor/scope.ts</code></td>
+<td style="text-align:left"><code>Scope</code> implementation: unified <code>resolveKey</code> engine backing <code>get</code>/<code>has</code>/<code>peek</code>/<code>explain</code>/<code>declaredKeys</code>/<code>materializeAll</code>, per-scope <code>_synthCache</code> + cycle-detection <code>inProgress</code> set, lazy <code>getInheritableProperties()</code> outbound facade, opt-in read tracking.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lib/js/compositor/timeline.ts</code></td>
+<td style="text-align:left">Temporal kernel (<code>getPropertyValue</code>, hot/cold classification — see <a href="../../../../docs/planning/compositor/temporal-keymoments-spike/">Temporal KeyMoments Spike</a>).</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lib/js/components/compositor/</code> <em>(Metamodel bridge)</em></td>
+<td style="text-align:left">Metamodel structs (<code>OverlayStackModel</code>, <code>PatchBindingModel</code>, <code>ScopeBoundaryModel</code>, <code>ScopePatchesMapModel</code>), the three <code>WeakMap</code> auto-port/export caches keyed by <code>scopePatchesSource</code>, and the adapter turning immutable Metamodel state into runtime overlays + <code>RuntimeScopeBoundary</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3><a id="52-layer-stack--two-wall-construction-inside-a-scope" class="heading_anchor" href="#52-layer-stack--two-wall-construction-inside-a-scope" aria-hidden="true">#</a>5.2 Layer Stack &amp; Two-Wall Construction inside a <code>Scope</code></h3>
+<p>When a <code>Scope</code> <code>S</code> is instantiated with <code>(ownEntries, fallbacks, overlays, boundary, parentScope?, effectivePorts?)</code>, it assembles its lookup layers once — <strong>with zero special-casing inside <code>CascadingMap</code></strong>. Notice that <strong>two</strong> inbound boundaries frame <code>overlayLayers[]</code>:</p>
+<pre><code>  1. ownLayer           — local explicit values &amp; SyntheticValues from S's ownProperties (SimplePatch) or TypeSpec fields
+  ──────────────────────── [ Wall A: per-property boundary.propertyRules[k].inputMode (&quot;slot&quot; | &quot;local-only&quot;) ]
+  2. overlayLayers[]    — compiled PatchBindings from S.overlays (same Domain Patch structs), highest-precedence first
+  ──────────────────────── [ Wall B: whole-scope boundary.mode === &quot;sealed&quot; wall ]
+  3. parentOutbound     — parentScope?.getInheritableProperties()
+     • In &quot;open&quot; scopes:   attached directly below overlayLayers[] in S's cascade.
+     • In &quot;sealed&quot; scopes: NOT attached to S's general cascade!
+                           Instead, S builds a lazy `portLayer` (PurposeKey -&gt; lazy parent lookup)
+                           from `effectivePorts` for S's children, and S's own explicit
+                           `inputMode: &quot;slot&quot;` rules read `[...overlayLayers, parentOutbound]`.
+  ════════════════════════ [ Wall C: outbound boundary (propagation: &quot;eigen&quot; | &quot;inherit&quot;, exportPurposes, withholdPurposes) ]
+  4. child scopes
+
+Scope-local fallbacks (never inherited):
+  • fallbacks           — DEMARCATION_FALLBACK entries produced by S's own generators
+  • schema default      — PropertyKey.defaultValue (PropertyKey only; never PurposeKey)
+</code></pre>
+<p>Notice what this buys:</p>
+<ul>
+<li><strong>Zero-config fast path:</strong> When <code>overlays</code> is empty and <code>boundary</code> is absent or default (<code>mode: &quot;open&quot;</code>, no rules), <code>S</code> skips routing tables completely and resolves against <code>[ownLayer, parentOutbound] → fallbacks → defaultValue</code>.</li>
+<li><strong>Generic central Patches adapt to specific consumers without modifying the Patch:</strong> Because Wall A (<code>inputMode: &quot;slot&quot;</code>) sits <em>between</em> <code>ownLayer</code> and <code>overlayLayers[]</code>, a consumer can link a generic central Patch (<code>PatchRef</code>) with <code>defaultApplyMode: &quot;ignore&quot;</code> + <code>exportRules</code> (publishing e.g. <code>textColor</code> as <code>export-only</code> <code>color:&quot;accent&quot;</code>) and bind its own <code>strokeColor</code> via <code>boundary.propertyRules</code> (<code>slotPurposes: [&quot;accent&quot;]</code>) — adapting across property-name discrepancies cleanly at the binding site.</li>
+<li><strong>Direct overlays on <code>&quot;eigen&quot;</code> properties work naturally:</strong> Because <code>&quot;eigen&quot;</code> is enforced outbound at Wall C (<code>getInheritableProperties()</code> via <code>TOMBSTONE</code>), a <code>CalloutPatch</code> attached directly to <code>S</code> can set <code>BACKGROUND_COLOR</code> on <code>S</code>, while <code>S</code>’s children never see it.</li>
+<li><strong><code>ownProperties</code> and attached <code>overlays</code> inside <code>&quot;sealed&quot;</code> actors work naturally:</strong> <code>ownProperties</code> sits in <code>ownLayer</code> (always winning local-first, even under <code>inputMode: &quot;local-only&quot;</code>), and <code>overlayLayers[]</code> sits directly beneath it inside Wall B (<code>sealed</code>) — both apply to the actor and propagate to its <code>open</code> children without leaking host properties in.</li>
+</ul>
+<h3><a id="53-compiling-patchbinding-s-into-labeled-cascadingmap-layers" class="heading_anchor" href="#53-compiling-patchbinding-s-into-labeled-cascadingmap-layers" aria-hidden="true">#</a>5.3 Compiling <code>PatchBinding</code>s into Labeled <code>CascadingMap</code> Layers</h3>
+<p><code>compilePatchBinding(binding, resolvePatchByKey, visitedPatchKeys)</code> produces <code>CompiledOverlayLayer[]</code>:</p>
+<ol>
+<li>If <code>!binding.enabled</code>, return <code>[]</code>.</li>
+<li>Resolve <code>binding.source</code>:
+<ul>
+<li><strong><code>PatchRef</code>:</strong> Check <code>visitedPatchKeys.has(patchKey)</code> (if cyclic, record diagnostic and return <code>[]</code>); look up <code>patch = resolvePatchByKey(patchKey)</code> (if missing, record missing-patch diagnostic for <code>explain()</code> and return <code>[]</code>); add <code>patchKey</code> to a copied <code>visitedPatchKeys</code> set.</li>
+<li><strong><code>InlinePatch</code>:</strong> Use <code>binding.source.patch</code> directly.</li>
+</ul>
+</li>
+<li>Compile the resolved <code>patch</code>:
+<ul>
+<li><strong><code>SimplePatch</code>:</strong> Run its property generators to obtain raw entries <code>Map&lt;PropertyKey, value | SyntheticValue&gt;</code>, then project each <code>[propKey, entry]</code> through <code>binding.exportRules</code> + <code>binding.defaultApplyMode</code>:
+<ul>
+<li>rule absent &amp; <code>defaultApplyMode === &quot;direct&quot;</code> → emit <code>[propKey, entry]</code></li>
+<li>rule absent &amp; <code>defaultApplyMode === &quot;ignore&quot;</code> → omit <code>propKey</code> (opt-in cherry-picking)</li>
+<li>rule present with <code>applyMode === &quot;direct&quot;</code> → emit <code>[propKey, entry]</code></li>
+<li>rule present with <code>applyMode === &quot;export-only&quot;</code> → emit <code>[purposeKey(propKey.valueType, name), entry]</code> for each <code>name</code> in <code>rule.asPurposes</code> (omit <code>propKey</code>)</li>
+<li>rule present with <code>applyMode === &quot;both&quot;</code> → emit both <code>[propKey, entry]</code> and <code>[purposeKey(propKey.valueType, name), entry]</code> for each <code>name</code> in <code>rule.asPurposes</code>
+Return <code>[labeledLayer(binding.label || patch.name, projectedMap)]</code>.</li>
+</ul>
+</li>
+<li><strong><code>CompositePatch</code>:</strong> Recursively compile <code>patch.items</code> in order (highest-precedence first) into a flat list of labeled sub-layers. If the outer <code>PatchBinding</code> declares <code>defaultApplyMode === &quot;ignore&quot;</code> or non-empty <code>exportRules</code>, re-project <code>PropertyKey</code> entries across those sub-layers accordingly (while passing already-exported <code>PurposeKey</code>s through unless withheld downstream).</li>
+</ul>
+</li>
+<li><strong>Evaluation scope of <code>SyntheticValue</code>s inside a <code>SimplePatch</code>:</strong>
+A <code>SimplePatch</code> does <strong>not</strong> create an isolated mini-scope. Its entries become
+an overlay layer of the attaching scope <code>S</code>, so a <code>SyntheticValue</code> inside a
+Patch evaluates against <code>S</code> (or against each consuming descendant when
+defined with <code>evaluationScope: &quot;consuming&quot;</code>).</li>
+<li><strong>Generators &amp; <code>hasParentProperty()</code> for overlay <code>SimplePatch</code>es:</strong>
+Overlay <code>SimplePatch</code>es run the same TypeSpec property generators
+(<code>TYPE_SPEC_PROPERTIES_GENERATORS</code>) as <code>S.ownProperties</code>. Their entries merge
+by key (<code>ownLayer</code> ▸ <code>overlayLayers[]</code>, higher layer wins) and
+<code>SyntheticValue</code>s settle once per scope, so a <code>baseFontSize</code> +
+<code>relativeFontSize</code> pair split across <code>ownProperties</code> and an overlay stays
+resolvable. Until Stage 2 retires <code>hasParentProperty()</code> null-patching
+(<code>languageTagGen</code>, <code>blockMarginsGen</code>, <code>_inlineLengthGen</code>), “parent” means
+<code>[overlayLayers…, parentOutbound]</code> for the generators of <code>ownProperties</code>,
+and only the layers below it for an overlay layer’s generators.</li>
+</ol>
+<h3><a id="54-sealed-portlayer-wiring-consuming-effectiveports-" class="heading_anchor" href="#54-sealed-portlayer-wiring-consuming-effectiveports-" aria-hidden="true">#</a>5.4 <code>sealed</code> <code>portLayer</code> Wiring (Consuming <code>EffectivePorts</code>)</h3>
+<p>When <code>boundary.mode === &quot;sealed&quot;</code> and <code>parentScope</code> exists:</p>
+<ol>
+<li>The Metamodel bridge retrieves <code>effectivePorts</code> from the two-level <code>WeakMap</code>
+(<code>WeakMap&lt;ImmutableScopePatchesMapState, WeakMap&lt;ImmutableActorState, EffectivePorts&gt;&gt;</code>)
+and passes the non-blocked entries (<code>Map&lt;PurposeKey, readonly string[]&gt;</code>) to
+<code>Scope</code>.</li>
+<li><code>S</code> constructs a tiny lazy <code>portLayer</code> where each entry maps
+<code>localPurposeKey = purposeKey(valueType, localPurposeName)</code> to a
+<strong>port thunk</strong> <code>{ kind: &quot;port&quot;, importPurposes, parentScope }</code>.</li>
+<li>Nothing evaluates eagerly at scope construction. Only when a descendant (or
+<code>S</code>) requests <code>localPurposeKey</code> does <code>portLayer</code> walk <code>importPurposes</code>
+against <code>parentScope</code> (<code>purposeKey(valueType, hostName)</code>), caching the
+resolved value (or <code>ABSENT</code>) in <code>S._synthCache</code>.</li>
+<li><code>S.getInheritableProperties()</code> includes <code>portLayer</code> below <code>S</code>’s own
+<code>overlayLayers</code> (and below <code>S</code>’s own <code>exportPurposes</code>), so <code>open</code> children
+inside the <code>sealed</code> actor inherit bridged host purposes transparently — while
+<code>S</code>’s own <code>overlayLayers</code> / <code>exportPurposes</code> still win if <code>S</code> provides the
+same purpose locally.</li>
+</ol>
+<h3><a id="55-unified-resolvekeyscope-key-trace-algorithm" class="heading_anchor" href="#55-unified-resolvekeyscope-key-trace-algorithm" aria-hidden="true">#</a>5.5 Unified <code>resolveKey(scope, key, trace?)</code> Algorithm</h3>
+<p><code>get()</code>, <code>has()</code>, <code>peek()</code>, and <code>explain()</code> share <strong>one</strong> internal resolution
+walk so semantics can never drift (<code>get</code> returns on first hit with <code>trace = null</code>;
+<code>explain</code> collects <code>triedPurposes</code>, <code>shadowedByHigher</code>, and <code>blockedBy</code>;
+<code>peek</code> inspects the exact same layers without executing any <code>SyntheticValue</code>):</p>
+<p><em>(Evaluation timing: <code>resolveKey</code> serves both strategies. Until Roadmap 3
+Stage 3 step 6, each scope settles its own synthetics eagerly at construction
+through this same walk; afterwards <code>evalEntry</code> evaluates on first read and
+memoizes. The switch changes <strong>when</strong> entries evaluate, never the resolution
+rules or results. Evaluation <strong>scope</strong> — <code>&quot;defining&quot;</code> vs. <code>&quot;consuming&quot;</code> — is a
+separate, per-<code>SyntheticValue</code> option; see §6.5.)</em></p>
+<pre class="language-ts"><code class="language-ts"><span class="token comment">// Conceptual single-source resolution order for Scope S and key K:</span>
+<span class="token keyword">function</span> <span class="token generic-function"><span class="token function">resolveKey</span><span class="token generic class-name"><span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span></span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token operator">:</span> Scope<span class="token punctuation">,</span> <span class="token constant">K</span><span class="token operator">:</span> ScopeKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">,</span> trace<span class="token operator">?</span><span class="token operator">:</span> ProvenanceTrace<span class="token punctuation">)</span><span class="token operator">:</span> Resolved<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span> <span class="token punctuation">{</span>
+    <span class="token comment">// 0. Memoized fast path (get/has only; explain bypasses cache to collect shadowed layers)</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>trace <span class="token operator">&amp;&amp;</span> <span class="token constant">S</span><span class="token punctuation">.</span>_resolvedCache<span class="token punctuation">.</span><span class="token function">has</span><span class="token punctuation">(</span><span class="token constant">K</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token keyword">return</span> <span class="token constant">S</span><span class="token punctuation">.</span>_resolvedCache<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token constant">K</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">.</span>_readTracking<span class="token punctuation">)</span> <span class="token constant">S</span><span class="token punctuation">.</span>_readKeys<span class="token operator">!</span><span class="token punctuation">.</span><span class="token function">add</span><span class="token punctuation">(</span><span class="token constant">K</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// ── Branch A: PurposeKey&lt;T> ──────────────────────────────────────────────</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token constant">K</span><span class="token punctuation">.</span>kind <span class="token operator">===</span> <span class="token string">"purpose"</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token comment">// Walk [S.overlayLayers..., S.inboundLayer] where:</span>
+        <span class="token comment">//   open   → inboundLayer = parentOutbound</span>
+        <span class="token comment">//   sealed → inboundLayer = portLayer</span>
+        <span class="token comment">// Stop on TOMBSTONE (record blockedBy: "tombstone").</span>
+        <span class="token comment">// Evaluate SyntheticValue / port thunk lazily; if NO_VALUE, continue to lower layers.</span>
+        <span class="token keyword">return</span> <span class="token function">walkLayers</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token punctuation">[</span> <span class="token operator">...</span><span class="token constant">S</span><span class="token punctuation">.</span>overlayLayers<span class="token punctuation">,</span> <span class="token constant">S</span><span class="token punctuation">.</span>inboundLayer <span class="token punctuation">]</span><span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+    <span class="token comment">// ── Branch B: PropertyKey&lt;T> ─────────────────────────────────────────────</span>
+    <span class="token keyword">const</span> rule <span class="token operator">=</span> <span class="token constant">S</span><span class="token punctuation">.</span>boundary<span class="token punctuation">.</span>propertyRules<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token constant">K</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// Step 1: Local value (universal local-first)</span>
+    <span class="token keyword">const</span> localHit <span class="token operator">=</span> <span class="token function">evalEntry</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token constant">S</span><span class="token punctuation">.</span>ownLayer<span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// NO_VALUE -> miss</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>localHit<span class="token punctuation">.</span>found<span class="token punctuation">)</span> <span class="token keyword">return</span> <span class="token function">cacheAndReturn</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> localHit<span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// Step 2: Inbound / overlay lookup</span>
+    <span class="token keyword">const</span> inputMode <span class="token operator">=</span> rule<span class="token operator">?.</span>inputMode <span class="token operator">??</span> <span class="token keyword">null</span><span class="token punctuation">;</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>inputMode <span class="token operator">===</span> <span class="token string">"local-only"</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        trace<span class="token operator">?.</span><span class="token function">markBlocked</span><span class="token punctuation">(</span><span class="token string">"local-only"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span> <span class="token keyword">else</span> <span class="token keyword">if</span> <span class="token punctuation">(</span>inputMode <span class="token operator">===</span> <span class="token string">"slot"</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token comment">// Walk slotPurposes in order against [S.overlayLayers..., parentOutbound]</span>
+        <span class="token comment">// (even on a "sealed" root, an explicit slot on S crosses Wall B to parentOutbound).</span>
+        <span class="token keyword">const</span> slotLayers <span class="token operator">=</span> <span class="token punctuation">[</span> <span class="token operator">...</span><span class="token constant">S</span><span class="token punctuation">.</span>overlayLayers<span class="token punctuation">,</span> <span class="token constant">S</span><span class="token punctuation">.</span>parentOutbound <span class="token punctuation">]</span><span class="token punctuation">;</span>
+        <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">const</span> purposeName <span class="token keyword">of</span> rule<span class="token operator">!</span><span class="token punctuation">.</span>slotPurposes<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+            <span class="token keyword">const</span> pKey <span class="token operator">=</span> <span class="token function">purposeKey</span><span class="token punctuation">(</span><span class="token constant">K</span><span class="token punctuation">.</span>valueType<span class="token punctuation">,</span> purposeName<span class="token punctuation">)</span><span class="token punctuation">;</span>
+            <span class="token keyword">const</span> hit <span class="token operator">=</span> <span class="token function">walkLayers</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> slotLayers<span class="token punctuation">,</span> pKey<span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+            <span class="token keyword">if</span> <span class="token punctuation">(</span>hit<span class="token punctuation">.</span>found<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+                trace<span class="token operator">?.</span><span class="token function">markSlotMatch</span><span class="token punctuation">(</span>purposeName<span class="token punctuation">)</span><span class="token punctuation">;</span>
+                <span class="token keyword">return</span> <span class="token function">cacheAndReturn</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> hit<span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+            <span class="token punctuation">}</span>
+            trace<span class="token operator">?.</span><span class="token function">recordMissedPurpose</span><span class="token punctuation">(</span>purposeName<span class="token punctuation">)</span><span class="token punctuation">;</span>
+        <span class="token punctuation">}</span>
+    <span class="token punctuation">}</span> <span class="token keyword">else</span> <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">.</span>boundary<span class="token punctuation">.</span>mode <span class="token operator">===</span> <span class="token string">"open"</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token comment">// Unlisted in "open": own overlays, then parentOutbound</span>
+        <span class="token comment">// (parent "eigen" keys are already TOMBSTONE'd in parentOutbound).</span>
+        <span class="token keyword">const</span> hit <span class="token operator">=</span> <span class="token function">walkLayers</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token punctuation">[</span> <span class="token operator">...</span><span class="token constant">S</span><span class="token punctuation">.</span>overlayLayers<span class="token punctuation">,</span> <span class="token constant">S</span><span class="token punctuation">.</span>parentOutbound <span class="token punctuation">]</span><span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+        <span class="token keyword">if</span> <span class="token punctuation">(</span>hit<span class="token punctuation">.</span>found<span class="token punctuation">)</span> <span class="token keyword">return</span> <span class="token function">cacheAndReturn</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> hit<span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span> <span class="token keyword">else</span> <span class="token punctuation">{</span>
+        <span class="token comment">// Unlisted in "sealed": own overlays only; stop at Wall B (sealed wall).</span>
+        <span class="token keyword">const</span> hit <span class="token operator">=</span> <span class="token function">walkLayers</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token constant">S</span><span class="token punctuation">.</span>overlayLayers<span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+        <span class="token keyword">if</span> <span class="token punctuation">(</span>hit<span class="token punctuation">.</span>found<span class="token punctuation">)</span> <span class="token keyword">return</span> <span class="token function">cacheAndReturn</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> hit<span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+        trace<span class="token operator">?.</span><span class="token function">markBlocked</span><span class="token punctuation">(</span><span class="token string">"sealed"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+    <span class="token comment">// Step 3: Producer-side scope-local fallback (DEMARCATION_FALLBACK)</span>
+    <span class="token keyword">const</span> fbHit <span class="token operator">=</span> <span class="token function">evalEntry</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token constant">S</span><span class="token punctuation">.</span>fallbacks<span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>fbHit<span class="token punctuation">.</span>found<span class="token punctuation">)</span> <span class="token keyword">return</span> <span class="token function">cacheAndReturn</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> fbHit<span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// Step 4: Schema default (PropertyKey only)</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token constant">K</span><span class="token punctuation">.</span>hasDefault<span class="token punctuation">)</span> <span class="token keyword">return</span> <span class="token function">cacheAndReturn</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> <span class="token function">resolvedDefault</span><span class="token punctuation">(</span><span class="token constant">K</span><span class="token punctuation">.</span>defaultValue<span class="token punctuation">)</span><span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">return</span> <span class="token function">cacheAndReturn</span><span class="token punctuation">(</span><span class="token constant">S</span><span class="token punctuation">,</span> <span class="token constant">K</span><span class="token punctuation">,</span> <span class="token constant">UNSET</span><span class="token punctuation">,</span> trace<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span></code></pre>
+<h4><a id="key-runtime-invariants" class="heading_anchor" href="#key-runtime-invariants" aria-hidden="true">#</a>Key Runtime Invariants</h4>
+<ul>
+<li>
+<p><strong><code>SyntheticValue</code> re-entry:</strong> When <code>evalEntry</code> executes a <code>SyntheticValue</code>
+in scope <code>ownerScope</code> (either <code>S</code> for local/overlay synthetics and inherited
+<code>evaluationScope: &quot;consuming&quot;</code> synthetics, or an ancestor <code>A</code> for inherited
+<code>&quot;defining&quot;</code> synthetics), every dependency
+<code>depKey</code> is resolved by calling <code>ownerScope.get(depKey)</code> with an <code>inProgress</code>
+cycle-detection set. A Runion depending on <code>[FONT]</code> therefore sees <code>FONT</code>
+after <code>slotPurposes</code> resolution automatically — without knowing anything
+about slots or overlays.</p>
+</li>
+<li>
+<p><strong>Always-on structural validation:</strong> At scope construction — with zero
+<code>SyntheticValue</code> evaluation, in every build, under both timing strategies —
+a required synthetic whose declared dependency is absent from every
+reachable layer (including keys withheld via <code>TOMBSTONE</code>) throws
+<code>UnresolvableDependenciesError</code>, and cycles over declared dependency names
+throw. <code>optional: true</code> implies <code>mayDecline</code> (a dropped optional synthetic
+lets lower layers show through).</p>
+</li>
+<li>
+<p><strong>Declining synthetics (<code>NO_VALUE</code>) along <code>slotPurposes</code>:</strong> If a <code>PurposeKey</code>
+is backed by a <code>mayDecline: true</code> <code>SyntheticValue</code> that returns <code>NO_VALUE</code>,
+<code>walkLayers</code> treats that layer as absent and continues down the remaining
+layers for that purpose, and if all layers miss, the <code>slotPurposes</code> loop
+advances to the next purpose name.</p>
+</li>
+<li>
+<p><strong>Tombstone vs. decline:</strong> A <code>TOMBSTONE</code> on <code>PurposeKey</code> <code>p</code> stops the layer
+walk for <code>p</code> (blocking lower layers from supplying <code>p</code>), and then lets
+<code>slotPurposes</code> advance to the <em>next</em> purpose name in the list.</p>
+</li>
+<li>
+<p><strong><code>SubScope&lt;T&gt;</code> merge (<code>mergeMode</code>):</strong> For a <code>SubScope</code> key <code>K</code>, the
+effective merge is <code>rule?.mergeMode ?? K.defaultMerge ?? K.valueType.defaultMerge</code>. With <code>&quot;entries&quot;</code> (the default for all current
+SubScope types), <code>resolveKey</code> walks the same layer sequence once per named
+entry and assembles one immutable value (e.g. OKLCH <code>L</code> from <code>ownLayer</code>,
+<code>H</code> from <code>parentOutbound</code>). With <code>&quot;unit&quot;</code>, the highest layer in <code>S</code>’s
+cascade holding <em>any</em> entry of <code>K</code> supplies the whole value, and its
+missing entries act as per-entry <code>TOMBSTONE</code>s — for <code>S</code> and, through
+<code>S.getInheritableProperties()</code>, for <code>S</code>’s children (they never reach past
+<code>S</code>). Missing entries then fall back to the type’s own semantics (OKLCH
+missing channel, font default axis location, margin default). Interpolation
+follows the merge: <code>&quot;entries&quot;</code> interpolates per entry (today’s per-channel /
+per-axis tracks); only <code>&quot;unit&quot;</code> uses a composite <code>valueType.interpolate</code>.</p>
+</li>
+<li>
+<p><strong>Outbound <code>&quot;eigen&quot;</code> propagation &amp; <code>DEMARCATION_INHERITANCE</code> facade:</strong>
+<code>S.getInheritableProperties()</code> returns a lazy, zero-copy outbound facade
+layered as:</p>
+<ol>
+<li><strong>Explicit outbound controls on <code>S</code>:</strong>
+<ul>
+<li><code>withholdPurposes</code> → <code>TOMBSTONE</code> per <code>(valueType, purposeName)</code></li>
+<li><code>propertyRules[K].exportPurposes</code> → defining-scope <code>SyntheticValue(() =&gt; S.get(K))</code> per exported <code>PurposeKey</code></li>
+<li><code>propertyRules[K].propagation === &quot;eigen&quot;</code> → <code>TOMBSTONE</code> on <code>K</code></li>
+<li><code>propertyRules[K].propagation === &quot;inherit&quot;</code> → explicit pass-through of <code>S.get(K)</code> (overrides default <code>&quot;eigen&quot;</code> and <code>inheritancePolicyGen</code>)</li>
+</ul>
+</li>
+<li><strong>Scope/actor policy (<code>inheritancePolicyGen</code>):</strong> yields <code>TOMBSTONE</code> (or re-routes) for scope-specific <code>&quot;eigen&quot;</code> keys (e.g. <code>layoutRootSeedsPolicyGen</code>).</li>
+<li><strong>Key baseline (<code>PropertyKey.defaultPropagation === &quot;eigen&quot;</code>):</strong> treated as <code>TOMBSTONE</code> outbound unless overridden by (1) or (2).</li>
+<li><strong>Underlying pass-through:</strong> <code>S.ownLayer</code> → <code>S.overlayLayers</code> → <code>S.inboundLayer</code> (<code>parentOutbound</code> for <code>&quot;open&quot;</code>, <code>portLayer</code> for <code>&quot;sealed&quot;</code>), omitting <code>S.fallbacks</code> (never inherited).</li>
+</ol>
+<p>Because this facade is lazy and never copies <code>ownLayer</code>, a <code>SyntheticValue</code>
+three scopes up stays <code>unevaluated</code> until a descendant actually calls <code>get()</code>
+(with demand-driven timing, Roadmap 3 Stage 3 step 6; under Stage 2’s eager
+settlement the facade still avoids the copy but its entries are already
+settled).</p>
+</li>
+</ul>
+<hr>
+<h2><a id="6-demarcation_inheritance--tombstone-unification" class="heading_anchor" href="#6-demarcation_inheritance--tombstone-unification" aria-hidden="true">#</a>6. <code>DEMARCATION_INHERITANCE</code> &amp; <code>TOMBSTONE</code> Unification</h2>
+<p>Outbound projection (<code>getInheritableProperties()</code>) handles built-in Runion
+policies, <code>PropertyKey.defaultPropagation: &quot;eigen&quot;</code>, and author
+<code>ScopeBoundaryModel</code> (<code>scope.boundary</code>) rules through the exact same
+<code>DEMARCATION_INHERITANCE</code> channel:</p>
+<ol>
+<li><strong><code>propagation: &quot;eigen&quot; | &quot;inherit&quot;</code>:</strong>
+<ul>
+<li><code>&quot;eigen&quot;</code> (explicit rule, scope <code>inheritancePolicyGen</code>, or
+<code>PropertyKey.defaultPropagation === &quot;eigen&quot;</code>) emits <code>[prop, TOMBSTONE, DEMARCATION_INHERITANCE]</code> so <code>prop</code> is consumed locally on <code>S</code> and never
+leaks to descendants.</li>
+<li><code>&quot;inherit&quot;</code> on a <code>PropertyRoutingRule</code> overrides a baseline <code>&quot;eigen&quot;</code>
+policy and exposes <code>S</code>’s settled value of <code>prop</code> to descendants.</li>
+</ul>
+</li>
+<li><strong><code>exportPurposes</code>:</strong> For each rule with non-empty <code>exportPurposes</code>, emit
+<code>[purposeKey(prop.valueType, name), new SyntheticValue(identity, [prop]), DEMARCATION_INHERITANCE]</code>.
+<ul>
+<li>Re-exports the scope’s settled own value to children <strong>without
+self-clobbering</strong> (e.g., a German block reads its parent’s
+<code>metrics:host-reference</code> while publishing its own settled metrics as
+<code>metrics:host-reference</code> for an embedded Arabic blockquote).</li>
+<li>Works even when <code>propagation === &quot;eigen&quot;</code> on the same property (e.g.,
+consuming <code>backgroundColor</code> locally while exporting it as <code>color:&quot;surface&quot;</code>).</li>
+<li>Explicit <code>ScopeBoundaryModel</code> controls override built-in policy generators
+on the same key (matching existing <code>scope-resolution.mjs</code> semantics).</li>
+</ul>
+</li>
+<li><strong><code>withholdPurposes</code> (<code>TOMBSTONE</code>):</strong> Each entry emits
+<code>[purposeKey(valueType, purposeName), TOMBSTONE, DEMARCATION_INHERITANCE]</code>,
+removing that purpose from <code>getInheritableProperties()</code> so descendants fall
+through to the next entry in their <code>slotPurposes</code> (e.g., withholding an
+ancestor’s <code>color:accent</code> or a lower Latin <code>font:heading</code>).</li>
+<li><strong>Clean inbound / outbound separation:</strong> <code>boundary.mode: &quot;sealed&quot;</code> and
+<code>inputMode</code> (<code>&quot;slot&quot;</code> / <code>&quot;local-only&quot;</code>) govern inbound reads only;
+<code>DEMARCATION_INHERITANCE</code> (<code>propagation: &quot;eigen&quot; | &quot;inherit&quot;</code> +
+<code>exportPurposes</code> + <code>withholdPurposes</code> + Runion policies) governs outbound
+projection only.</li>
+<li><strong>Defining-scope vs. opt-in consuming-scope <code>SyntheticValue</code>s (<code>evaluationScope</code>):</strong>
+<ul>
+<li><code>exportPurposes</code> synthetics are <strong>always <code>&quot;defining&quot;</code></strong> (never
+<code>&quot;consuming&quot;</code>): a parent exporting <code>metrics:host-reference</code> must publish
+its own settled metrics, not re-evaluate against the child.</li>
+<li>If an opt-in <code>evaluationScope: &quot;consuming&quot;</code> <code>SyntheticValue</code> is
+routed via a purpose or inherited across a <strong><code>sealed</code></strong> boundary, either
+settle it at the <code>sealed</code> port boundary or restrict purpose-routed
+<code>&quot;consuming&quot;</code> synthetics to dependencies available in the consuming scope
+(otherwise bottom-up auto-port discovery cannot predict host-dependent
+formulas). In <code>MotionStage</code>, any <code>&quot;consuming&quot;</code> synthetic inherited from a Cold ancestor
+whose dependency is Hot in a child must also be promoted into the child’s
+<code>hotDependencyOrder</code>.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2><a id="7-cold-routing-vs-hot-temporal-values--lazy-provenance" class="heading_anchor" href="#7-cold-routing-vs-hot-temporal-values--lazy-provenance" aria-hidden="true">#</a>7. Cold Routing vs. Hot Temporal Values &amp; Lazy Provenance</h2>
+<h3><a id="71-keymoment-scopes--cold-routing-fast-path" class="heading_anchor" href="#71-keymoment-scopes--cold-routing-fast-path" aria-hidden="true">#</a>7.1 KeyMoment Scopes &amp; Cold Routing Fast Path</h3>
+<ul>
+<li><strong>Two scope levels (matching today’s <code>Animanion</code>):</strong>
+<ol>
+<li><strong>KeyMoment scope <code>K_i</code> at <code>momentT_i</code>:</strong> <code>K_i.ownProperties</code> ▸
+<code>K_i.overlays</code> yield <code>K_i</code>’s <strong>own contribution only</strong> (never inherited
+values, so tracks stay sparse). Today
+<code>LocalScopeAnimanion._propertiesGenerator</code> (<code>animation-animanion.mjs:475</code>)
+yields these per KeyMoment; KeyMoment-baked synthetics (<code>DependentValue</code>,
+e.g. <code>autoOPSZ</code>) resolve at <code>momentT</code> against the same actor’s tracks only
+(<code>_resolveLocalPropertyDependency</code>, l.513; reading parent scopes / overlays
+is the TODO at l.521, planned in
+<a href="../../../../docs/planning/compositor/temporal-keymoments-spike/">Temporal KeyMoments Spike</a> §2.1).</li>
+<li><strong>Actor scope <code>S</code> at <code>t</code>:</strong> <code>getKeyMomentsAnalysis</code> (l.69) turns the
+contributions into per-key tracks; their values sampled at <code>t</code> form
+<code>S.ownLayer</code> ▸ <code>S.overlays</code> ▸ <code>parentOutbound</code> (today
+<code>HierarchicalScopeAnimanion.getPropertiesFromGlobalT</code>, l.794). KeyMoment
+overlays therefore sit above <code>S</code>’s static overlays.</li>
+</ol>
+</li>
+<li><strong>Routing is constant in <code>t</code>:</strong> A track exists at every <code>t</code> once any
+KeyMoment sets its key (clamping outside its range, wrapping in loops), so
+the key set — including <code>PurposeKey</code>s published by KeyMoment overlays via
+<code>asPurposes</code> — is the union over all KeyMoments. Routing is not (yet)
+animated (a possible future goal):
+<code>S.overlays</code> and <code>S.boundary</code> belong to <code>S</code> (KeyMoments carry no
+<code>boundary</code>), and <code>S</code> passes its scope at <code>t</code> to its children. Slot and port
+wiring therefore resolves <strong>once in Cold build</strong>:
+<ul>
+<li>If the bound upstream key is in <code>upstreamHotKeys</code> (e.g., a parent <code>Layer</code>
+animates <code>textColor</code> with <code>exportPurposes: [&quot;accent&quot;]</code>, or a KeyMoment
+overlay publishes an animated purpose via <code>asPurposes</code>), the local
+property is automatically marked <strong>Hot</strong> and reads live values at <code>t</code>
+without re-walking <code>slotPurposes</code> per frame.</li>
+<li>If the bound upstream key is <strong>Cold</strong>, the slot settles directly into
+<code>coldLocalMap</code> with zero per-frame cost.</li>
+</ul>
+</li>
+<li><strong>Different Patches on different KeyMoments mix rather than swap:</strong> With
+<code>PatchRef('de')</code> on <code>K_0</code> and <code>PatchRef('ar')</code> on <code>K_1</code>, <code>ar</code>-only keys
+apply from <code>t = 0</code> (clamping), <code>de</code>-only keys persist after <code>K_1</code>, and
+shared keys interpolate (or hold, if discrete). This is ordinary sparse-track
+behaviour, the same as for plain KeyMoment fields today (cf. the <code>Styles</code>
+Layer in <code>decovar-specimen.json</code>, which pins all 15 axes on every
+KeyMoment), not a routing problem; momentary KeyMoment properties
+(<code>propertyModes</code>, Temporal KeyMoments Spike §8) address it. A held dynamic-struct value (a Runion algorithm choice,
+<code>template</code>) is likewise just a discrete value track.</li>
+</ul>
+<h3><a id="72-scope-inspection-api--peek--declaredkeys--explain--read-tracking" class="heading_anchor" href="#72-scope-inspection-api--peek--declaredkeys--explain--read-tracking" aria-hidden="true">#</a>7.2 Scope Inspection API (<code>peek</code>, <code>declaredKeys</code>, <code>explain</code>, Read Tracking)</h3>
+<p>Because Stage 2 removes implicit whole-scope iteration (<code>[Symbol.iterator]</code>,
+<code>entries()</code>, <code>values()</code>, <code>forEach()</code>, <code>size</code>) and Stage 3 step 6 makes <code>Scope</code>
+evaluation <strong>deeply demand-driven</strong> across overlays and ancestors (via lazy
+outbound <code>DEMARCATION_INHERITANCE</code> facades and direct <code>CascadingMap</code> walks),
+the hot and inspection surface of <code>Scope</code> is explicitly separated. (Until the
+switch, eagerly settled entries report <code>resolved</code> / <code>absent</code>, never
+<code>unevaluated</code>.)</p>
+<pre class="language-ts"><code class="language-ts"><span class="token keyword">export</span> <span class="token keyword">type</span> <span class="token class-name">PeekStatus</span> <span class="token operator">=</span>
+    <span class="token operator">|</span> <span class="token string">"plain"</span>        <span class="token comment">// literal value (no SyntheticValue computation)</span>
+    <span class="token operator">|</span> <span class="token string">"resolved"</span>     <span class="token comment">// SyntheticValue already evaluated and cached</span>
+    <span class="token operator">|</span> <span class="token string">"absent"</span>       <span class="token comment">// SyntheticValue already evaluated and returned NO_VALUE</span>
+    <span class="token operator">|</span> <span class="token string">"unevaluated"</span>  <span class="token comment">// SyntheticValue declared, never yet executed</span>
+    <span class="token operator">|</span> <span class="token string">"unset"</span><span class="token punctuation">;</span>       <span class="token comment">// no local/overlay/inherited/fallback entry (only defaultValue)</span>
+
+<span class="token keyword">export</span> <span class="token keyword">interface</span> <span class="token class-name">PeekResult<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span> <span class="token punctuation">{</span>
+    <span class="token keyword">readonly</span> key<span class="token operator">:</span> ScopeKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> status<span class="token operator">:</span> PeekStatus<span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> value<span class="token operator">?</span><span class="token operator">:</span> <span class="token constant">T</span><span class="token punctuation">;</span>               <span class="token comment">// present only when status is 'plain' | 'resolved'</span>
+    <span class="token keyword">readonly</span> mayDecline<span class="token operator">?</span><span class="token operator">:</span> <span class="token builtin">boolean</span><span class="token punctuation">;</span>    <span class="token comment">// true when status === 'unevaluated' and synth may return NO_VALUE</span>
+    <span class="token keyword">readonly</span> sourceKind<span class="token operator">:</span>
+        <span class="token operator">|</span> <span class="token string">"local"</span>
+        <span class="token operator">|</span> <span class="token string">"synthetic"</span>
+        <span class="token operator">|</span> <span class="token string">"overlay"</span>
+        <span class="token operator">|</span> <span class="token string">"slot"</span>
+        <span class="token operator">|</span> <span class="token string">"inherited"</span>
+        <span class="token operator">|</span> <span class="token string">"fallback"</span>
+        <span class="token operator">|</span> <span class="token string">"default"</span>
+        <span class="token operator">|</span> <span class="token string">"unset"</span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> sourceLayer<span class="token operator">?</span><span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">;</span>    <span class="token comment">// e.g. "overlay:Arabic Patch", "ancestor:article"</span>
+    <span class="token keyword">readonly</span> matchedPurpose<span class="token operator">?</span><span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">;</span> <span class="token comment">// for 'slot': first matching slotPurposes entry (without forcing)</span>
+    <span class="token keyword">readonly</span> blockedBy<span class="token operator">?</span><span class="token operator">:</span> <span class="token string">"local-only"</span> <span class="token operator">|</span> <span class="token string">"sealed"</span> <span class="token operator">|</span> <span class="token string">"eigen"</span> <span class="token operator">|</span> <span class="token string">"tombstone"</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">export</span> <span class="token keyword">interface</span> <span class="token class-name">PropertyProvenance<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span> <span class="token punctuation">{</span>
+    <span class="token keyword">readonly</span> key<span class="token operator">:</span> ScopeKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> value<span class="token operator">:</span> <span class="token constant">T</span> <span class="token operator">|</span> <span class="token keyword">undefined</span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> sourceKind<span class="token operator">:</span>
+        <span class="token operator">|</span> <span class="token string">"local"</span>
+        <span class="token operator">|</span> <span class="token string">"synthetic"</span>
+        <span class="token operator">|</span> <span class="token string">"overlay"</span>
+        <span class="token operator">|</span> <span class="token string">"slot"</span>
+        <span class="token operator">|</span> <span class="token string">"inherited"</span>
+        <span class="token operator">|</span> <span class="token string">"fallback"</span>          <span class="token comment">// DEMARCATION_FALLBACK</span>
+        <span class="token operator">|</span> <span class="token string">"default"</span>           <span class="token comment">// PropertyKey.defaultValue (PropertyKey only)</span>
+        <span class="token operator">|</span> <span class="token string">"unset"</span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> sourceLayer<span class="token operator">?</span><span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">;</span>        <span class="token comment">// e.g. "overlay:Arabic Patch", "parent:blockquote"</span>
+    <span class="token keyword">readonly</span> matchedPurpose<span class="token operator">?</span><span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">;</span>     <span class="token comment">// for 'slot': winning slotPurposes entry</span>
+    <span class="token keyword">readonly</span> triedPurposes<span class="token operator">?</span><span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">[</span><span class="token punctuation">]</span><span class="token punctuation">;</span>    <span class="token comment">// earlier slotPurposes entries that missed</span>
+    <span class="token keyword">readonly</span> shadowedByHigher<span class="token operator">?</span><span class="token operator">:</span> <span class="token builtin">Array</span><span class="token operator">&lt;</span><span class="token punctuation">{</span>   <span class="token comment">// lower layers that also supplied this key/purpose</span>
+        <span class="token keyword">readonly</span> layer<span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">;</span>
+        <span class="token keyword">readonly</span> value<span class="token operator">:</span> <span class="token builtin">unknown</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span><span class="token operator">></span><span class="token punctuation">;</span>
+    <span class="token keyword">readonly</span> blockedBy<span class="token operator">?</span><span class="token operator">:</span> <span class="token string">"local-only"</span> <span class="token operator">|</span> <span class="token string">"sealed"</span> <span class="token operator">|</span> <span class="token string">"eigen"</span> <span class="token operator">|</span> <span class="token string">"tombstone"</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">export</span> <span class="token keyword">interface</span> <span class="token class-name">Scope</span> <span class="token punctuation">{</span>
+    <span class="token comment">// Demand-driven reads (evaluate &amp; memoize only the requested key + its dep chain)</span>
+    <span class="token comment">// PropertyKey&lt;T, true> always settles to T (via fallback/defaultValue);</span>
+    <span class="token comment">// PropertyKey&lt;T, false> and PurposeKey&lt;T> return undefined on miss.</span>
+    <span class="token generic-function"><span class="token function">get</span><span class="token generic class-name"><span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span></span><span class="token punctuation">(</span>key<span class="token operator">:</span> PropertyKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token punctuation">,</span> <span class="token boolean">true</span><span class="token operator">></span><span class="token punctuation">)</span><span class="token operator">:</span> <span class="token constant">T</span><span class="token punctuation">;</span>
+    <span class="token generic-function"><span class="token function">get</span><span class="token generic class-name"><span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span></span><span class="token punctuation">(</span>key<span class="token operator">:</span> PropertyKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token punctuation">,</span> <span class="token boolean">false</span><span class="token operator">></span><span class="token punctuation">)</span><span class="token operator">:</span> <span class="token constant">T</span> <span class="token operator">|</span> <span class="token keyword">undefined</span><span class="token punctuation">;</span>
+    <span class="token generic-function"><span class="token function">get</span><span class="token generic class-name"><span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span></span><span class="token punctuation">(</span>key<span class="token operator">:</span> PurposeKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">)</span><span class="token operator">:</span> <span class="token constant">T</span> <span class="token operator">|</span> <span class="token keyword">undefined</span><span class="token punctuation">;</span>
+    <span class="token generic-function"><span class="token function">get</span><span class="token generic class-name"><span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span></span><span class="token punctuation">(</span>key<span class="token operator">:</span> ScopeKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">)</span><span class="token operator">:</span> <span class="token constant">T</span> <span class="token operator">|</span> <span class="token keyword">undefined</span><span class="token punctuation">;</span>
+    <span class="token generic-function"><span class="token function">has</span><span class="token generic class-name"><span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span></span><span class="token punctuation">(</span>key<span class="token operator">:</span> ScopeKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">)</span><span class="token operator">:</span> <span class="token builtin">boolean</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// Non-forcing inspection (never executes any SyntheticValue at any ancestor depth)</span>
+    <span class="token function">declaredKeys</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">:</span> ReadonlySet<span class="token operator">&lt;</span>ScopeKey<span class="token operator">></span><span class="token punctuation">;</span>
+    <span class="token generic-function"><span class="token function">peek</span><span class="token generic class-name"><span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span></span><span class="token punctuation">(</span>key<span class="token operator">:</span> ScopeKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">)</span><span class="token operator">:</span> PeekResult<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">;</span>
+
+    <span class="token comment">// Opt-in consumer read tracking (returns null when compositor.setReadTracking(false))</span>
+    <span class="token function">getReadKeys</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">:</span> ReadonlySet<span class="token operator">&lt;</span>ScopeKey<span class="token operator">></span> <span class="token operator">|</span> <span class="token keyword">null</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// On-demand provenance (evaluates ONLY the inspected key; zero cost on hot frames)</span>
+    <span class="token generic-function"><span class="token function">explain</span><span class="token generic class-name"><span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span></span></span><span class="token punctuation">(</span>key<span class="token operator">:</span> ScopeKey<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">)</span><span class="token operator">:</span> PropertyProvenance<span class="token operator">&lt;</span><span class="token constant">T</span><span class="token operator">></span><span class="token punctuation">;</span>
+
+    <span class="token comment">// Explicit, intentionally loud escape hatch for tests, snapshots &amp; Inspector "Evaluate all"</span>
+    <span class="token function">materializeAll</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">:</span> ReadonlyMap<span class="token operator">&lt;</span>ScopeKey<span class="token punctuation">,</span> <span class="token builtin">unknown</span><span class="token operator">></span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span></code></pre>
+<h4><a id="inspector-modes-enabled-without-perturbing-runtime-performance" class="heading_anchor" href="#inspector-modes-enabled-without-perturbing-runtime-performance" aria-hidden="true">#</a>Inspector Modes Enabled Without Perturbing Runtime Performance</h4>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Inspector mode</th>
+<th style="text-align:left">Underlying API</th>
+<th style="text-align:left">Perf / laziness impact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Passive (default)</strong></td>
+<td style="text-align:left"><code>declaredKeys()</code> + <code>peek(key)</code></td>
+<td style="text-align:left"><strong>Zero</strong> — walks overlays &amp; ancestors non-forcingly; badges unevaluated Runions as <code>unevaluated</code> (even 3+ scopes up) so you see original runtime behavior untouched</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Track reads (debug toggle)</strong></td>
+<td style="text-align:left"><code>compositor.setReadTracking(true)</code> + <code>getReadKeys()</code></td>
+<td style="text-align:left"><strong>Zero when off</strong> (no <code>Set</code> allocated); when toggled on, shows only keys actually touched by consumers on that scope — immediately exposing “hungry” consumers</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Evaluate on demand</strong></td>
+<td style="text-align:left">Per-row <code>explain(key)</code> or explicit <em>“Evaluate all”</em> → <code>materializeAll()</code></td>
+<td style="text-align:left">Paid only for what the developer explicitly clicks</td>
+</tr>
+</tbody>
+</table>
+<p><em>(Note: when <code>peek(key)</code> encounters an unevaluated <code>mayDecline: true</code>
+synthetic, it stops there and flags <code>mayDecline: true</code> rather than forcing it;
+if a higher layer shadows a lower ancestor’s <code>SyntheticValue</code>, <code>peek</code> confirms
+the ancestor’s synthetic remained <code>unevaluated</code>.)</em></p>
+<hr>
+<h2><a id="8-zero-config-fast-path--verification-criteria" class="heading_anchor" href="#8-zero-config-fast-path--verification-criteria" aria-hidden="true">#</a>8. Zero-Config Fast Path &amp; Verification Criteria</h2>
+<ol>
+<li><strong>Zero-config parity:</strong> When <code>overlays</code> is empty and <code>ScopeBoundaryModel</code>
+(<code>scope.boundary</code>) is at its default state (<code>mode: &quot;open&quot;</code>, empty
+<code>propertyRules</code>, <code>purposePorts</code>, <code>withholdPurposes</code>), scope resolution
+bypasses routing lookups completely and passes 100% of the Stage 0 golden
+parity suite unchanged.</li>
+<li><strong>Core routing unit tests:</strong>
+<ul>
+<li>Coexistence of <code>purposeKey(VALUE_FONT, &quot;heading&quot;)</code> and
+<code>purposeKey(VALUE_COLOR, &quot;heading&quot;)</code> with zero collision and arbitrary
+purpose strings (<code>&quot;ar:heading&quot;</code>, <code>&quot;custom/accent&quot;</code>).</li>
+<li>Composed <code>CascadingMap</code> + <code>slotPurposes</code> first-hit precedence (including
+multi-purpose <code>asPurposes</code>, <code>CompositePatch</code> multi-role composition,
+and <code>mayDecline</code> / <code>NO_VALUE</code> continuation along <code>slotPurposes</code>).</li>
+<li>Universal <code>local-first</code> behavior across <code>open</code> / <code>sealed</code> / <code>local-only</code> /
+<code>slot</code>, including <code>ownProperties</code> (<code>ownLayer</code>) winning over attached
+<code>overlays</code> and both applying inside a <code>sealed</code> wall.</li>
+<li>Generic central Patch adaptation: <code>PatchBindingModel</code> with
+<code>defaultApplyMode: &quot;ignore&quot;</code> + <code>exportRules</code> cherry-picking one property
+as <code>export-only</code> to feed a consumer’s differently-named <code>slot</code> without
+leaking unlisted Patch properties.</li>
+<li>Orthogonal inbound + outbound composition: <code>backgroundColor</code> with
+<code>inputMode: &quot;slot&quot;</code> (<code>slotPurposes: [&quot;surface&quot;]</code>) + <code>propagation: &quot;eigen&quot;</code>
+(paints local box, spent locally, children stay transparent); direct overlay
+setting an <code>&quot;eigen&quot;</code> property on <code>S</code>; overriding <code>defaultPropagation: &quot;eigen&quot;</code>
+to <code>propagation: &quot;inherit&quot;</code> on a container.</li>
+<li><code>PatchApplyModeModel</code>: <code>'direct'</code> vs. <code>'export-only'</code> vs. <code>'both'</code>, plus
+non-destructive toggling.</li>
+<li>Nested sealed actors with <code>WeakMap</code> auto-ports (<code>portLayer</code>), custom
+<code>importPurposes</code> override, and <code>blocked: true</code>.</li>
+<li><code>exportPurposes</code> non-self-clobbering &amp; <code>withholdPurposes</code> <code>TOMBSTONE</code>
+fallback.</li>
+<li><code>asPurposes</code> vs. <code>exportPurposes</code> on the same purpose: a binding
+publishing <code>color:&quot;accent&quot;</code> via <code>asPurposes</code> plus a rule exporting <code>S</code>’s
+settled <code>textColor</code> as <code>color:&quot;accent&quot;</code>; <code>S</code>’s slots read the
+<code>asPurposes</code> value, its children read the <code>exportPurposes</code> value.</li>
+<li><code>SyntheticValue</code> re-entry reading a <code>slot</code>-resolved <code>PropertyKey</code>.</li>
+<li><code>scope.explain(propKey)</code> accuracy across local, overlay, slot, inherited,
+fallback, default, and blocked cases.</li>
+<li>Structural validation: a required synthetic with a missing or
+<code>TOMBSTONE</code>-withheld dependency, and a declared dependency cycle, throw at
+scope construction without executing any <code>SyntheticValue</code>.</li>
+<li>Evaluation scope: an <code>autoOPSZ</code>-style <code>evaluationScope: &quot;consuming&quot;</code>
+synthetic follows each child’s own <code>fontSize</code>, while <code>&quot;defining&quot;</code> keeps
+the parent’s settled value; both give identical results under eager and
+demand-driven timing.</li>
+<li>Evaluation-count probe (wikipedia fixture, executed-<code>SyntheticValue</code>
+counts): Stage 2 records the eager baseline; Stage 3 step 6 reports the
+reduction.</li>
+<li><em>(Stage 3 step 6)</em> Deep lazy evaluation &amp; non-forcing inspection: a <code>SyntheticValue</code> 3+ scopes
+up re-exported via <code>exportPurposes</code> stays <code>status: &quot;unevaluated&quot;</code> under
+<code>declaredKeys()</code> and <code>peek()</code> until a descendant calls <code>get()</code>, memoizes
+once across siblings, and stays unevaluated when shadowed; opt-in
+<code>setReadTracking(true)</code> records touched keys with zero allocation when off.</li>
+<li><code>SubScope&lt;T&gt;</code> merge: “bold italic” (<code>CompositeStylePatch</code> bold <code>{wght}</code> +
+italic <code>{slnt}</code>) keeps both axes; an <code>opsz</code> StylePatch over a heading
+keeps the heading’s <code>wght</code>; a child setting only OKLCH <code>L</code> inherits the
+parent’s <code>C</code>/<code>H</code>; <code>mergeMode: &quot;unit&quot;</code> on <code>S</code> masks inherited <code>H</code> for <code>S</code>
+and its children; sparse color/axis KeyMoments interpolate per entry.</li>
+<li>Patch kinds &amp; migration: StyleLinks reject scope Patches and
+<code>PatchRef</code> / <code>ownProperties</code> reject <code>StylePatch</code>es; a <code>CompositeStylePatch</code>
+migrated from v0 (legacy base → override order reversed to
+highest-precedence first, see Roadmap 3 Stage 3) resolves identically,
+incl. an order-sensitive composite (members setting the same property).</li>
+</ul>
+</li>
+</ol>
+<h2><a id="related-documents" class="heading_anchor" href="#related-documents" aria-hidden="true">#</a>Related Documents</h2>
+<ul>
+<li><a href="../../../../docs/planning/compositor/holistic-plan/">Compositor: Holistic Plan</a> — Target conceptual design and the six capabilities unlocked.</li>
+<li><a href="../../../../docs/planning/compositor/roadmap-3/">Compositor: Roadmap 3</a> — Staged execution plan (Stage 3 Steps 1–6).</li>
+<li><a href="../../../../docs/planning/compositor/temporal-keymoments-spike/">Compositor: Temporal KeyMoments Spike</a> — Stage 1 Step 3 hot/cold temporal engine specification.</li>
+<li><a href="../../../../docs/planning/compositor/DEMARCATION_FALLBACK/">DEMARCATION_FALLBACK</a> — Producer-side scope-local fallbacks.</li>
+</ul>
+<hr /><small class="agent-created-note">This file was created with an agent.</small></article>
+            </div>
+        </div> <!-- wrapper -->
+    </body>
+</html>
