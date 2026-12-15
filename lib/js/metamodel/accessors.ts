@@ -3,17 +3,29 @@ import { _NOTDEF } from "./util.ts";
 import { Path } from "./path.ts";
 
 export const IS_CONTAINER = Symbol("IS_CONTAINER");
+
+function _collectPathsAndValues(
+    state: _BaseModel,
+    pathStack: string[],
+    out: [_BaseModel, ...string[]][],
+): void {
+    if (state instanceof _BaseContainerModel) {
+        for (const [key, entry] of state.allEntries()) {
+            pathStack.push(key);
+            _collectPathsAndValues(entry, pathStack, out);
+            pathStack.pop();
+        }
+    } else {
+        out.push([state, ...pathStack]);
+    }
+}
+
 export function* getAllPathsAndValues(
     state: _BaseModel,
 ): Generator<[_BaseModel, ...string[]]> {
-    // This check should rather be "is a container type"
-    // and that would mean it has entries and it has a
-    // get function that returns values for keys...
-    if (state instanceof _BaseContainerModel) {
-        for (const [key, entry] of state.allEntries())
-            for (const [value, ...path] of getAllPathsAndValues(entry))
-                yield [value, key, ...path];
-    } else yield [state];
+    const out: [_BaseModel, ...string[]][] = [];
+    _collectPathsAndValues(state, [], out);
+    yield* out;
 }
 
 type ContainerAccessor = "get" | "getDraftFor";
@@ -26,13 +38,18 @@ function _getEntry(
 ): _BaseModel | unknown {
     const pathInstance =
         typeof path === "string" ? Path.fromString(path) : path;
+    const parts = pathInstance.parts;
     try {
-        return [...pathInstance.parts].reduce(
-            (accum: _BaseModel, part: string, i: number) => {
-                if (!(accum instanceof _BaseContainerModel))
-                    throw new Error(
-                        `CONTAINER ENTRY ERROR no container at ${part}#i:${i} in ${accum} path: ${pathInstance.toString()}.`,
-                    );
+        let accum: _BaseModel = state;
+        for (let i = 0; i < parts.length; i++) {
+            const part = parts[i]!;
+            if (!(accum instanceof _BaseContainerModel))
+                throw new Error(
+                    `CONTAINER ENTRY ERROR no container at ${part}#i:${i} in ${accum} path: ${pathInstance.toString()}.`,
+                );
+            if (fnName === "get") {
+                accum = accum.get(part) as _BaseModel;
+            } else {
                 const fn = (
                     accum as unknown as Record<
                         string,
@@ -43,10 +60,10 @@ function _getEntry(
                     throw new Error(
                         `VALUE ERROR container has no method "${fnName}" at "${part}#i:${i}" in path: ${pathInstance.toString()}.`,
                     );
-                return fn.call(accum, part) as _BaseModel;
-            },
-            state,
-        );
+                accum = fn.call(accum, part) as _BaseModel;
+            }
+        }
+        return accum;
     } catch (error) {
         // Could check if error is not a KEY ERROR type, but we don't!
         if (defaultVal !== _NOTDEF) return defaultVal;

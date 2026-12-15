@@ -94,6 +94,11 @@ function _requiresPotentialWriteProxy(item: unknown): item is _BaseModel {
  *     itemD_Draft.set('E', someBasicValue);
  */
 
+// Hoisted constant so createMethodProxy does not allocate a new Set per call.
+const GETTER_APIS = new Set([
+    "get" /* possibly 'slice', but requires attention below? */,
+]);
+
 // exported for debugging!
 export class _PotentialWriteProxy {
     // Re-attached from util.ts for backward compatibility.
@@ -127,28 +132,30 @@ export class _PotentialWriteProxy {
         // that role. The wrapped child is not proxified as the wrapper
         // takes care of all the duties.
         const parentAny = parent as unknown as Record<string | symbol, unknown>;
-        if (
-            parentAny[IS_WRAPPER_TYPE] &&
-            immutable instanceof
-                (parentAny.WrappedType as new (
-                    ...args: unknown[]
-                ) => _BaseModel) &&
-            (
-                unwrapPotentialWriteProxy(parent) as unknown as Record<
-                    string,
-                    unknown
-                >
-            ).wrapped === immutable
-        )
-            return immutable;
-
         if (_PotentialWriteProxy.isProxy(parent)) {
+            const parentImmutable = parentAny[
+                _PotentialWriteProxy.GET_IMMUTABLE
+            ] as _BaseModel;
+            const parentImmutableAny = parentImmutable as unknown as Record<
+                string | symbol,
+                unknown
+            >;
             if (
-                immutable !==
+                parentImmutableAny[IS_WRAPPER_TYPE] &&
+                immutable instanceof
+                    (parentImmutableAny.WrappedType as new (
+                        ...args: unknown[]
+                    ) => _BaseModel) &&
                 (
-                    parentAny[_PotentialWriteProxy.GET_IMMUTABLE] as _BaseModel
-                ).get(key!)
-            ) {
+                    unwrapPotentialWriteProxy(parent) as unknown as Record<
+                        string,
+                        unknown
+                    >
+                ).wrapped === immutable
+            )
+                return immutable;
+
+            if (immutable !== parentImmutable.get(key!)) {
                 // This is a bit wild, however, see the comment at the
                 // bottom of _handlerGet for when this would be triggered.
                 throw new Error(
@@ -156,21 +163,27 @@ export class _PotentialWriteProxy {
                 );
             }
 
-            if (!(parentAny.hasOwn as (k: string) => boolean)(key!))
+            if (!(parentImmutableAny.hasOwn as (k: string) => boolean)(key!))
                 // parent won't create a draft for this
                 return immutable;
 
-            // We must not return a proxy if the respective draft already exists
+            // We must not return a proxy if the respective draft already exists.
+            // Check parent's draft directly (O(1) per level) instead of calling
+            // parent[_HAS_DRAFT_FOR_OLD_STATE_KEY] through the Proxy trap.
+            const parentDraft = parentAny[_PotentialWriteProxy.GET_DRAFT] as
+                | Record<string | symbol, unknown>
+                | undefined;
             if (
+                parentDraft !== undefined &&
                 (
-                    parentAny[_HAS_DRAFT_FOR_OLD_STATE_KEY] as (
+                    parentDraft[_HAS_DRAFT_FOR_OLD_STATE_KEY] as (
                         k: string | null,
                     ) => boolean
                 )(key)
             )
                 // This is the reason why this check cant be in the _PotentialWriteProxy constructor
                 return (
-                    parentAny[_GET_DRAFT_FOR_OLD_STATE_KEY] as (
+                    parentDraft[_GET_DRAFT_FOR_OLD_STATE_KEY] as (
                         k: string | null,
                     ) => _BaseModel
                 )(key);
@@ -179,6 +192,17 @@ export class _PotentialWriteProxy {
             // and thus we got to go via key!
             return new _PotentialWriteProxy(parent, immutable, key).proxy;
         }
+
+        if (
+            parentAny[IS_WRAPPER_TYPE] &&
+            immutable instanceof
+                (parentAny.WrappedType as new (
+                    ...args: unknown[]
+                ) => _BaseModel) &&
+            parentAny.wrapped === immutable
+        )
+            return immutable;
+
         // can call without the parent.hasDraftFor check
         // as it must get called from within parent in this case!
         if (parent.isDraft)
@@ -204,13 +228,10 @@ export class _PotentialWriteProxy {
             );
         }
 
-        const getterAPIs = new Set([
-            "get" /* possibly 'slice', but requires attention below? */,
-        ]);
         // eslint-disable-next-line @typescript-eslint/no-this-alias
         const self = this;
-        const handler = {
-            get: function (
+        return new Proxy(fn, {
+            get(
                 targetFn: (...args: unknown[]) => unknown,
                 prop: string | symbol,
                 receiver: unknown,
@@ -222,7 +243,7 @@ export class _PotentialWriteProxy {
                 if (prop === _PotentialWriteProxy.GET) return targetFn;
                 return Reflect.get(targetFn, prop, receiver);
             },
-            apply: function (
+            apply(
                 targetFn: (...args: unknown[]) => unknown,
                 thisArgument: _BaseModel,
                 argumentsList: unknown[],
@@ -240,6 +261,13 @@ export class _PotentialWriteProxy {
                 //      doesn't return anything that must be proxified on the way
                 //      out, much more, proxy connections are broken up by splice.
                 // NOTE: "slice" would be like get
+                // When a method is called on a proxy without a draft yet,
+                // keep `thisArgument` (the proxy) for methods that may call
+                // `this.get(...)` internally (e.g. `[Symbol.iterator]`,
+                // `allEntries`, `values`), so yielded children stay proxified!
+                // Note: calling `this.get(key)` on `thisArgument` works at
+                // O(D) now that `hasDraft()` and `_handlerGet` no longer
+                // recurse through parent Proxy traps.
                 const draftOrThis = self.hasDraft()
                     ? self.getDraft()
                     : thisArgument;
@@ -259,74 +287,16 @@ export class _PotentialWriteProxy {
                 }
 
                 if (
-                    !getterAPIs.has(fnName) ||
+                    !GETTER_APIS.has(fnName) ||
                     !_requiresPotentialWriteProxy(result)
                 )
                     return result;
 
                 // It's a getter AND _requiresPotentialWriteProxy
                 // i.e. proxify the next level of children.
-                //
-                // getter implies _requiresPotentialWriteProxy === true
-                //      unless result is already a proxy!
-                //
-                // in which case is result a proxy and in which case not?
-                //
-                // is thisArgument a draft or an immutable at this point?
-
-                // CAUTION need key, but fishing for it is wonky.
-                // Maybe this could be done better!
-                // CAUTION in case of 'slice' result would be an array!
-                if (!getterAPIs.has(fnName))
-                    throw new Error(
-                        `UNKNOWN GETTER API don't know how to get arguments for method "${fnName}" ` +
-                            `from parent ${thisArgument} arguments: ${argumentsList.join(", ")}.`,
-                    );
                 const key = argumentsList[0] as string;
-                // assert:
-                // if(result !== thisArgument[fnName](key)) {
-                //     throw new Error(`KEY FINDING ERROR don't know how to get key for ${result} `
-                //         +  `from parent ${thisArgument} method ${fnName} arguments: ${argumentsList.join(', ')}.`);
-                // }
-
-                // `fn` could be e.g. the `get` function or similar and hence
-                // return a _BaseModel child that requires the potentialWriteProxy.
-                // It is very interesting how the write on setting to
-                // draft will happen/be adressed. I.e. in the example using
-                // the `set` method, however, that is arbitrary, and we need
-                // a way to identify and call correctly the corresponding setter
-                // function. This is injected and the original potentialWriteProxy
-                // has to take care of this!
-
-                // => ??? when exactly do this?
-                // this is calling: potentialWriteProxy(parentItemProxy, immutableResult)
-                // it is important to create the full proxy chain!
-
-                // from the orign on ...
-                // we started in a draft of a container
-                //      we returned a proxified immutable via the drafts get method
-                //          we used the proxified immutables get method and arrived here!
-                //              result is another immutable
-                //
-                // we write to resultProxy.push(entry)
-                //  => isImmutableWriteError
-                //      => draft = getDraft();
-                //         !!!parent[_GET_DRAFT_FOR_PROXY](closureState.proxy)!!!!
-                // BUT:
-                //
-                // if(!this.isDraft)
-                //     throw immutableWriteError(new Error(`IMMUTABLE WRITE ATTEMPT `
-                //         +`${this}.getDraftFor(${key}) is immutable, not a draft.`));
-
-                // if(!this[_LOCAL_PROXIES].byProxy.has(proxy))
-                //     return false;
-
                 return self.getPotentialWriteProxy(key, result as _BaseModel);
             },
-        };
-        return new Proxy(fn, {
-            get: handler.get.bind(this),
-            apply: handler.apply.bind(this),
         });
     }
 
@@ -368,15 +338,26 @@ export class _PotentialWriteProxy {
     hasDraft(): boolean {
         if (this.draft !== null) return true;
         const p = this.parent as unknown as Record<string | symbol, unknown>;
-        if (this.key !== null)
-            return (p[_HAS_DRAFT_FOR_OLD_STATE_KEY] as (k: string) => boolean)(
-                this.key,
-            );
+        if (this.key !== null) {
+            // When this.key !== null, parent is a _PotentialWriteProxy.
+            // Query parent's GET_DRAFT directly rather than calling
+            // parent[_HAS_DRAFT_FOR_OLD_STATE_KEY] through the Proxy trap,
+            // which otherwise multiplies proxy-trap calls by ~4x per level
+            // (O(4^depth)).
+            const parentDraft = p[_PotentialWriteProxy.GET_DRAFT] as
+                | Record<string | symbol, unknown>
+                | undefined;
+            if (parentDraft === undefined) return false;
+            return (
+                parentDraft[_HAS_DRAFT_FOR_OLD_STATE_KEY] as (
+                    k: string,
+                ) => boolean
+            )(this.key);
+        }
         // assert(this.parent.isDraft)
-        else
-            return (p[_HAS_DRAFT_FOR_PROXY] as (proxy: _BaseModel) => boolean)(
-                this.proxy,
-            );
+        return (p[_HAS_DRAFT_FOR_PROXY] as (proxy: _BaseModel) => boolean)(
+            this.proxy,
+        );
     }
     // Called when a mutating function (set, delete) triggers ImmutableWriteError!
     getDraft(): _BaseModel {
@@ -465,15 +446,23 @@ export class _PotentialWriteProxy {
         if (prop === _PotentialWriteProxy.GET)
             return this.hasDraft() ? this.getDraft() : this.immutable;
 
-        // Use the draft directly as the receiver,if there'a draft for receive
-        // this way getting i.e. the prop 'length' from this will not
-        // query the old immutable after e.g. a _AbstractList.push(...)
-        // Possibly, there are other subtle bugs like this.
-        const r = receiver as Record<symbol, unknown>;
+        // Use the draft directly as the receiver if one exists; otherwise
+        // use target (immutable) directly when receiver is this.proxy so
+        // prototype getters like `value` / `isDraft` / `length` don't bounce
+        // back through this Proxy's _handlerGet trap on every `this._value`
+        // read.
         const receiver_ =
-                (r[_PotentialWriteProxy.IS_PROXY] &&
-                    r[_PotentialWriteProxy.GET_DRAFT]) ||
-                receiver,
+                receiver === this.proxy
+                    ? this.hasDraft()
+                        ? this.getDraft()
+                        : target
+                    : ((receiver as Record<symbol, unknown>)[
+                          _PotentialWriteProxy.IS_PROXY
+                      ] &&
+                          (receiver as Record<symbol, unknown>)[
+                              _PotentialWriteProxy.GET_DRAFT
+                          ]) ||
+                      receiver,
             result = Reflect.get(target, prop, receiver_);
         if (typeof result === "function") {
             // TODO: return proxy to trap function call
@@ -481,24 +470,7 @@ export class _PotentialWriteProxy {
             return this.createMethodProxy(prop as string, result);
         }
 
-        // FIXME: not sure about this!
-        // as the returned proxy is not really stored in the parent
-        // seems, like we can't resolve it to a draft in the parent well
-        // but there's still a crooked approach, see below.
-        // basically, this means, we got to use getter functions (not
-        // getters though!) to return proxified members of the model, and
-        // I believe there's no other actual use case so far.
         return result;
-        // used to be: but it seems this just caused trouble and didnt't
-        // help a lot. It turns properties into proxies that should
-        // not be, such as internal `this._value` in _AbstractSimpleOrEmptyModel.
-        //
-        // We could also add a Symbol property like [DO_NOT_PROXIFY] = new Set('_value');
-        // In the end, this caused the Assertion in  create fail, where:
-        // parent[_PotentialWriteProxy.GET_IMMUTABLE].get(key) === immutable
-        // i.e. parent._value === parent.get(_value) which is a wild
-        // approach anyways.
-        // return this.getPotentialWriteProxy(prop, result);
     }
     // set case is just for completeness, I don't think it's yet actually
     // used, but it could.

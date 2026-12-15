@@ -1,5 +1,6 @@
 import {
     _BaseModel,
+    _BaseSimpleModel,
     _BaseContainerModel,
     OLD_STATE,
     _IS_DRAFT_MARKER,
@@ -97,11 +98,20 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
 
     declare _value: KVEntry[];
     declare _keys: FreezableMap<string, number>;
-    // dependencies is set via Object.defineProperty in constructor
+    declare _dependencies: Readonly<DependenciesMap> | null;
     declare [_OLD_TO_NEW_SLOT]: OldToNewSlot[];
+    declare _proxyToSlot: Map<unknown, OldToNewSlot> | null;
     declare [_PRIMARY_SERIALIZED_VALUE]:
         | [TSerializedInput, SerializationOptions]
-        | undefined;
+        | null;
+
+    override get dependencies(): Readonly<DependenciesMap> {
+        if (this._dependencies !== null) return this._dependencies;
+        if (this[OLD_STATE] === null)
+            throw new Error("Primal State has no dependencies yet!");
+        // In draft-mode, this[OLD_STATE] has the dependencies.
+        return this[OLD_STATE]!.dependencies as Readonly<DependenciesMap>;
+    }
 
     static get dependencies(): Set<string> {
         return this.Model.dependencies;
@@ -110,19 +120,15 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
     static ORDER = MAP_ORDER;
 
     static [MAP_ORDER.KEYS_ALPHA](values: KVEntry[]): KVEntry[] {
-        const entries = new Map<string, KVEntry>();
-        const keys: string[] = [];
-        for (const [key, data] of values) {
-            entries.set(key, [key, data]);
-            keys.push(key);
-        }
-        return keys.sort(sort_alpha).map((key) => entries.get(key)!);
+        const result = values.slice();
+        result.sort((a, b) => sort_alpha(a[0], b[0]));
+        return result;
     }
 
     static [MAP_ORDER.KEYS_ALPHA_REVERSE](values: KVEntry[]): KVEntry[] {
-        return (this as unknown as Record<symbol, (v: KVEntry[]) => KVEntry[]>)[
-            this.ORDER.KEYS_ALPHA
-        ]!(values).reverse();
+        const result = values.slice();
+        result.sort((a, b) => sort_alpha(a[0], b[0]));
+        return result.reverse();
     }
 
     static [MAP_ORDER.CUSTOM](values: KVEntry[]): KVEntry[] {
@@ -229,63 +235,36 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
             );
         super(oldState as _BaseModel | null);
 
+        const oldStateTyped = this[
+            OLD_STATE
+        ] as unknown as _AbstractOrderedMapModel | null;
+        const oldLen = oldStateTyped !== null ? oldStateTyped._value.length : 0;
+
         // Start with an empty this._value for quick not-changed comparison.
-        Object.defineProperty(this, "_value", {
-            value: new Array(
-                this[OLD_STATE] !== null
-                    ? (this[OLD_STATE] as unknown as _AbstractOrderedMapModel)
-                          .length
-                    : 0,
-            ),
-            writable: false, // can't replace the array itself
-            configurable: true,
-        });
-        Object.defineProperty(this, "_keys", {
-            value: new FreezableMap(),
-            writable: false, // can't replace the FreezableMap itself
-            configurable: true,
-        });
-        Object.defineProperty(this, "dependencies", {
-            get: () => {
-                if (this[OLD_STATE] === null)
-                    throw new Error("Primal State has no dependencies yet!");
-                // In draft-mode, this[OLD_STATE] has the dependencies.
-                return this[OLD_STATE]!.dependencies;
-            },
-            configurable: true,
-        });
+        this._value = new Array(oldLen);
+        this._keys = new FreezableMap();
+        this._dependencies = null;
         // Keep track of proxies and OLD_STATE original indexes in a
         // shadow of this._value that is kept in sync with value!
         // Entries may get replaced by set or moved/removed by splice.
-
-        this[_OLD_TO_NEW_SLOT] =
-            this[OLD_STATE] !== null
-                ? [
-                      ...(this[
-                          OLD_STATE
-                      ] as unknown as _AbstractOrderedMapModel),
-                  ].map(
-                      (
-                          [key /*value*/]: [string, _BaseModel],
-                          index: number,
-                      ): OldToNewSlot => [index, key, null /*proxy*/],
-                  )
-                : [];
-        this._updateKeys();
+        const slots = new Array<OldToNewSlot>(oldLen);
+        if (oldStateTyped !== null) {
+            const oldValues = oldStateTyped._value;
+            for (let i = 0; i < oldLen; i++) {
+                const key = oldValues[i]![0];
+                slots[i] = [i, key, null /*proxy*/];
+                this._keys.set(key, i);
+            }
+        }
+        this[_OLD_TO_NEW_SLOT] = slots;
+        this._proxyToSlot = null;
+        this[_PRIMARY_SERIALIZED_VALUE] =
+            dependencies !== null && serializedValue !== null
+                ? [serializedValue, serializeOptions]
+                : null;
 
         // Create an immutable primal state if OLD_STATE is null:
         if (dependencies !== null) {
-            if (serializedValue !== null) {
-                // I don't want to have this as an direct argument
-                // of metamorphose so far, as this way it's made sure
-                // that only the Primal State can load the serialized
-                // state. If it's not a primary state, change is handled
-                // differently.
-                this[_PRIMARY_SERIALIZED_VALUE] = [
-                    serializedValue,
-                    serializeOptions,
-                ];
-            }
             // Must return a new object (when called with `new`).
             // only works when there was no OLD_STATE
             if ((dependencies as unknown) !== _DEFERRED_DEPENDENCIES)
@@ -313,33 +292,37 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
             this[OLD_STATE]?.dependencies,
         );
 
-        Object.defineProperty(this, "dependencies", {
-            value: Object.freeze(dependenciesData),
-            writable: true,
-            configurable: true,
-        });
+        this._dependencies = Object.freeze(dependenciesData);
 
-        if (this[_PRIMARY_SERIALIZED_VALUE]) {
+        if (this[_PRIMARY_SERIALIZED_VALUE] !== null) {
             const [serializedValues, serializeOptions] =
-                this[_PRIMARY_SERIALIZED_VALUE]!;
+                this[_PRIMARY_SERIALIZED_VALUE];
+            this[_PRIMARY_SERIALIZED_VALUE] = null;
             const childItems: [string, _BaseModel][] = [];
+            const isSyncSimple =
+                (ctor.Model as unknown as { _isSyncSimpleModel?: boolean })
+                    ._isSyncSimpleModel === true;
             for (const [key, serializedValue] of serializedValues as [
                 string,
                 unknown,
             ][]) {
-                const childItem = yield* ctor.Model.createPrimalStateGen(
-                    this.dependencies,
-                    serializedValue,
-                    serializeOptions,
-                );
+                const childItem = isSyncSimple
+                    ? (
+                          ctor.Model as unknown as typeof _BaseSimpleModel
+                      ).createPrimalState(
+                          null,
+                          serializedValue as TSerializedInput,
+                          serializeOptions,
+                      )
+                    : yield* ctor.Model.createPrimalStateGen(
+                          this.dependencies,
+                          serializedValue,
+                          serializeOptions,
+                      );
                 childItems.push([key, childItem]);
             }
             this.push(...childItems);
         }
-        // Don't keep this
-        delete (this as Record<symbol, unknown>)[
-            _PRIMARY_SERIALIZED_VALUE as unknown as symbol
-        ];
 
         const oldState = this[
             OLD_STATE
@@ -348,22 +331,36 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
             oldState !== null &&
             objectEntriesAreEqual(oldState.dependencies, this.dependencies);
 
-        // shortcut
-        if (
-            dependenciesAreEqual &&
-            this.size === oldState!.size &&
-            // is only empty slots i.e. no changes
-            Object.values(this._value).length === 0
-        )
-            return oldState as unknown as this;
+        const len = this._value.length;
+        const values = this._value;
 
-        for (const index of this._value.keys()) {
-            const kvItem: KVEntry = Object.hasOwn(this._value, index)
-                ? this._value[index]!
-                : (oldState!.value[
-                      this[_OLD_TO_NEW_SLOT][index]![0]
-                  ] as KVEntry);
-            const [key, item] = kvItem || [];
+        // shortcut
+        if (dependenciesAreEqual && len === oldState!.size) {
+            let hasOwnEntry = false;
+            for (let i = 0; i < len; i++) {
+                if (values[i] !== undefined) {
+                    hasOwnEntry = true;
+                    break;
+                }
+            }
+            if (!hasOwnEntry) return oldState as unknown as this;
+        }
+
+        const slots = this[_OLD_TO_NEW_SLOT];
+        const oldValues = oldState !== null ? oldState._value : null;
+        const deps = this.dependencies;
+        const hasDeps = ctor.dependencies.size > 0;
+        const isSyncSimple =
+            (ctor.Model as unknown as { _isSyncSimpleModel?: boolean })
+                ._isSyncSimpleModel === true;
+        for (let index = 0; index < len; index++) {
+            const ownEntry = values[index];
+            const kvItem: KVEntry =
+                ownEntry !== undefined
+                    ? ownEntry
+                    : oldValues![slots[index]![0]]!;
+            const key = kvItem[0];
+            const item = kvItem[1];
 
             if (!(item instanceof ctor.Model))
                 throw new Error(
@@ -372,74 +369,90 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
                         `wrong type at ${key} in ${index} ("${item}" typeof ${typeof item}).`,
                 );
             const immutable = item.isDraft
-                ? yield* item.metamorphoseGen(this.dependencies)
-                : // Not sure if we should check with objectEntriesAreEqual
-                  // or just let entry check itself if it has to move forward.
-                  !objectEntriesAreEqual(this.dependencies, item.dependencies)
-                  ? yield* item.getDraft().metamorphoseGen(this.dependencies)
+                ? isSyncSimple
+                    ? item.metamorphose()
+                    : yield* item.metamorphoseGen(deps)
+                : hasDeps && !objectEntriesAreEqual(deps, item.dependencies)
+                  ? yield* item.getDraft().metamorphoseGen(deps)
                   : item;
-            this._value[index] = Object.freeze([key, immutable]);
+            values[index] =
+                ownEntry !== undefined &&
+                ownEntry[1] === immutable &&
+                Object.isFrozen(ownEntry)
+                    ? ownEntry
+                    : kvItem[1] === immutable && Object.isFrozen(kvItem)
+                      ? kvItem
+                      : Object.freeze([key, immutable]);
         }
 
         // NOTE: this only ensures that the immutable map is ordered
         // the mutable map can be in undefined order.
         if (ctor.ORDERING !== null) {
-            // this._keys will get updated in #_lockAndFreeze via _updateKeys();
-            const newlyOrderedEntries = (
-                ctor as unknown as Record<symbol, (v: KVEntry[]) => KVEntry[]>
-            )[ctor.ORDERING!]!(this._value);
-            this._value.splice(0, Infinity);
-            for (const entry of newlyOrderedEntries) this._value.push(entry);
+            const isKeyOnlyOrdering =
+                ctor.ORDERING === MAP_ORDER.KEYS_ALPHA ||
+                ctor.ORDERING === MAP_ORDER.KEYS_ALPHA_REVERSE;
+            let skipOrdering = false;
+            if (
+                isKeyOnlyOrdering &&
+                oldState !== null &&
+                this._value.length === oldState.value.length
+            ) {
+                const oldValues = oldState.value;
+                skipOrdering = true;
+                for (let i = 0; i < this._value.length; i++) {
+                    if (this._value[i]![0] !== oldValues[i]![0]) {
+                        skipOrdering = false;
+                        break;
+                    }
+                }
+            }
+            if (!skipOrdering) {
+                // this._keys will get updated in #_lockAndFreeze via _updateKeys();
+                const newlyOrderedEntries = (
+                    ctor as unknown as Record<
+                        symbol,
+                        (v: KVEntry[]) => KVEntry[]
+                    >
+                )[ctor.ORDERING!]!(this._value);
+                this._value.length = newlyOrderedEntries.length;
+                for (let i = 0; i < newlyOrderedEntries.length; i++)
+                    this._value[i] = newlyOrderedEntries[i]!;
+            }
         }
 
         // last stop to detect a no-change
         if (
             oldState !== null &&
             dependenciesAreEqual &&
-            this.size === oldState.size &&
-            this._value.every((entry: KVEntry, index: number) => {
-                const [key, value] = entry;
-                const [oldKey, oldValue] = oldState!.value[index] as KVEntry;
-                return key === oldKey && value === oldValue;
-            })
-        )
-            return oldState as unknown as this;
+            this.size === oldState.size
+        ) {
+            let allSame = true;
+            for (let index = 0; index < len; index++) {
+                const entry = values[index]!;
+                const oldEntry = oldValues![index]!;
+                if (entry[0] !== oldEntry[0] || entry[1] !== oldEntry[1]) {
+                    allSame = false;
+                    break;
+                }
+            }
+            if (allSame) return oldState as unknown as this;
+        }
         return this;
     }
 
     #_lockAndFreeze(): void {
-        Object.defineProperty(this, "dependencies", {
-            value: Object.freeze(this.dependencies),
-            writable: true,
-            configurable: true,
-        });
-        delete (this as Record<symbol, unknown>)[
-            OLD_STATE as unknown as symbol
-        ];
-        Object.defineProperty(this, "_value", {
-            value: Object.freeze(this._value),
-            writable: false,
-            configurable: false,
-        });
         this._updateKeys();
-        Object.defineProperty(this, "_keys", {
-            value: Object.freeze(this._keys),
-            writable: false,
-            configurable: false,
-        });
-
-        Object.defineProperty(this, _IS_DRAFT_MARKER, {
-            value: false,
-            configurable: false,
-        });
-        delete (this as Record<symbol, unknown>)[
-            _OLD_TO_NEW_SLOT as unknown as symbol
-        ];
+        this[OLD_STATE] = null;
+        this[_OLD_TO_NEW_SLOT] = null!;
+        this._proxyToSlot = null;
+        this[_IS_DRAFT_MARKER] = false;
+        Object.freeze(this._value);
+        Object.freeze(this._keys);
         Object.freeze(this);
     }
 
     #_metamorphoseCleanUp(): void {
-        delete (this as Record<string, unknown>).dependencies;
+        this._dependencies = null;
     }
 
     *metamorphoseGen(
@@ -468,10 +481,11 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
 
     _updateKeys(): void {
         this._keys.clear();
-        for (const index of this._value.keys()) {
-            const key = Object.hasOwn(this._value, index)
-                ? this._value[index]![0]
-                : this[_OLD_TO_NEW_SLOT][index]![1];
+        const values = this._value;
+        const slots = this[_OLD_TO_NEW_SLOT];
+        for (let index = 0; index < values.length; index++) {
+            const ownEntry = values[index];
+            const key = ownEntry !== undefined ? ownEntry[0] : slots[index]![1];
             this._keys.set(key as string, index);
         }
     }
@@ -514,6 +528,32 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
     hasOwn(key: string): boolean {
         return this._keys.has(key);
     }
+    _findSlotIndexByProxy(proxy: unknown): number {
+        if (this._proxyToSlot === null) return -1;
+        const slot = this._proxyToSlot.get(proxy);
+        if (slot === undefined) return -1;
+        // Fast check: slot[0] (or current _keys index for slot[1]) is usually unchanged!
+        const keyIdx = this._keys.get(slot[1]);
+        if (keyIdx !== undefined && this[_OLD_TO_NEW_SLOT][keyIdx] === slot)
+            return keyIdx;
+        return this[_OLD_TO_NEW_SLOT].indexOf(slot);
+    }
+
+    _findSlotIndexByOldKey(oldKey: string): number {
+        // Fast path: key is still at its current _keys index
+        const currentIdx = this._keys.get(oldKey);
+        if (currentIdx !== undefined) {
+            const slot = this[_OLD_TO_NEW_SLOT][currentIdx];
+            if (slot !== undefined && slot[1] === oldKey) return currentIdx;
+        }
+        // Fallback linear scan (rare: key renamed or moved)
+        const slots = this[_OLD_TO_NEW_SLOT];
+        for (let i = 0; i < slots.length; i++) {
+            if (slots[i]![1] === oldKey) return i;
+        }
+        return -1;
+    }
+
     /**
      * hasDraftFor and getDraftFor are likely only a required interfaces
      * for _BaseContainerModel.
@@ -521,17 +561,11 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
     [_HAS_DRAFT_FOR_PROXY](proxy: unknown): boolean {
         if (!this.isDraft) return false;
 
-        const index = this[_OLD_TO_NEW_SLOT].findIndex(
-            ([, , ownProxy]: OldToNewSlot) => ownProxy === proxy,
-        );
+        const index = this._findSlotIndexByProxy(proxy);
         if (index === -1) return false;
 
-        const [, /*key*/ item] =
-            (Object.hasOwn(this._value, index) && this._value[index]!) ||
-            ([null, null] as [null, null]);
-        if (!item || !(item as _BaseModel).isDraft) return false;
-
-        return true;
+        const entry = this._value[index];
+        return entry !== undefined && entry[1].isDraft;
     }
     [_HAS_DRAFT_FOR_OLD_STATE_KEY](oldKey: string): boolean {
         if (!this.isDraft) return false;
@@ -539,17 +573,11 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
         const [oldIndex, message] = oldState.keyToIndex(oldKey);
         if (oldIndex === null) throw new Error(message as string);
 
-        const index = this[_OLD_TO_NEW_SLOT].findIndex(
-            ([, ownOldKey]: OldToNewSlot) => ownOldKey === oldKey,
-        );
+        const index = this._findSlotIndexByOldKey(oldKey);
         if (index === -1) return false;
 
-        const [, /*key*/ item] =
-            (Object.hasOwn(this._value, index) && this._value[index]!) ||
-            ([null, null] as [null, null]);
-        if (!item || !(item as _BaseModel).isDraft) return false;
-
-        return true;
+        const entry = this._value[index];
+        return entry !== undefined && entry[1].isDraft;
     }
 
     [_GET_DRAFT_FOR_OLD_STATE_KEY](oldKey: string): _BaseModel | false {
@@ -568,19 +596,15 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
         const [oldIndex, message] = oldState.keyToIndex(oldKey);
         if (oldIndex === null) throw new Error(message as string);
 
-        const index = this[_OLD_TO_NEW_SLOT].findIndex(
-            ([, ownOldKey]: OldToNewSlot) => ownOldKey === oldKey,
-        );
+        const index = this._findSlotIndexByOldKey(oldKey);
         if (index === -1)
             // The item associated with oldIndex is no longer part of this
             // object, the proxy is disconnected.
             return false;
 
-        let kvItem: KVEntry | false =
-            Object.hasOwn(this._value, index) && this._value[index]!;
-        if (!kvItem) {
-            const item = oldState.get(oldKey);
-            kvItem = [oldKey, item] as KVEntry;
+        let kvItem = this._value[index];
+        if (kvItem === undefined) {
+            kvItem = oldState._value[oldIndex]!;
         }
         const [key, item] = kvItem;
         if (item.isDraft)
@@ -610,20 +634,16 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
                 ),
             );
 
-        const index = this[_OLD_TO_NEW_SLOT].findIndex(
-            ([, , ownProxy]: OldToNewSlot) => ownProxy === proxy,
-        );
+        const index = this._findSlotIndexByProxy(proxy);
         if (index === -1) return false;
 
-        let kvItem: KVEntry | false =
-            Object.hasOwn(this._value, index) && this._value[index]!;
-        if (!kvItem) {
-            const [, /*oldIndex*/ key] = this[_OLD_TO_NEW_SLOT][index]!;
+        let kvItem = this._value[index];
+        if (kvItem === undefined) {
+            const [oldIndex] = this[_OLD_TO_NEW_SLOT][index]!;
             const oldState = this[
                 OLD_STATE
             ] as unknown as _AbstractOrderedMapModel;
-            const item = oldState.get(key);
-            kvItem = [key, item] as KVEntry;
+            kvItem = oldState._value[oldIndex]!;
         }
         const [key, item] = kvItem;
         if (item.isDraft) return item;
@@ -645,43 +665,48 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
     get(key: string): _BaseModel;
     get<D>(key: string, defaultReturn: D): _BaseModel | D;
     get(key: string, defaultReturn: unknown = _NOTDEF): _BaseModel | unknown {
-        const [index, message] = this.keyToIndex(key);
-        if (index === null) {
+        const index = this._keys.get(key);
+        if (index === undefined) {
             if (defaultReturn !== _NOTDEF) return defaultReturn;
-            throw new Error(message as string);
+            throw new Error(`KEY ERROR "${key}" not found.`);
         }
 
         if (!this.isDraft) return this._value[index]![1];
 
         // Can be a draft or immutable e.g. via set(index, element)
-        let item: _BaseModel | false =
-            Object.hasOwn(this._value, index) && this._value[index]![1];
-        if (!item) {
-            const [oldIndex /*oldKey*/, , proxy] =
-                this[_OLD_TO_NEW_SLOT][index]!;
-            if (proxy) return proxy as _BaseModel;
-            item = (
-                this[OLD_STATE] as unknown as _AbstractOrderedMapModel
-            ).getIndex(oldIndex) as _BaseModel;
+        const ownEntry = this._value[index];
+        let item: _BaseModel;
+        if (ownEntry !== undefined) {
+            item = ownEntry[1];
+        } else {
+            const slot = this[_OLD_TO_NEW_SLOT][index]!;
+            if (slot[2] !== null) return slot[2] as _BaseModel;
+            item = (this[OLD_STATE] as unknown as _AbstractOrderedMapModel)
+                ._value[slot[0]]![1];
         }
 
         const proxyOrDraft = _PotentialWriteProxy.create(
             this as unknown as _BaseModel,
             item,
         ) as _BaseModel;
-        if (_PotentialWriteProxy.isProxy(proxyOrDraft))
-            this[_OLD_TO_NEW_SLOT][index]![2] = proxyOrDraft;
+        if (_PotentialWriteProxy.isProxy(proxyOrDraft)) {
+            const slot = this[_OLD_TO_NEW_SLOT][index]!;
+            slot[2] = proxyOrDraft;
+            if (this._proxyToSlot === null) this._proxyToSlot = new Map();
+            this._proxyToSlot.set(proxyOrDraft, slot);
+        }
         return proxyOrDraft;
     }
 
     keyToIndex(key: string): [number, null] | [null, string] {
-        if (!this._keys.has(key))
-            return [null, `KEY ERROR "${key}" not found.`];
-        return [this._keys.get(key)!, null];
+        const index = this._keys.get(key);
+        if (index === undefined) return [null, `KEY ERROR "${key}" not found.`];
+        return [index, null];
     }
 
     indexOfKey(key: string): number {
-        return this._keys.has(key) ? this._keys.get(key)! : -1;
+        const index = this._keys.get(key);
+        return index !== undefined ? index : -1;
     }
 
     indexToKey(searchIndex: string | number): [string, null] | [null, string] {
@@ -840,13 +865,19 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
                 }),
             );
         // Replaces [index, key, proxy] by empty arrays, disconnecting proxies
-        this[_OLD_TO_NEW_SLOT].splice(
+        const removedSlots = this[_OLD_TO_NEW_SLOT].splice(
             index,
             deleteCount,
             ...new Array(entries.length)
                 .fill(null)
                 .map((): OldToNewSlot => [-1, "", null]),
         );
+        if (this._proxyToSlot !== null) {
+            for (let i = 0; i < removedSlots.length; i++) {
+                const p = removedSlots[i]![2];
+                if (p !== null) this._proxyToSlot.delete(p);
+            }
+        }
         // We can have duplicate keys in entries and we can have
         // duplicate keys in this._value already.
         const seen = new Set<string>();
@@ -861,7 +892,10 @@ export class _AbstractOrderedMapModel extends _BaseContainerModel {
                 // remove duplicate
                 deletedOnInsert.push(...this._value.splice(i, 1));
                 // also disconnect these proxies
-                this[_OLD_TO_NEW_SLOT].splice(i, 1);
+                const dupRemoved = this[_OLD_TO_NEW_SLOT].splice(i, 1);
+                if (this._proxyToSlot !== null && dupRemoved[0]![2] !== null) {
+                    this._proxyToSlot.delete(dupRemoved[0]![2]);
+                }
                 continue;
             }
             seen.add(key);

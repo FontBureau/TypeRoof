@@ -8,8 +8,10 @@ export const PATH_SEPARATOR = "/";
  * Building blocks and helper functions to define a Model.
  */
 
+const _alphaCollator = new Intl.Collator(undefined, { sensitivity: "base" });
+
 export function sort_alpha(a: string, b: string): number {
-    return a.localeCompare(b, undefined, { sensitivity: "base" });
+    return _alphaCollator.compare(a, b);
 }
 
 // Similar to Array.prototype.map
@@ -136,21 +138,31 @@ export function unwrapPotentialWriteProxy<T>(
     return proxy[GET] as T;
 }
 
+const EMPTY_FROZEN_OBJECT: Readonly<Record<string, unknown>> = Object.freeze(
+    {},
+);
+
 // generic helper in metamorphose
 // obj A and obj B must have the same own-entries with a strictly equal type.
 export function objectEntriesAreEqual(
     depObjA: Record<string, unknown>,
     depObjB: Record<string, unknown>,
 ): boolean {
+    if (depObjA === depObjB) return true;
     // FIXME: maybe fail if prototypes are not equal.
-    const keysA = Object.keys(depObjA),
-        keysB = Object.keys(depObjB);
-    if (keysA.length !== keysB.length) return false;
-    for (const key of keysA) {
-        if (!keysB.includes(key)) return false;
-        if (depObjA[key] !== depObjB[key]) return false;
+    let countA = 0;
+    for (const key in depObjA) {
+        if (!Object.hasOwn(depObjA, key)) continue;
+        countA++;
+        if (!Object.hasOwn(depObjB, key) || depObjA[key] !== depObjB[key])
+            return false;
     }
-    return true;
+    let countB = 0;
+    for (const key in depObjB) {
+        if (!Object.hasOwn(depObjB, key)) continue;
+        countB++;
+    }
+    return countA === countB;
 }
 
 interface StaticDependencyLike {
@@ -163,52 +175,48 @@ export function collectDependencies(
     oldStateDependencies: Record<string, unknown> | null = null,
     staticDependencies: Map<string, StaticDependencyLike> | null = null,
 ): Readonly<Record<string, unknown>> {
-    const dependenciesData = Object.fromEntries(
-        [
-            // preload OLD STATE
-            ...Object.entries(oldStateDependencies || {}),
-            // add dependencies argument
-            ...Object.entries(updatedDependencies || {}),
-            // There are not more dependencies in the object than we know.
-            // It's not an error as the caller could reuse dependencies object
-            // this way, but we don't want to persist dependencies we don't
-            // know or need.
-        ].filter(([key]) => dependencyNamesSet.has(key)),
-    );
+    if (
+        dependencyNamesSet.size === 0 &&
+        (staticDependencies === null || staticDependencies.size === 0)
+    )
+        return EMPTY_FROZEN_OBJECT;
 
-    {
-        // Check if all dependencies are provided.
-        // It would possible to rewrite external dependency names
-        // to internal ones (aliases) here in an attempt to make
-        // a child fit into a parent it wasn't exactly designed for.
-        // Putting this comment here, to not forget, if dependencyNamesSet
-        // were a Map (insideName => outSideName) (not a set) the rewriting
-        // could also be done from outside by the initializing parent.
-        // Putting this thought here to keep it around.
-        const missing = new Set<string>();
-        for (const key of dependencyNamesSet.keys()) {
-            if (!Object.hasOwn(dependenciesData, key)) missing.add(key);
+    const dependenciesData: Record<string, unknown> = {};
+    let missing: string[] | null = null;
+
+    for (const key of dependencyNamesSet) {
+        let value: unknown;
+        if (updatedDependencies && Object.hasOwn(updatedDependencies, key)) {
+            value = updatedDependencies[key];
+        } else if (
+            oldStateDependencies &&
+            Object.hasOwn(oldStateDependencies, key)
+        ) {
+            value = oldStateDependencies[key];
+        } else {
+            if (missing === null) missing = [];
+            missing.push(key);
+            continue;
         }
-        if (missing.size !== 0)
-            throw new Error(
-                `VALUE ERROR missing dependencies: ${[...missing].join(", ")}`,
-            );
-        // Could add type checks for dependencies as well
-        // e.g. if dependencyNamesSet were a Map (name=>Type)
+        dependenciesData[key] = isProxy(value)
+            ? unwrapPotentialWriteProxy(value)
+            : value;
     }
+
+    if (missing !== null)
+        throw new Error(
+            `VALUE ERROR missing dependencies: ${missing.join(", ")}`,
+        );
 
     if (staticDependencies !== null) {
-        for (const [key, staticDependency] of staticDependencies)
-            dependenciesData[key] = staticDependency.state;
+        for (const [key, staticDependency] of staticDependencies) {
+            const value = staticDependency.state;
+            dependenciesData[key] = isProxy(value)
+                ? unwrapPotentialWriteProxy(value)
+                : value;
+        }
     }
 
-    // In async metamorphose it happens that we get PotentialWriteProxies
-    // but we don't want to use them as dependencies, hence the unwrapping.
-    for (const key of Object.keys(dependenciesData)) {
-        const value = dependenciesData[key];
-        if (isProxy(value))
-            dependenciesData[key] = unwrapPotentialWriteProxy(value);
-    }
     // More possible checks on dependencies:
     //  * Ensure all dependencies are immutable (and of a corresponding type).
     Object.freeze(dependenciesData);

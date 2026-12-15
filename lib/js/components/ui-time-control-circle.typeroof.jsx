@@ -341,8 +341,8 @@ export class UITimeControlKeyMomentSelectCircle extends timeCircleActiveKeyMomen
             const activeKeyMoment =
                 activeKeyMoments.constructor.Model.createPrimalState(
                     activeKeyMoments.dependencies,
-                ).getDraft();
-            activeKeyMoment.get("activeKey").value = key;
+                    { activeKey: key },
+                );
             // It would be nice to insert in the right order, but it's
             // not too necessary right now.
             activeKeyMoments.push(activeKeyMoment);
