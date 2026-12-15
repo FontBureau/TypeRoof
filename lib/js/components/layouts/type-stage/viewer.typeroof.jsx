@@ -382,45 +382,17 @@ export class UIDocumentElement extends _UIDocumentAttachment {
         this._hasTypeSpecStyling = plan.hasTypeSpecStyling;
         this._pathOfTypes = plan.pathOfTypes;
         this._compositionReveal = compositionReveal;
-        if (pathChanged || scopeSettled) {
-            // the current styler wrapper (either channel) is destroyed
-            // and re-provisioned through the channel dispatcher
-            // (inline nodes: the style-link styler; blocks: the
-            // per-node typeSpec styler)
-            const oldWrapper = this._isInlineNode
-                ? this._inlineStyleStylerWrapper
-                : this._typeSpecStylerWrapper;
-            if (oldWrapper !== null) {
-                const index = this._widgets.indexOf(oldWrapper);
-                if (index !== -1) this._widgets.splice(index, 1);
-                this._destroyWidget(oldWrapper);
-                this._typeSpecStylerWrapper = null;
-                this._inlineStyleStylerWrapper = null;
-                this._inlineStyleLinkPropertiesId = null;
-                if (this._inlineStyleTriggerWrapper !== null) {
-                    const triggerIndex = this._widgets.indexOf(
-                        this._inlineStyleTriggerWrapper,
-                    );
-                    if (triggerIndex !== -1)
-                        this._widgets.splice(triggerIndex, 1);
-                    this._destroyWidget(this._inlineStyleTriggerWrapper);
-                    this._inlineStyleTriggerWrapper = null;
-                    this._inlineStyleTriggerTypeId = null;
-                }
-            }
-            // (re)provision through the channel dispatcher. For the
-            // block channel this stays gated on an existing wrapper
-            // (unchanged behavior); for the inline channel it is
-            // UNCONDITIONAL: a scope settle after a live typeSpec
-            // edit (an inlineNodesStyleLinks edge added/removed/
-            // re-linked after this element initialized) must resolve
-            // the edge NOW — the element had no styler wrapper yet,
-            // and nothing else re-provisions it.
-            const wrappers = this._isInlineNode
-                ? this._provisionInlineStyleStyler()
-                : oldWrapper !== null
-                  ? [this._provisionTypeSpecStyler()]
-                  : [];
+        if (!pathChanged && !scopeSettled) return;
+
+        // Re-provision only when resolved dependency ids actually changed
+        // (or on pathChanged when the element's type-path shifted).
+        // Avoid tearing down and rebuilding an unchanged styler wrapper on
+        // every scopeSettled — for block elements, DocumentNodeProperties
+        // runs as _widgets[0] before the attachment updates in the same
+        // cycle, so an existing styler with unchanged ids already receives
+        // its update via nodeProperties@ / properties@.
+        if (this._isInlineNode) {
+            const wrappers = this._provisionInlineStyleStyler();
             for (const wrapper of wrappers) {
                 if (wrapper === null) continue;
                 this._createWidget(wrapper);
@@ -429,6 +401,17 @@ export class UIDocumentElement extends _UIDocumentAttachment {
                     changedMap.set(local, wrapper.widget.getEntry(local));
                 wrapper.widget.update(changedMap);
             }
+            return;
+        }
+
+        if (this._typeSpecStylerWrapper === null) return;
+        const replacedWrapper = this._provisionTypeSpecStyler();
+        if (replacedWrapper !== null) {
+            this._createWidget(replacedWrapper);
+            const changedMap = new Map();
+            for (const local of replacedWrapper.dependencyReverseMapping.keys())
+                changedMap.set(local, replacedWrapper.widget.getEntry(local));
+            replacedWrapper.widget.update(changedMap);
         }
     }
 
